@@ -1,0 +1,12664 @@
+"use strict";
+
+const STORAGE_KEY = "deduction_editor_state_v1";
+const DB_NAME = "deduction_editor_db";
+const DB_VERSION = 1;
+const DB_STORE_NAME = "key_value";
+const DB_STATE_KEY = "editor_state_v1";
+const MIN_RADIUS = 8;
+const MAX_RADIUS = 600;
+const DEFAULT_RADIUS_FACTOR = 0.08;
+const RESIZE_HANDLE_SIZE = 8;
+const DELETE_HANDLE_SIZE = 10;
+const EDIT_HANDLE_SIZE = 10;
+const HOTSPOT_TYPE_CLOSEUP = "closeup";
+const HOTSPOT_TYPE_INVENTORY = "inventory";
+const HOTSPOT_TYPE_COMPUTER = "computer";
+const ANSWER_SHEET_DRAW_MODE_SLOT = "slot";
+const ANSWER_SHEET_DRAW_MODE_TOKEN = "token";
+const ANSWER_SHEET_DRAW_MODE_CHECKBOX = "checkbox";
+const ANSWER_SHEET_DRAW_MODE_LABEL = "label";
+const ANSWER_SHEET_DRAW_MODE_GROUPBOX = "groupbox";
+const ANSWER_SHEET_DRAW_MODE_NONE = "none";
+const ANSWER_SHEET_ITEM_TYPE_IMAGE = "image";
+const ANSWER_SHEET_DEFAULT_WIDTH = 60;
+const ANSWER_SHEET_DEFAULT_HEIGHT = 40;
+const ANSWER_SHEET_MIN_DIMENSION = 8;
+const ANSWER_SHEET_MAX_DIMENSION = 4096;
+const ANSWER_SHEET_GRID_SNAP = 1;
+const ANSWER_SHEET_NEW_ITEM_DEFAULT_WIDTH_UNITS = 5;
+const ANSWER_SHEET_NEW_ITEM_DEFAULT_HEIGHT_UNITS = 1;
+const ANSWER_SHEET_MIN_ZOOM = 1;
+const ANSWER_SHEET_MAX_ZOOM = 8;
+const ANSWER_SHEET_VIEW_PADDING = 20;
+const ANSWER_SHEET_RESIZE_HANDLE_HALF = 5;
+const ANSWER_SHEET_DELETE_HANDLE_RADIUS = 10;
+const ANSWER_SHEET_GROUPBOX_DEFAULT_WIDTH_UNITS = 12;
+const ANSWER_SHEET_GROUPBOX_DEFAULT_HEIGHT_UNITS = 8;
+const ANSWER_SHEET_GROUPBOX_SELECT_ICON_MAX_UNITS = 3;
+const ANSWER_SHEET_GROUPBOX_SELECT_ICON_SCALE = 0.5;
+const ANSWER_SHEET_GROUPBOX_LABEL_EDGE_GAP_OVERHANG = 8;
+const ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING = 14;
+const ANSWER_SHEET_SLOT_COLOR = "rgba(30, 107, 117, 0.95)";
+const ANSWER_SHEET_SLOT_FILL = "rgba(30, 107, 117, 0.20)";
+const ANSWER_SHEET_TEST_SLOT_OUTLINE_DEFAULT_COLOR = "#1e6b75";
+const ANSWER_SHEET_TOKEN_COLOR = "rgba(179, 79, 50, 0.96)";
+const ANSWER_SHEET_TOKEN_FILL = "rgba(179, 79, 50, 0.20)";
+const ANSWER_SHEET_CHECKBOX_COLOR = "rgba(58, 71, 87, 0.96)";
+const ANSWER_SHEET_CHECKBOX_FILL = "rgba(58, 71, 87, 0.10)";
+const ANSWER_SHEET_TEST_CHECKBOX_OUTLINE_DEFAULT_COLOR = "#3a4757";
+const ANSWER_SHEET_CHECKBOX_CHECK_COLOR = "rgba(34, 56, 79, 0.98)";
+const ANSWER_SHEET_TEST_TOKEN_HOVER_VALUE_BOOST = 0.32;
+const ANSWER_SHEET_TEST_SLOT_CHECKBOX_HOVER_VALUE_BOOST = 0.55;
+const ANSWER_SHEET_LABEL_COLOR = "rgba(69, 95, 127, 0.96)";
+const ANSWER_SHEET_LABEL_FILL = "rgba(69, 95, 127, 0.20)";
+const ANSWER_SHEET_GROUPBOX_COLOR = "rgba(24, 52, 79, 0.95)";
+const ANSWER_SHEET_GROUPBOX_FILL = "rgba(24, 52, 79, 0.06)";
+const ANSWER_SHEET_IMAGE_COLOR = "rgba(31, 42, 46, 0.92)";
+const ANSWER_SHEET_IMAGE_PLACEHOLDER_FILL = "rgba(255, 255, 255, 0.88)";
+const ANSWER_SHEET_SELECTION_OUTLINE = "rgba(255, 255, 255, 0.98)";
+const ANSWER_SHEET_TEST_RESULT_CORRECT_COLOR = "#22ff66";
+const ANSWER_SHEET_TEST_RESULT_WRONG_COLOR = "#ff2a2a";
+const ANSWER_SHEET_MASK_ALPHA_MIN = 24;
+const ANSWER_SHEET_MASK_BLACK_MAX = 42;
+const ANSWER_SHEET_MASK_WHITE_MIN = 213;
+const ANSWER_SHEET_MASK_MIN_COMPONENT_PIXELS = 12;
+const ANSWER_SHEET_MASK_MIN_COMPONENT_EDGE = 3;
+const ANSWER_SHEET_MASK_MAX_COMPONENT_RATIO = 0.68;
+const ANSWER_SHEET_MASK_RECT_EXPAND = 0;
+const ANSWER_SHEET_TEXT_DEFAULT_FAMILY = '"VT323", monospace';
+const ANSWER_SHEET_TEXT_DEFAULT_SIZE = 22;
+const ANSWER_SHEET_TEXT_DEFAULT_WEIGHT = "600";
+const ANSWER_SHEET_TEXT_DEFAULT_ALIGN = "center";
+const ANSWER_SHEET_TEXT_DEFAULT_COLOR = "#1f2a2e";
+const ANSWER_SHEET_TEXT_GLOW_RADIUS_MIN = 0;
+const ANSWER_SHEET_TEXT_GLOW_RADIUS_MAX = 40;
+const ANSWER_SHEET_TEXT_GLOW_RADIUS_DEFAULT = 0;
+const ANSWER_SHEET_TEXT_GLOW_OPACITY_MIN = 0;
+const ANSWER_SHEET_TEXT_GLOW_OPACITY_MAX = 100;
+const ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT = 100;
+const ANSWER_SHEET_TEXT_MIN_SIZE = 8;
+const ANSWER_SHEET_TEXT_MAX_SIZE = 180;
+const ANSWER_SHEET_FONT_OPTIONS = [
+  { value: '"VT323", monospace', label: "VT323" },
+  { value: '"Space Grotesk", sans-serif', label: "Space Grotesk" },
+  { value: '"IBM Plex Mono", monospace', label: "IBM Plex Mono" },
+  { value: '"Trebuchet MS", sans-serif', label: "Trebuchet MS" },
+  { value: '"Times New Roman", serif', label: "Times New Roman" },
+  { value: '"Courier New", monospace', label: "Courier New" },
+];
+const ANSWER_SHEET_FONT_OPTION_VALUES = new Set(ANSWER_SHEET_FONT_OPTIONS.map((option) => option.value));
+const ANSWER_SHEET_FONT_WEIGHT_OPTIONS = ["400", "500", "600", "700", "800"];
+const ANSWER_SHEET_TEXT_ALIGN_OPTIONS = ["left", "center", "right"];
+const ANSWER_SHEET_TOKEN_TEXT_MAX_LENGTH = 300;
+const HOTSPOT_TYPE_LABELS = {
+  [HOTSPOT_TYPE_CLOSEUP]: "Close-up View",
+  [HOTSPOT_TYPE_INVENTORY]: "Character Inventory",
+  [HOTSPOT_TYPE_COMPUTER]: "Computer Interface",
+};
+const HOTSPOT_TYPE_HINTS = {
+  [HOTSPOT_TYPE_CLOSEUP]: "Opens a close-up image of an object or clue.",
+  [HOTSPOT_TYPE_INVENTORY]:
+    "Opens a character inventory screen. Assign saved inventory images below, then mark specific items as computer interfaces when needed.",
+  [HOTSPOT_TYPE_COMPUTER]:
+    "Opens a computer UI image (screen, desktop, terminal, etc.). Assign saved computer use images. Trigger rectangles are managed in the Computer Use Images panel.",
+};
+const HOTSPOT_BACKGROUND_FIELDS = {
+  [HOTSPOT_TYPE_CLOSEUP]: {
+    imageKey: "closeupImage",
+    fileNameKey: "closeupFileName",
+    label: "Close-up background image",
+  },
+  [HOTSPOT_TYPE_INVENTORY]: {
+    imageKey: "inventoryBackgroundImage",
+    fileNameKey: "inventoryBackgroundFileName",
+    label: "Inventory background image",
+  },
+  [HOTSPOT_TYPE_COMPUTER]: {
+    imageKey: "computerBackgroundImage",
+    fileNameKey: "computerBackgroundFileName",
+    label: "Computer interface background image",
+  },
+};
+
+const elements = {
+  levelList: document.getElementById("level-list"),
+  addLevelBtn: document.getElementById("add-level-btn"),
+  removeLevelBtn: document.getElementById("remove-level-btn"),
+  levelNameInput: document.getElementById("level-name-input"),
+  sidebarTabLevelsBtn: document.getElementById("sidebar-tab-levels"),
+  sidebarTabComputerUseBtn: document.getElementById("sidebar-tab-computer-use"),
+  sidebarTabInventoryImagesBtn: document.getElementById("sidebar-tab-inventory-images"),
+  sidebarPaneLevels: document.getElementById("sidebar-pane-levels"),
+  sidebarPaneComputerUse: document.getElementById("sidebar-pane-computer-use"),
+  sidebarPaneInventoryImages: document.getElementById("sidebar-pane-inventory-images"),
+  answerSheetUploadInput: document.getElementById("answer-sheet-upload-input"),
+  answerSheetSummary: document.getElementById("answer-sheet-summary"),
+  answerSheetGroupMaskUploadInput: document.getElementById("answer-sheet-group-mask-upload-input"),
+  answerSheetGroupMaskSummary: document.getElementById("answer-sheet-group-mask-summary"),
+  editAnswerSheetBtn: document.getElementById("edit-answer-sheet-btn"),
+  removeAnswerSheetBtn: document.getElementById("remove-answer-sheet-btn"),
+
+  evidenceList: document.getElementById("evidence-list"),
+  evidenceUploadInput: document.getElementById("evidence-upload-input"),
+  evidenceReplaceInput: document.getElementById("evidence-replace-input"),
+  removeEvidenceBtn: document.getElementById("remove-evidence-btn"),
+  replaceEvidenceBtn: document.getElementById("replace-evidence-btn"),
+  evidenceNameInput: document.getElementById("evidence-name-input"),
+
+  previewToggleBtn: document.getElementById("preview-toggle-btn"),
+  canvas: document.getElementById("evidence-canvas"),
+  canvasTip: document.getElementById("canvas-tip"),
+
+  hotspotTypeSelect: document.getElementById("hotspot-type-select"),
+  hotspotTypeHint: document.getElementById("hotspot-type-hint"),
+  dialogImageLabel: document.getElementById("dialog-image-label"),
+  dialogImageInput: document.getElementById("dialog-image-input"),
+  removeDialogImageBtn: document.getElementById("remove-dialog-image-btn"),
+  dialogPreviewShell: document.getElementById("dialog-preview-shell"),
+  dialogPreviewImage: document.getElementById("dialog-preview-image"),
+  dialogPreviewEmpty: document.getElementById("dialog-preview-empty"),
+  inventoryItemsSection: document.getElementById("inventory-items-section"),
+  inventoryLibrarySelect: document.getElementById("inventory-library-select"),
+  assignInventoryItemBtn: document.getElementById("assign-inventory-item-btn"),
+  inventoryItemList: document.getElementById("inventory-item-list"),
+  inventoryLibraryUploadInput: document.getElementById("inventory-library-upload-input"),
+  inventoryLibraryReplaceInput: document.getElementById("inventory-library-replace-input"),
+  inventoryLibraryList: document.getElementById("inventory-library-list"),
+  interfaceLibraryUploadInput: document.getElementById("interface-library-upload-input"),
+  interfaceLibraryReplaceInput: document.getElementById("interface-library-replace-input"),
+  interfaceLibraryList: document.getElementById("interface-library-list"),
+  computerInterfaceImagesSection: document.getElementById("computer-interface-images-section"),
+  computerInterfaceLibrarySelect: document.getElementById("computer-interface-library-select"),
+  assignComputerInterfaceBtn: document.getElementById("assign-computer-interface-btn"),
+  computerInterfaceImageList: document.getElementById("computer-interface-image-list"),
+
+  exportJsonBtn: document.getElementById("export-json-btn"),
+  importJsonBtn: document.getElementById("import-json-btn"),
+  importJsonInput: document.getElementById("import-json-input"),
+  resetDataBtn: document.getElementById("reset-data-btn"),
+  previewLevelBtn: document.getElementById("preview-level-btn"),
+
+  hotspotEditorModal: document.getElementById("hotspot-editor-modal"),
+  closeHotspotEditorBtn: document.getElementById("close-hotspot-editor-btn"),
+
+  dialogModal: document.getElementById("dialog-modal"),
+  dialogModalInventoryPanel: document.getElementById("dialog-modal-inventory-panel"),
+  dialogModalInventoryHint: document.getElementById("dialog-modal-inventory-hint"),
+  dialogModalInventoryList: document.getElementById("dialog-modal-inventory-list"),
+  dialogModalImage: document.getElementById("dialog-modal-image"),
+  dialogModalMessage: document.getElementById("dialog-modal-message"),
+  closeDialogModalBtn: document.getElementById("close-dialog-modal-btn"),
+
+  levelPreviewModal: document.getElementById("level-preview-modal"),
+  closeLevelPreviewBtn: document.getElementById("close-level-preview-btn"),
+  levelPreviewSummary: document.getElementById("level-preview-summary"),
+  levelPreviewEvidenceList: document.getElementById("level-preview-evidence-list"),
+  levelPreviewViewer: document.getElementById("level-preview-viewer"),
+  closeLevelPreviewViewerBtn: document.getElementById("close-level-preview-viewer-btn"),
+  levelPreviewImage: document.getElementById("level-preview-image"),
+  levelPreviewHotspotLayer: document.getElementById("level-preview-hotspot-layer"),
+  openLevelPreviewAnswerSheetBtn: document.getElementById("open-level-preview-answer-sheet-btn"),
+
+  computerInterfaceRectModal: document.getElementById("computer-interface-rect-modal"),
+  computerInterfaceRectCanvas: document.getElementById("computer-interface-rect-canvas"),
+  computerInterfaceRectHint: document.getElementById("computer-interface-rect-hint"),
+  closeComputerInterfaceRectBtn: document.getElementById("close-computer-interface-rect-btn"),
+  clearComputerInterfaceRectBtn: document.getElementById("clear-computer-interface-rect-btn"),
+
+  answerSheetEditorModal: document.getElementById("answer-sheet-editor-modal"),
+  closeAnswerSheetEditorBtn: document.getElementById("close-answer-sheet-editor-btn"),
+  answerSheetEditorHint: document.getElementById("answer-sheet-editor-hint"),
+  answerSheetModeSlotBtn: document.getElementById("answer-sheet-mode-slot-btn"),
+  answerSheetModeTokenBtn: document.getElementById("answer-sheet-mode-token-btn"),
+  answerSheetModeCheckboxBtn: document.getElementById("answer-sheet-mode-checkbox-btn"),
+  duplicateAnswerTokenBtn: document.getElementById("duplicate-answer-token-btn"),
+  answerSheetModeLabelBtn: document.getElementById("answer-sheet-mode-label-btn"),
+  answerSheetModeGroupBoxBtn: document.getElementById("answer-sheet-mode-groupbox-btn"),
+  addAnswerSheetOverlayBtn: document.getElementById("add-answer-sheet-overlay-btn"),
+  answerSheetOverlayUploadInput: document.getElementById("answer-sheet-overlay-upload-input"),
+  answerSheetGroupMultiSlotInput: document.getElementById("answer-sheet-group-multi-slot-input"),
+  answerSheetFontFamilySelect: document.getElementById("answer-sheet-font-family-select"),
+  answerSheetFontWeightSelect: document.getElementById("answer-sheet-font-weight-select"),
+  answerSheetTextColorInput: document.getElementById("answer-sheet-text-color-input"),
+  answerSheetTextGlowRadiusInput: document.getElementById("answer-sheet-text-glow-radius-input"),
+  answerSheetTextGlowOpacityInput: document.getElementById("answer-sheet-text-glow-opacity-input"),
+  answerSheetGroupBoxFontSizeInput: document.getElementById("answer-sheet-groupbox-font-size-input"),
+  answerSheetLabelAlignSelect: document.getElementById("answer-sheet-label-align-select"),
+  answerSheetWidthInput: document.getElementById("answer-sheet-width-input"),
+  answerSheetHeightInput: document.getElementById("answer-sheet-height-input"),
+  answerSheetCanvas: document.getElementById("answer-sheet-canvas"),
+  answerSlotList: document.getElementById("answer-slot-list"),
+  answerTokenList: document.getElementById("answer-token-list"),
+  answerLabelList: document.getElementById("answer-label-list"),
+  createAnswerGroupBtn: document.getElementById("create-answer-group-btn"),
+  createAnswerCheckboxGroupBtn: document.getElementById("create-answer-checkbox-group-btn"),
+  selectAnswerGroupBtn: document.getElementById("select-answer-group-btn"),
+  deleteAnswerGroupBtn: document.getElementById("delete-answer-group-btn"),
+  setCorrectAnswerBtn: document.getElementById("set-correct-answer-btn"),
+  setCorrectCheckboxBtn: document.getElementById("set-correct-checkbox-btn"),
+  showAnswerPairsBtn: document.getElementById("show-answer-pairs-btn"),
+  answerSheetGridThemeToggleBtn: document.getElementById("answer-sheet-grid-theme-toggle-btn"),
+  testAnswerSheetBtn: document.getElementById("test-answer-sheet-btn"),
+  answerGroupList: document.getElementById("answer-group-list"),
+  answerPairList: document.getElementById("answer-pair-list"),
+};
+
+const ctx = elements.canvas.getContext("2d");
+const computerInterfaceRectCtx = elements.computerInterfaceRectCanvas.getContext("2d");
+const answerSheetCtx = elements.answerSheetCanvas.getContext("2d");
+
+let state = loadState();
+let canvasViewport = null;
+const imageCache = new Map();
+let storageWarningShown = false;
+let disableLocalStorageSaves = false;
+let persistenceDbPromise = null;
+let indexedDbSnapshotPending = null;
+let indexedDbSaveLoopActive = false;
+let indexedDbWarningShown = false;
+let lastKnownPersistedAt = 0;
+let canvasInteraction = {
+  mode: null,
+  hotspotId: null,
+  offsetX: 0,
+  offsetY: 0,
+  dirty: false,
+};
+let levelDragState = {
+  draggingId: null,
+  overId: null,
+  placement: null,
+};
+let suppressLevelClickUntil = 0;
+let evidenceDragState = {
+  draggingId: null,
+  overId: null,
+  placement: null,
+};
+let suppressEvidenceClickUntil = 0;
+let pendingInventoryLibraryReplacementId = "";
+let pendingInterfaceLibraryReplacementId = "";
+let pendingEvidenceReplacementId = "";
+let dialogModalState = {
+  hotspotId: null,
+  evidenceId: null,
+  computerImageId: null,
+  inventoryItemId: null,
+};
+let levelPreviewState = {
+  levelId: null,
+  evidenceId: null,
+  isViewerOpen: false,
+};
+let computerInterfaceRectEditor = {
+  imageId: null,
+  image: null,
+  viewport: null,
+  draftRect: null,
+  drawing: false,
+  startX: 0,
+  startY: 0,
+};
+let answerSheetEditor = {
+  levelId: null,
+  image: null,
+  viewport: null,
+  drawMode: ANSWER_SHEET_DRAW_MODE_NONE,
+  draftRect: null,
+  drawing: false,
+  panning: false,
+  resizing: false,
+  moving: false,
+  startX: 0,
+  startY: 0,
+  panStartX: 0,
+  panStartY: 0,
+  panOriginX: 0,
+  panOriginY: 0,
+  panX: 0,
+  panY: 0,
+  zoom: 1,
+  resizeTargetType: null,
+  resizeTargetId: null,
+  resizeCorner: null,
+  resizeStartRect: null,
+  resizeDirty: false,
+  moveStartX: 0,
+  moveStartY: 0,
+  moveStartRects: null,
+  moveDirty: false,
+  moveStartItemType: null,
+  moveStartItemId: "",
+  groupSelecting: false,
+  groupSelectStartX: 0,
+  groupSelectStartY: 0,
+  groupSelectAppend: false,
+  groupSelectRect: null,
+  selectedSlotIds: [],
+  selectedTokenIds: [],
+  selectedCheckboxIds: [],
+  selectedLabelIds: [],
+  selectedGroupBoxIds: [],
+  selectedPlacedImageIds: [],
+  selectGroupMode: false,
+  hoveredGroupId: "",
+  selectedGroupId: "",
+  hoveredCheckboxGroupId: "",
+  selectedCheckboxGroupId: "",
+  showAnswerPairsMode: false,
+  hoveredAnswerPairSlotId: "",
+  darkGridTheme: false,
+  testMode: false,
+  testState: createAnswerSheetEditorTestState(),
+  editingTokenType: ANSWER_SHEET_DRAW_MODE_TOKEN,
+  editingTokenId: "",
+  editingTokenOriginalText: "",
+  inlineTokenInput: null,
+  suppressInlineTokenBlur: false,
+  placedImageCache: new Map(),
+};
+let activeSidebarTab = "levels";
+
+initialize();
+hydrateStateFromIndexedDb();
+renderAll();
+
+function initialize() {
+  elements.addLevelBtn.addEventListener("click", addLevel);
+  elements.removeLevelBtn.addEventListener("click", removeSelectedLevel);
+  elements.levelNameInput.addEventListener("input", renameSelectedLevel);
+  elements.sidebarTabLevelsBtn.addEventListener("click", () => switchSidebarTab("levels"));
+  elements.sidebarTabComputerUseBtn.addEventListener("click", () => switchSidebarTab("computer_use"));
+  elements.sidebarTabInventoryImagesBtn.addEventListener("click", () => switchSidebarTab("inventory_images"));
+  elements.levelList.addEventListener("click", selectLevelFromList);
+  elements.levelList.addEventListener("dragstart", handleLevelDragStart);
+  elements.levelList.addEventListener("dragover", handleLevelDragOver);
+  elements.levelList.addEventListener("drop", handleLevelDrop);
+  elements.levelList.addEventListener("dragend", handleLevelDragEnd);
+  elements.answerSheetUploadInput.addEventListener("change", uploadLevelAnswerSheetImage);
+  elements.answerSheetGroupMaskUploadInput.addEventListener("change", uploadLevelAnswerSheetGroupMaskImage);
+  elements.editAnswerSheetBtn.addEventListener("click", openAnswerSheetEditorModalForSelectedLevel);
+  elements.removeAnswerSheetBtn.addEventListener("click", removeSelectedLevelAnswerSheetImage);
+
+  elements.evidenceUploadInput.addEventListener("change", uploadEvidencePhotos);
+  elements.evidenceReplaceInput.addEventListener("change", replaceSelectedEvidencePhotoFromPicker);
+  elements.replaceEvidenceBtn.addEventListener("click", triggerSelectedEvidencePhotoReplacement);
+  elements.removeEvidenceBtn.addEventListener("click", removeSelectedEvidence);
+  elements.evidenceNameInput.addEventListener("input", renameSelectedEvidence);
+  elements.evidenceList.addEventListener("click", selectEvidenceFromList);
+  elements.evidenceList.addEventListener("dragstart", handleEvidenceDragStart);
+  elements.evidenceList.addEventListener("dragover", handleEvidenceDragOver);
+  elements.evidenceList.addEventListener("drop", handleEvidenceDrop);
+  elements.evidenceList.addEventListener("dragend", handleEvidenceDragEnd);
+
+  elements.previewToggleBtn.addEventListener("click", togglePreviewMode);
+  elements.canvas.addEventListener("click", handleCanvasClick);
+  elements.canvas.addEventListener("mousedown", handleCanvasPointerDown);
+  elements.canvas.addEventListener("mousemove", handleCanvasPointerMove);
+  elements.canvas.addEventListener("mouseup", handleCanvasPointerUp);
+  elements.canvas.addEventListener("mouseleave", handleCanvasPointerUp);
+
+  elements.hotspotTypeSelect.addEventListener("change", handleHotspotTypeChange);
+  elements.dialogImageInput.addEventListener("change", uploadDialogImage);
+  elements.removeDialogImageBtn.addEventListener("click", removeDialogImage);
+  elements.assignInventoryItemBtn.addEventListener("click", assignSelectedInventoryImageToHotspot);
+  elements.inventoryItemList.addEventListener("click", removeInventoryItemFromList);
+  elements.inventoryItemList.addEventListener("change", handleInventoryItemListChange);
+  elements.inventoryLibraryUploadInput.addEventListener("change", uploadInventoryLibraryImages);
+  elements.inventoryLibraryReplaceInput.addEventListener("change", replaceInventoryLibraryImageFromPicker);
+  elements.inventoryLibraryList.addEventListener("click", handleInventoryLibraryListClick);
+  elements.interfaceLibraryUploadInput.addEventListener("change", uploadInterfaceLibraryImages);
+  elements.interfaceLibraryReplaceInput.addEventListener("change", replaceInterfaceLibraryImageFromPicker);
+  elements.interfaceLibraryList.addEventListener("click", handleInterfaceLibraryListClick);
+  elements.assignComputerInterfaceBtn.addEventListener("click", assignSelectedInterfaceImageToComputerHotspot);
+  elements.computerInterfaceImageList.addEventListener("click", handleComputerInterfaceImageListClick);
+
+  elements.exportJsonBtn.addEventListener("click", exportLevelsJson);
+  elements.importJsonBtn.addEventListener("click", triggerImportJsonPicker);
+  elements.importJsonInput.addEventListener("change", importLevelsJson);
+  elements.resetDataBtn.addEventListener("click", resetAllData);
+  elements.previewLevelBtn.addEventListener("click", openLevelPreviewModal);
+
+  elements.closeHotspotEditorBtn.addEventListener("click", closeHotspotEditorModal);
+  elements.hotspotEditorModal.addEventListener("click", (event) => {
+    if (event.target === elements.hotspotEditorModal) {
+      closeHotspotEditorModal();
+    }
+  });
+  elements.closeDialogModalBtn.addEventListener("click", closeDialogModal);
+  elements.dialogModalImage.addEventListener("click", handleDialogModalImageClick);
+  elements.dialogModalInventoryList.addEventListener("click", handleDialogModalInventoryListClick);
+  elements.dialogModal.addEventListener("click", (event) => {
+    if (event.target === elements.dialogModal) {
+      closeDialogModal();
+    }
+  });
+  elements.closeLevelPreviewBtn.addEventListener("click", closeLevelPreviewModal);
+  elements.levelPreviewModal.addEventListener("click", (event) => {
+    if (event.target === elements.levelPreviewModal) {
+      closeLevelPreviewModal();
+    }
+  });
+  elements.levelPreviewEvidenceList.addEventListener("click", handleLevelPreviewEvidenceListClick);
+  elements.closeLevelPreviewViewerBtn.addEventListener("click", closeLevelPreviewViewer);
+  elements.levelPreviewHotspotLayer.addEventListener("click", handleLevelPreviewHotspotLayerClick);
+  elements.openLevelPreviewAnswerSheetBtn.addEventListener("click", openLevelPreviewAnswerSheet);
+  elements.closeComputerInterfaceRectBtn.addEventListener("click", closeComputerInterfaceRectModal);
+  elements.clearComputerInterfaceRectBtn.addEventListener("click", clearComputerInterfaceRectForCurrentImage);
+  elements.computerInterfaceRectModal.addEventListener("click", (event) => {
+    if (event.target === elements.computerInterfaceRectModal) {
+      closeComputerInterfaceRectModal();
+    }
+  });
+  elements.computerInterfaceRectCanvas.addEventListener("mousedown", handleComputerInterfaceRectPointerDown);
+  elements.computerInterfaceRectCanvas.addEventListener("mousemove", handleComputerInterfaceRectPointerMove);
+  elements.computerInterfaceRectCanvas.addEventListener("mouseup", handleComputerInterfaceRectPointerUp);
+  elements.computerInterfaceRectCanvas.addEventListener("mouseleave", handleComputerInterfaceRectPointerUp);
+
+  elements.closeAnswerSheetEditorBtn.addEventListener("click", closeAnswerSheetEditorModal);
+  elements.answerSheetEditorModal.addEventListener("click", (event) => {
+    if (event.target === elements.answerSheetEditorModal) {
+      closeAnswerSheetEditorModal();
+    }
+  });
+  elements.answerSheetEditorHint.hidden = true;
+  elements.deleteAnswerGroupBtn.hidden = true;
+  elements.answerSheetWidthInput.addEventListener("change", handleAnswerSheetDimensionInputChange);
+  elements.answerSheetHeightInput.addEventListener("change", handleAnswerSheetDimensionInputChange);
+  elements.answerSheetFontFamilySelect.addEventListener("change", handleAnswerSheetFontFamilyChange);
+  elements.answerSheetFontWeightSelect.addEventListener("change", handleAnswerSheetFontWeightChange);
+  elements.answerSheetTextColorInput.addEventListener("change", handleAnswerSheetTextColorChange);
+  elements.answerSheetTextGlowRadiusInput.addEventListener("input", handleAnswerSheetTextGlowRadiusChange);
+  elements.answerSheetTextGlowRadiusInput.addEventListener("change", handleAnswerSheetTextGlowRadiusChange);
+  elements.answerSheetTextGlowOpacityInput.addEventListener("input", handleAnswerSheetTextGlowOpacityChange);
+  elements.answerSheetTextGlowOpacityInput.addEventListener("change", handleAnswerSheetTextGlowOpacityChange);
+  elements.answerSheetGroupBoxFontSizeInput.addEventListener("change", handleAnswerSheetGroupBoxFontSizeChange);
+  elements.answerSheetLabelAlignSelect.addEventListener("change", handleAnswerSheetLabelAlignChange);
+  elements.addAnswerSheetOverlayBtn.addEventListener("click", triggerAnswerSheetOverlayUpload);
+  elements.answerSheetOverlayUploadInput.addEventListener("change", uploadAnswerSheetOverlayImage);
+  elements.answerSheetModeSlotBtn.addEventListener("click", toggleAnswerSheetSlotDrawMode);
+  elements.answerSheetModeTokenBtn.addEventListener("click", toggleAnswerSheetTokenDrawMode);
+  elements.answerSheetModeCheckboxBtn.addEventListener("click", toggleAnswerSheetCheckboxDrawMode);
+  elements.duplicateAnswerTokenBtn.addEventListener("click", duplicateSelectedAnswerSheetTokens);
+  elements.answerSheetModeLabelBtn.addEventListener("click", toggleAnswerSheetLabelDrawMode);
+  elements.answerSheetModeGroupBoxBtn.addEventListener("click", toggleAnswerSheetGroupBoxDrawMode);
+  elements.answerSheetCanvas.addEventListener("mousedown", handleAnswerSheetPointerDown);
+  elements.answerSheetCanvas.addEventListener("mousemove", handleAnswerSheetPointerMove);
+  elements.answerSheetCanvas.addEventListener("mouseup", handleAnswerSheetPointerUp);
+  elements.answerSheetCanvas.addEventListener("mouseleave", handleAnswerSheetPointerUp);
+  elements.answerSheetCanvas.addEventListener("wheel", handleAnswerSheetCanvasWheel, { passive: false });
+  elements.answerSheetCanvas.addEventListener("contextmenu", (event) => {
+    if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
+      event.preventDefault();
+    }
+  });
+  elements.answerSlotList.addEventListener("click", handleAnswerSlotListClick);
+  elements.answerSlotList.addEventListener("input", handleAnswerSlotListInput);
+  elements.answerSlotList.addEventListener("change", handleAnswerSlotListChange);
+  elements.answerTokenList.addEventListener("click", handleAnswerTokenListClick);
+  elements.answerTokenList.addEventListener("input", handleAnswerTokenListInput);
+  elements.answerTokenList.addEventListener("change", handleAnswerTokenListChange);
+  elements.answerLabelList.addEventListener("click", handleAnswerLabelListClick);
+  elements.answerLabelList.addEventListener("input", handleAnswerLabelListInput);
+  elements.answerLabelList.addEventListener("change", handleAnswerLabelListChange);
+  elements.createAnswerGroupBtn.addEventListener("click", createAnswerSheetGroupRuleFromSelection);
+  elements.answerSheetGroupMultiSlotInput.addEventListener("change", handleAnswerSheetGroupMultiSlotChange);
+  elements.createAnswerCheckboxGroupBtn.addEventListener("click", createAnswerSheetCheckboxGroupRuleFromSelection);
+  elements.selectAnswerGroupBtn.addEventListener("click", toggleAnswerSheetGroupSelectionMode);
+  elements.deleteAnswerGroupBtn.addEventListener("click", deleteSelectedAnswerSheetGroup);
+  elements.setCorrectAnswerBtn.addEventListener("click", setAnswerSheetCorrectAnswerFromSelection);
+  elements.setCorrectCheckboxBtn.addEventListener("click", setAnswerSheetCorrectCheckboxFromSelection);
+  elements.showAnswerPairsBtn.addEventListener("click", showAnswerSheetAnswerPairs);
+  elements.answerSheetGridThemeToggleBtn.addEventListener("click", toggleAnswerSheetGridTheme);
+  elements.testAnswerSheetBtn.addEventListener("click", toggleAnswerSheetTestMode);
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeHotspotEditorModal();
+      closeDialogModal();
+      closeLevelPreviewModal();
+      closeComputerInterfaceRectModal();
+      closeAnswerSheetEditorModal();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    drawCanvas();
+    drawComputerInterfaceRectCanvas();
+    drawAnswerSheetCanvas();
+  });
+}
+
+function buildDefaultState() {
+  const level = createLevel(1);
+  return {
+    levels: [level],
+    inventoryImageLibrary: [],
+    interfaceImageLibrary: [],
+    selectedLevelId: level.id,
+    selectedEvidenceId: null,
+    selectedHotspotId: null,
+    previewMode: false,
+  };
+}
+
+function loadState() {
+  const fallback = buildDefaultState();
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) {
+    return fallback;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    const loaded = normalizeLoadedState(parsed, fallback);
+    if (Number.isFinite(Number(parsed.__updatedAt))) {
+      lastKnownPersistedAt = Math.max(lastKnownPersistedAt, Number(parsed.__updatedAt));
+    }
+    return loaded;
+  } catch (error) {
+    console.warn("Could not load saved editor data:", error);
+    return fallback;
+  }
+}
+
+function saveState() {
+  const persistedAt = Date.now();
+  lastKnownPersistedAt = Math.max(lastKnownPersistedAt, persistedAt);
+
+  const snapshot = buildStateSnapshot();
+  queueIndexedDbSave({ updatedAt: persistedAt, state: snapshot });
+
+  if (disableLocalStorageSaves) {
+    return;
+  }
+
+  try {
+    const localPayload = { ...snapshot, __updatedAt: persistedAt };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(localPayload));
+  } catch (error) {
+    disableLocalStorageSaves = true;
+    console.warn("LocalStorage save failed; using IndexedDB auto-save instead.", error);
+    if (!storageWarningShown) {
+      storageWarningShown = true;
+      window.alert(
+        "LocalStorage is full. Auto-save will continue using IndexedDB. " +
+          "Use Export Levels JSON as an extra backup."
+      );
+    }
+  }
+}
+
+function normalizeLoadedState(parsed, fallback) {
+  const levels = Array.isArray(parsed.levels) ? parsed.levels.map(normalizeLevel).filter(Boolean) : [];
+  if (!levels.length) {
+    return fallback;
+  }
+
+  const loaded = {
+    levels,
+    inventoryImageLibrary: Array.isArray(parsed.inventoryImageLibrary)
+      ? parsed.inventoryImageLibrary.map(normalizeInventoryImageLibraryEntry).filter(Boolean)
+      : [],
+    interfaceImageLibrary: Array.isArray(parsed.interfaceImageLibrary)
+      ? parsed.interfaceImageLibrary.map(normalizeInterfaceImageLibraryEntry).filter(Boolean)
+      : [],
+    selectedLevelId: parsed.selectedLevelId || levels[0].id,
+    selectedEvidenceId: parsed.selectedEvidenceId || null,
+    selectedHotspotId: parsed.selectedHotspotId || null,
+    previewMode: Boolean(parsed.previewMode),
+  };
+  migrateLegacyInventoryImagesInState(loaded);
+  migrateLegacyInterfaceImagesInState(loaded);
+  ensureSelections(loaded);
+  return loaded;
+}
+
+function buildStateSnapshot() {
+  if (typeof window.structuredClone === "function") {
+    return window.structuredClone(state);
+  }
+  return JSON.parse(JSON.stringify(state));
+}
+
+async function hydrateStateFromIndexedDb() {
+  try {
+    const record = await loadFromIndexedDb(DB_STATE_KEY);
+    if (!record || typeof record !== "object" || !record.state) {
+      return;
+    }
+    const recordUpdatedAt = Number(record.updatedAt) || 0;
+    if (recordUpdatedAt && recordUpdatedAt < lastKnownPersistedAt) {
+      return;
+    }
+    const normalized = normalizeLoadedState(record.state, buildDefaultState());
+    state = normalized;
+    lastKnownPersistedAt = Math.max(lastKnownPersistedAt, recordUpdatedAt);
+    renderAll();
+  } catch (error) {
+    console.warn("IndexedDB state hydration failed:", error);
+  }
+}
+
+function queueIndexedDbSave(record) {
+  indexedDbSnapshotPending = record;
+  if (indexedDbSaveLoopActive) {
+    return;
+  }
+  indexedDbSaveLoopActive = true;
+  (async () => {
+    while (indexedDbSnapshotPending) {
+      const nextRecord = indexedDbSnapshotPending;
+      indexedDbSnapshotPending = null;
+      try {
+        await saveToIndexedDb(DB_STATE_KEY, nextRecord);
+      } catch (error) {
+        console.error("IndexedDB save failed:", error);
+        if (!indexedDbWarningShown) {
+          indexedDbWarningShown = true;
+          window.alert("Auto-save failed in IndexedDB. Use Export Levels JSON to keep your work.");
+        }
+      }
+    }
+    indexedDbSaveLoopActive = false;
+  })();
+}
+
+function openPersistenceDb() {
+  if (!("indexedDB" in window)) {
+    return Promise.reject(new Error("IndexedDB is not available in this browser."));
+  }
+  if (persistenceDbPromise) {
+    return persistenceDbPromise;
+  }
+
+  persistenceDbPromise = new Promise((resolve, reject) => {
+    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(DB_STORE_NAME)) {
+        db.createObjectStore(DB_STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Failed to open IndexedDB."));
+  });
+  return persistenceDbPromise;
+}
+
+function saveToIndexedDb(key, value) {
+  return openPersistenceDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE_NAME, "readwrite");
+        const store = tx.objectStore(DB_STORE_NAME);
+        store.put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("IndexedDB write transaction failed."));
+        tx.onabort = () => reject(tx.error || new Error("IndexedDB write transaction aborted."));
+      })
+  );
+}
+
+function loadFromIndexedDb(key) {
+  return openPersistenceDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE_NAME, "readonly");
+        const store = tx.objectStore(DB_STORE_NAME);
+        const request = store.get(key);
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error || new Error("IndexedDB read failed."));
+      })
+  );
+}
+
+function createEmptyAnswerSheet() {
+  return {
+    image: "",
+    fileName: "",
+    groupMaskImage: "",
+    groupMaskFileName: "",
+    groupMaskWidth: ANSWER_SHEET_DEFAULT_WIDTH,
+    groupMaskHeight: ANSWER_SHEET_DEFAULT_HEIGHT,
+    width: ANSWER_SHEET_DEFAULT_WIDTH,
+    height: ANSWER_SHEET_DEFAULT_HEIGHT,
+    fontFamily: ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+    fontWeight: ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+    textColor: ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+    slots: [],
+    tokens: [],
+    checkboxes: [],
+    labels: [],
+    groupBoxes: [],
+    placedImages: [],
+    groups: [],
+    checkboxGroups: [],
+  };
+}
+
+function createAnswerSheetEditorTestState() {
+  return {
+    tokenRects: {},
+    tokenToSlot: {},
+    slotToToken: {},
+    checkedCheckboxIds: [],
+    showResults: false,
+    resultsButtonRect: null,
+    draggingTokenId: "",
+    draggingTokenReusable: false,
+    dragRect: null,
+    dragOffsetX: 0,
+    dragOffsetY: 0,
+    dragOriginSlotId: "",
+    hoveredSlotId: "",
+    hoveredTokenId: "",
+    hoveredCheckboxId: "",
+  };
+}
+
+function loadImageFromSource(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Could not decode image."));
+    image.src = source;
+  });
+}
+
+function classifyAnswerSheetMaskPixel(r, g, b, a) {
+  if (a < ANSWER_SHEET_MASK_ALPHA_MIN) {
+    return 0;
+  }
+  if (r <= ANSWER_SHEET_MASK_BLACK_MAX && g <= ANSWER_SHEET_MASK_BLACK_MAX && b <= ANSWER_SHEET_MASK_BLACK_MAX) {
+    return 1;
+  }
+  if (r >= ANSWER_SHEET_MASK_WHITE_MIN && g >= ANSWER_SHEET_MASK_WHITE_MIN && b >= ANSWER_SHEET_MASK_WHITE_MIN) {
+    return 2;
+  }
+  return 3;
+}
+
+function quantizeAnswerSheetMaskColorChannel(value) {
+  return clamp(Math.round(value), 0, 255);
+}
+
+function getAnswerSheetHueFromRgb(r, g, b) {
+  const red = clamp(Number(r), 0, 255) / 255;
+  const green = clamp(Number(g), 0, 255) / 255;
+  const blue = clamp(Number(b), 0, 255) / 255;
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const delta = max - min;
+  if (delta <= 0.0001) {
+    return null;
+  }
+  let hue = 0;
+  if (max === red) {
+    hue = ((green - blue) / delta) % 6;
+  } else if (max === green) {
+    hue = (blue - red) / delta + 2;
+  } else {
+    hue = (red - green) / delta + 4;
+  }
+  const degrees = hue * 60;
+  return degrees < 0 ? degrees + 360 : degrees;
+}
+
+function getAnswerSheetGroupingColorKey(r, g, b) {
+  return `${r}_${g}_${b}`;
+}
+
+function collectAnswerSheetMaskComponents(maskTypes, imageData, imageWidth, imageHeight, interiorType) {
+  const totalPixels = imageWidth * imageHeight;
+  const visitedOutline = new Uint8Array(totalPixels);
+  const components = [];
+  const maxComponentPixels = Math.max(1, Math.round(totalPixels * ANSWER_SHEET_MASK_MAX_COMPONENT_RATIO * 1.4));
+
+  const getNeighborIndexes8 = (pixelIndex, width = imageWidth, height = imageHeight) => {
+    const x = pixelIndex % width;
+    const y = (pixelIndex - x) / width;
+    const neighbors = [];
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        if (dx === 0 && dy === 0) {
+          continue;
+        }
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+          continue;
+        }
+        neighbors.push(ny * width + nx);
+      }
+    }
+    return neighbors;
+  };
+
+  const getNeighborIndexes4 = (pixelIndex, width, height) => {
+    const x = pixelIndex % width;
+    const y = (pixelIndex - x) / width;
+    const neighbors = [];
+    if (x > 0) {
+      neighbors.push(pixelIndex - 1);
+    }
+    if (x < width - 1) {
+      neighbors.push(pixelIndex + 1);
+    }
+    if (y > 0) {
+      neighbors.push(pixelIndex - width);
+    }
+    if (y < height - 1) {
+      neighbors.push(pixelIndex + width);
+    }
+    return neighbors;
+  };
+
+  const getOutlineColorKey = (pixelIndex) => {
+    if (pixelIndex < 0 || pixelIndex >= totalPixels || maskTypes[pixelIndex] !== 3) {
+      return "";
+    }
+    const offset = pixelIndex * 4;
+    const r = quantizeAnswerSheetMaskColorChannel(imageData[offset]);
+    const g = quantizeAnswerSheetMaskColorChannel(imageData[offset + 1]);
+    const b = quantizeAnswerSheetMaskColorChannel(imageData[offset + 2]);
+    return `${r}_${g}_${b}`;
+  };
+
+  const collectOutlineShapeComponents = () => {
+    const outlineShapes = [];
+    for (let pixelIndex = 0; pixelIndex < totalPixels; pixelIndex += 1) {
+      if (visitedOutline[pixelIndex] || maskTypes[pixelIndex] !== 3) {
+        continue;
+      }
+      const colorKey = getOutlineColorKey(pixelIndex);
+      if (!colorKey) {
+        continue;
+      }
+      const queue = [pixelIndex];
+      visitedOutline[pixelIndex] = 1;
+      let queueIndex = 0;
+      let minX = imageWidth;
+      let minY = imageHeight;
+      let maxX = -1;
+      let maxY = -1;
+      const pixelIndexes = [];
+      while (queueIndex < queue.length) {
+        const current = queue[queueIndex];
+        queueIndex += 1;
+        pixelIndexes.push(current);
+        const x = current % imageWidth;
+        const y = (current - x) / imageWidth;
+        if (x < minX) {
+          minX = x;
+        }
+        if (y < minY) {
+          minY = y;
+        }
+        if (x > maxX) {
+          maxX = x;
+        }
+        if (y > maxY) {
+          maxY = y;
+        }
+        const neighbors = getNeighborIndexes8(current);
+        for (const neighborIndex of neighbors) {
+          if (visitedOutline[neighborIndex] || maskTypes[neighborIndex] !== 3) {
+            continue;
+          }
+          if (getOutlineColorKey(neighborIndex) !== colorKey) {
+            continue;
+          }
+          visitedOutline[neighborIndex] = 1;
+          queue.push(neighborIndex);
+        }
+      }
+      const boxWidth = maxX - minX + 1;
+      const boxHeight = maxY - minY + 1;
+      if (pixelIndexes.length < ANSWER_SHEET_MASK_MIN_COMPONENT_PIXELS) {
+        continue;
+      }
+      if (boxWidth < ANSWER_SHEET_MASK_MIN_COMPONENT_EDGE || boxHeight < ANSWER_SHEET_MASK_MIN_COMPONENT_EDGE) {
+        continue;
+      }
+      if (pixelIndexes.length > maxComponentPixels) {
+        continue;
+      }
+      outlineShapes.push({
+        colorKey,
+        pixelIndexes,
+        minX,
+        minY,
+        maxX,
+        maxY,
+        boxWidth,
+        boxHeight,
+      });
+    }
+    return outlineShapes;
+  };
+
+  const outlineShapes = collectOutlineShapeComponents();
+  for (const shape of outlineShapes) {
+    const localWidth = shape.boxWidth;
+    const localHeight = shape.boxHeight;
+    const localSize = localWidth * localHeight;
+    const localOutline = new Uint8Array(localSize);
+    for (const globalPixelIndex of shape.pixelIndexes) {
+      const x = globalPixelIndex % imageWidth;
+      const y = (globalPixelIndex - x) / imageWidth;
+      const lx = x - shape.minX;
+      const ly = y - shape.minY;
+      localOutline[ly * localWidth + lx] = 1;
+    }
+
+    const outside = new Uint8Array(localSize);
+    const floodQueue = [];
+    const enqueueOutsideSeed = (localPixelIndex) => {
+      if (localPixelIndex < 0 || localPixelIndex >= localSize) {
+        return;
+      }
+      if (outside[localPixelIndex] || localOutline[localPixelIndex]) {
+        return;
+      }
+      outside[localPixelIndex] = 1;
+      floodQueue.push(localPixelIndex);
+    };
+
+    for (let x = 0; x < localWidth; x += 1) {
+      enqueueOutsideSeed(x);
+      enqueueOutsideSeed((localHeight - 1) * localWidth + x);
+    }
+    for (let y = 0; y < localHeight; y += 1) {
+      enqueueOutsideSeed(y * localWidth);
+      enqueueOutsideSeed(y * localWidth + (localWidth - 1));
+    }
+
+    let floodIndex = 0;
+    while (floodIndex < floodQueue.length) {
+      const current = floodQueue[floodIndex];
+      floodIndex += 1;
+      const neighbors = getNeighborIndexes4(current, localWidth, localHeight);
+      for (const neighborIndex of neighbors) {
+        if (outside[neighborIndex] || localOutline[neighborIndex]) {
+          continue;
+        }
+        outside[neighborIndex] = 1;
+        floodQueue.push(neighborIndex);
+      }
+    }
+
+    let enclosedBlack = 0;
+    let enclosedWhite = 0;
+    for (let localPixelIndex = 0; localPixelIndex < localSize; localPixelIndex += 1) {
+      if (localOutline[localPixelIndex] || outside[localPixelIndex]) {
+        continue;
+      }
+      const lx = localPixelIndex % localWidth;
+      const ly = (localPixelIndex - lx) / localWidth;
+      const globalX = shape.minX + lx;
+      const globalY = shape.minY + ly;
+      const globalIndex = globalY * imageWidth + globalX;
+      if (maskTypes[globalIndex] === 1) {
+        enclosedBlack += 1;
+        continue;
+      }
+      if (maskTypes[globalIndex] === 2) {
+        enclosedWhite += 1;
+      }
+    }
+
+    const dominantFill = interiorType === 1 ? enclosedBlack : enclosedWhite;
+    const otherFill = interiorType === 1 ? enclosedWhite : enclosedBlack;
+    if (dominantFill < ANSWER_SHEET_MASK_MIN_COMPONENT_PIXELS) {
+      continue;
+    }
+    if (dominantFill <= otherFill) {
+      continue;
+    }
+    const [r, g, b] = shape.colorKey.split("_").map((value) => Number(value));
+    const expandedRect = clampAnswerSheetRectToImageBounds(
+      {
+        x: shape.minX - ANSWER_SHEET_MASK_RECT_EXPAND,
+        y: shape.minY - ANSWER_SHEET_MASK_RECT_EXPAND,
+        width: shape.boxWidth + ANSWER_SHEET_MASK_RECT_EXPAND * 2,
+        height: shape.boxHeight + ANSWER_SHEET_MASK_RECT_EXPAND * 2,
+      },
+      imageWidth,
+      imageHeight
+    );
+    if (!expandedRect) {
+      continue;
+    }
+
+    components.push({
+      rect: expandedRect,
+      colorKey: getAnswerSheetGroupingColorKey(r, g, b),
+    });
+  }
+
+  components.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+  return components;
+}
+
+function extractAnswerSheetMappingsFromMaskPixels(imageData, imageWidth, imageHeight) {
+  const totalPixels = imageWidth * imageHeight;
+  const maskTypes = new Uint8Array(totalPixels);
+  for (let pixelIndex = 0; pixelIndex < totalPixels; pixelIndex += 1) {
+    const offset = pixelIndex * 4;
+    maskTypes[pixelIndex] = classifyAnswerSheetMaskPixel(
+      imageData[offset],
+      imageData[offset + 1],
+      imageData[offset + 2],
+      imageData[offset + 3]
+    );
+  }
+
+  const slotComponents = collectAnswerSheetMaskComponents(maskTypes, imageData, imageWidth, imageHeight, 1);
+  const tokenComponents = collectAnswerSheetMaskComponents(maskTypes, imageData, imageWidth, imageHeight, 2);
+  const slots = slotComponents.map((component) => ({
+    id: createId("answer_slot"),
+    rect: component.rect,
+    correctTokenId: "",
+  }));
+  const tokens = tokenComponents.map((component) => ({
+    id: createId("answer_token"),
+    rect: component.rect,
+  }));
+
+  const groupsByColor = new Map();
+  let colorOrder = 0;
+  const registerItemGroup = (colorKey, itemType, itemId) => {
+    if (!colorKey || !itemId) {
+      return;
+    }
+    let group = groupsByColor.get(colorKey);
+    if (!group) {
+      group = {
+        colorKey,
+        slotIds: [],
+        tokenIds: [],
+        order: colorOrder,
+      };
+      groupsByColor.set(colorKey, group);
+      colorOrder += 1;
+    }
+    if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+      group.slotIds.push(itemId);
+      return;
+    }
+    if (itemType === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+      group.tokenIds.push(itemId);
+    }
+  };
+
+  for (let index = 0; index < slotComponents.length; index += 1) {
+    registerItemGroup(slotComponents[index].colorKey, ANSWER_SHEET_DRAW_MODE_SLOT, slots[index].id);
+  }
+  for (let index = 0; index < tokenComponents.length; index += 1) {
+    registerItemGroup(tokenComponents[index].colorKey, ANSWER_SHEET_DRAW_MODE_TOKEN, tokens[index].id);
+  }
+
+  const groups = [...groupsByColor.values()]
+    .sort((a, b) => a.order - b.order)
+    .filter((group) => group.slotIds.length && group.tokenIds.length)
+    .map((group, index) => ({
+      id: createId("answer_group"),
+      name: `Group ${index + 1}`,
+      tokenIds: group.tokenIds,
+      slotIds: group.slotIds,
+      allowTokenReuse: false,
+    }));
+
+  return {
+    slots,
+    tokens,
+    groups,
+  };
+}
+
+async function extractAnswerSheetMappingsFromImageSource(source) {
+  const image = await loadImageFromSource(source);
+  const imageWidth = image.naturalWidth || image.width || 1;
+  const imageHeight = image.naturalHeight || image.height || 1;
+  const canvas = document.createElement("canvas");
+  canvas.width = imageWidth;
+  canvas.height = imageHeight;
+  const extractionContext =
+    canvas.getContext("2d", { willReadFrequently: true }) || canvas.getContext("2d");
+  if (!extractionContext) {
+    throw new Error("Could not create an image extraction context.");
+  }
+  extractionContext.clearRect(0, 0, imageWidth, imageHeight);
+  extractionContext.drawImage(image, 0, 0, imageWidth, imageHeight);
+  const imageData = extractionContext.getImageData(0, 0, imageWidth, imageHeight).data;
+  const mappings = extractAnswerSheetMappingsFromMaskPixels(imageData, imageWidth, imageHeight);
+  return {
+    ...mappings,
+    width: imageWidth,
+    height: imageHeight,
+  };
+}
+
+function calculateAnswerSheetRectOverlap(a, b) {
+  const rectA = normalizeAnswerSheetRect(a);
+  const rectB = normalizeAnswerSheetRect(b);
+  if (!rectA || !rectB) {
+    return 0;
+  }
+  const intersectLeft = Math.max(rectA.x, rectB.x);
+  const intersectTop = Math.max(rectA.y, rectB.y);
+  const intersectRight = Math.min(rectA.x + rectA.width, rectB.x + rectB.width);
+  const intersectBottom = Math.min(rectA.y + rectA.height, rectB.y + rectB.height);
+  const intersectWidth = Math.max(0, intersectRight - intersectLeft);
+  const intersectHeight = Math.max(0, intersectBottom - intersectTop);
+  if (intersectWidth <= 0 || intersectHeight <= 0) {
+    return 0;
+  }
+  const intersectionArea = intersectWidth * intersectHeight;
+  const areaA = rectA.width * rectA.height;
+  const areaB = rectB.width * rectB.height;
+  const unionArea = areaA + areaB - intersectionArea;
+  if (unionArea <= 0) {
+    return 0;
+  }
+  return intersectionArea / unionArea;
+}
+
+function mapAnswerSheetItemsByRectOverlap(previousItems, nextItems, minimumOverlap = 0.2) {
+  const previous = Array.isArray(previousItems) ? previousItems : [];
+  const next = Array.isArray(nextItems) ? nextItems : [];
+  const pairings = [];
+  for (const previousItem of previous) {
+    if (!previousItem || !previousItem.id) {
+      continue;
+    }
+    for (const nextItem of next) {
+      if (!nextItem || !nextItem.id) {
+        continue;
+      }
+      const overlap = calculateAnswerSheetRectOverlap(previousItem.rect, nextItem.rect);
+      if (overlap >= minimumOverlap) {
+        pairings.push({
+          previousId: previousItem.id,
+          nextId: nextItem.id,
+          overlap,
+        });
+      }
+    }
+  }
+  pairings.sort((a, b) => b.overlap - a.overlap);
+  const claimedPreviousIds = new Set();
+  const claimedNextIds = new Set();
+  const idMap = new Map();
+  for (const pairing of pairings) {
+    if (claimedPreviousIds.has(pairing.previousId) || claimedNextIds.has(pairing.nextId)) {
+      continue;
+    }
+    claimedPreviousIds.add(pairing.previousId);
+    claimedNextIds.add(pairing.nextId);
+    idMap.set(pairing.previousId, pairing.nextId);
+  }
+  return idMap;
+}
+
+function transferAnswerSheetCorrectAnswersByRectOverlap(previousSheet, nextSheet) {
+  if (!previousSheet || !nextSheet) {
+    return;
+  }
+  const previousSlots = Array.isArray(previousSheet.slots) ? previousSheet.slots : [];
+  const previousTokens = Array.isArray(previousSheet.tokens) ? previousSheet.tokens : [];
+  const nextSlots = Array.isArray(nextSheet.slots) ? nextSheet.slots : [];
+  const nextTokens = Array.isArray(nextSheet.tokens) ? nextSheet.tokens : [];
+  if (!previousSlots.length || !previousTokens.length || !nextSlots.length || !nextTokens.length) {
+    return;
+  }
+  const slotIdMap = mapAnswerSheetItemsByRectOverlap(previousSlots, nextSlots);
+  const tokenIdMap = mapAnswerSheetItemsByRectOverlap(previousTokens, nextTokens);
+  const nextSlotsById = new Map(nextSlots.map((slot) => [slot.id, slot]));
+  const claimedTokenIds = new Set();
+  for (const previousSlot of previousSlots) {
+    const previousTokenId = previousSlot.correctTokenId;
+    if (!previousTokenId) {
+      continue;
+    }
+    const mappedSlotId = slotIdMap.get(previousSlot.id);
+    const mappedTokenId = tokenIdMap.get(previousTokenId);
+    if (!mappedSlotId || !mappedTokenId) {
+      continue;
+    }
+    const reusablePair = isAnswerSheetSlotTokenPairReusable(nextSheet, mappedSlotId, mappedTokenId);
+    if (claimedTokenIds.has(mappedTokenId) && !reusablePair) {
+      continue;
+    }
+    const nextSlot = nextSlotsById.get(mappedSlotId);
+    if (!nextSlot) {
+      continue;
+    }
+    nextSlot.correctTokenId = mappedTokenId;
+    if (!reusablePair) {
+      claimedTokenIds.add(mappedTokenId);
+    }
+  }
+}
+
+async function regenerateAnswerSheetMappingsFromSource(answerSheet, source, options = {}) {
+  if (!answerSheet || !source) {
+    return {
+      slotCount: 0,
+      tokenCount: 0,
+      groupCount: 0,
+    };
+  }
+  const preserveCorrectAnswers = options.preserveCorrectAnswers !== false;
+  const previousSheetSnapshot = preserveCorrectAnswers ? normalizeAnswerSheet(answerSheet) : null;
+  const extracted = await extractAnswerSheetMappingsFromImageSource(source);
+  const hasDisplayImage = Boolean(answerSheet.image);
+  const targetWidth =
+    hasDisplayImage && Number.isFinite(Number(answerSheet.width)) && Number(answerSheet.width) > 0
+      ? Number(answerSheet.width)
+      : extracted.width;
+  const targetHeight =
+    hasDisplayImage && Number.isFinite(Number(answerSheet.height)) && Number(answerSheet.height) > 0
+      ? Number(answerSheet.height)
+      : extracted.height;
+  const remappedSheet = {
+    slots: extracted.slots,
+    tokens: extracted.tokens,
+    groups: extracted.groups,
+  };
+  if (targetWidth !== extracted.width || targetHeight !== extracted.height) {
+    remapAnswerSheetRectsForImageResize(remappedSheet, extracted.width, extracted.height, targetWidth, targetHeight);
+  }
+  if (!hasDisplayImage) {
+    answerSheet.width = targetWidth;
+    answerSheet.height = targetHeight;
+  }
+  answerSheet.slots = remappedSheet.slots;
+  answerSheet.tokens = remappedSheet.tokens.map((token) => {
+    const rect = normalizeAnswerSheetRect(token && token.rect);
+    if (!rect) {
+      return token;
+    }
+    const grownRect =
+      clampAnswerSheetRectToImageBounds(
+        {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width + 1,
+          height: rect.height + 1,
+        },
+        targetWidth,
+        targetHeight
+      ) || rect;
+    return {
+      ...token,
+      rect: grownRect,
+    };
+  });
+  answerSheet.groups = remappedSheet.groups;
+  if (previousSheetSnapshot) {
+    transferAnswerSheetCorrectAnswersByRectOverlap(previousSheetSnapshot, answerSheet);
+  }
+  pruneAnswerSheetLinks(answerSheet);
+  return {
+    slotCount: answerSheet.slots.length,
+    tokenCount: answerSheet.tokens.length,
+    groupCount: answerSheet.groups.length,
+    sourceWidth: extracted.width,
+    sourceHeight: extracted.height,
+  };
+}
+
+async function regenerateAnswerSheetMappingsFromGroupMask(answerSheet, options = {}) {
+  if (!answerSheet || !answerSheet.groupMaskImage) {
+    return {
+      slotCount: 0,
+      tokenCount: 0,
+      groupCount: 0,
+      sourceWidth: 0,
+      sourceHeight: 0,
+    };
+  }
+  return regenerateAnswerSheetMappingsFromSource(answerSheet, answerSheet.groupMaskImage, options);
+}
+
+function normalizeAnswerSheetRect(rawRect) {
+  const normalized = normalizeInterfaceTriggerRect(rawRect);
+  if (!normalized) {
+    return null;
+  }
+  if (answerSheetEditor && answerSheetEditor.testMode) {
+    return normalized;
+  }
+  return snapAnswerSheetRectToGrid(normalized);
+}
+
+function normalizeAnswerSheetItemRect(rawRect) {
+  const rect = normalizeAnswerSheetRect(rawRect);
+  if (!rect) {
+    return null;
+  }
+  return {
+    x: rect.x,
+    y: rect.y,
+    width: Math.max(ANSWER_SHEET_GRID_SNAP, rect.width),
+    height: ANSWER_SHEET_GRID_SNAP,
+  };
+}
+
+function snapAnswerSheetValueToGrid(value) {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.round(value / ANSWER_SHEET_GRID_SNAP) * ANSWER_SHEET_GRID_SNAP;
+}
+
+function snapAnswerSheetPointToGrid(point) {
+  if (!point || typeof point !== "object") {
+    return null;
+  }
+  return {
+    x: snapAnswerSheetValueToGrid(Number(point.x)),
+    y: snapAnswerSheetValueToGrid(Number(point.y)),
+  };
+}
+
+function snapAnswerSheetRectToGrid(rect) {
+  if (!rect || typeof rect !== "object") {
+    return null;
+  }
+  const x = snapAnswerSheetValueToGrid(Number(rect.x));
+  const y = snapAnswerSheetValueToGrid(Number(rect.y));
+  const width = Math.max(ANSWER_SHEET_GRID_SNAP, snapAnswerSheetValueToGrid(Number(rect.width)));
+  const height = Math.max(ANSWER_SHEET_GRID_SNAP, snapAnswerSheetValueToGrid(Number(rect.height)));
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) {
+    return null;
+  }
+  return { x, y, width, height };
+}
+
+function createAnswerSheetDefaultRectAtPoint(imagePoint, imageWidth, imageHeight, options = {}) {
+  const snappedPoint = snapAnswerSheetPointToGrid(imagePoint);
+  if (!snappedPoint) {
+    return null;
+  }
+  const defaultWidth = clamp(
+    Math.round(Number(options.widthUnits) || ANSWER_SHEET_NEW_ITEM_DEFAULT_WIDTH_UNITS),
+    ANSWER_SHEET_GRID_SNAP,
+    Math.max(ANSWER_SHEET_GRID_SNAP, Number(imageWidth) || ANSWER_SHEET_NEW_ITEM_DEFAULT_WIDTH_UNITS)
+  );
+  const defaultHeight = clamp(
+    Math.round(Number(options.heightUnits) || ANSWER_SHEET_NEW_ITEM_DEFAULT_HEIGHT_UNITS),
+    ANSWER_SHEET_GRID_SNAP,
+    Math.max(ANSWER_SHEET_GRID_SNAP, Number(imageHeight) || ANSWER_SHEET_NEW_ITEM_DEFAULT_HEIGHT_UNITS)
+  );
+  return clampAnswerSheetRectToImageBounds(
+    {
+      x: snappedPoint.x,
+      y: snappedPoint.y,
+      width: defaultWidth,
+      height: defaultHeight,
+    },
+    imageWidth,
+    imageHeight
+  );
+}
+
+function normalizeAnswerSheetItemText(rawText, fallback = "") {
+  if (rawText === null || rawText === undefined) {
+    return fallback;
+  }
+  return String(rawText).replace(/\r\n/g, "\n").slice(0, 300);
+}
+
+function normalizeAnswerSheetFontFamily(rawFamily) {
+  const value = String(rawFamily || "").trim();
+  if (ANSWER_SHEET_FONT_OPTION_VALUES.has(value)) {
+    return value;
+  }
+  return ANSWER_SHEET_TEXT_DEFAULT_FAMILY;
+}
+
+function normalizeAnswerSheetFontSize(rawSize) {
+  const numeric = Number(rawSize);
+  if (!Number.isFinite(numeric)) {
+    return ANSWER_SHEET_TEXT_DEFAULT_SIZE;
+  }
+  return clamp(Math.round(numeric), ANSWER_SHEET_TEXT_MIN_SIZE, ANSWER_SHEET_TEXT_MAX_SIZE);
+}
+
+function normalizeAnswerSheetFontWeight(rawWeight) {
+  const normalized = String(rawWeight || "").trim();
+  if (ANSWER_SHEET_FONT_WEIGHT_OPTIONS.includes(normalized)) {
+    return normalized;
+  }
+  return ANSWER_SHEET_TEXT_DEFAULT_WEIGHT;
+}
+
+function normalizeAnswerSheetTextAlign(rawAlign) {
+  const normalized = String(rawAlign || "").trim().toLowerCase();
+  if (ANSWER_SHEET_TEXT_ALIGN_OPTIONS.includes(normalized)) {
+    return normalized;
+  }
+  return ANSWER_SHEET_TEXT_DEFAULT_ALIGN;
+}
+
+function normalizeAnswerSheetTextColor(rawColor) {
+  const normalized = String(rawColor || "").trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/i.test(normalized)) {
+    return normalized;
+  }
+  return ANSWER_SHEET_TEXT_DEFAULT_COLOR;
+}
+
+function normalizeAnswerSheetCheckboxOutlineColor(rawColor) {
+  const normalized = String(rawColor || "").trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/i.test(normalized)) {
+    return normalized;
+  }
+  return ANSWER_SHEET_TEST_CHECKBOX_OUTLINE_DEFAULT_COLOR;
+}
+
+function normalizeAnswerSheetTextGlowRadius(rawRadius) {
+  const numeric = Number(rawRadius);
+  if (!Number.isFinite(numeric)) {
+    return ANSWER_SHEET_TEXT_GLOW_RADIUS_DEFAULT;
+  }
+  return clamp(Math.round(numeric), ANSWER_SHEET_TEXT_GLOW_RADIUS_MIN, ANSWER_SHEET_TEXT_GLOW_RADIUS_MAX);
+}
+
+function normalizeAnswerSheetTextGlowOpacity(rawOpacity) {
+  const numeric = Number(rawOpacity);
+  if (!Number.isFinite(numeric)) {
+    return ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT;
+  }
+  if (numeric >= 0 && numeric <= 1 && String(rawOpacity).includes(".")) {
+    return clamp(
+      Math.round(numeric * 100),
+      ANSWER_SHEET_TEXT_GLOW_OPACITY_MIN,
+      ANSWER_SHEET_TEXT_GLOW_OPACITY_MAX
+    );
+  }
+  return clamp(Math.round(numeric), ANSWER_SHEET_TEXT_GLOW_OPACITY_MIN, ANSWER_SHEET_TEXT_GLOW_OPACITY_MAX);
+}
+
+function getEffectiveAnswerSheetTextGlowRadius(item) {
+  if (!item || typeof item !== "object") {
+    return ANSWER_SHEET_TEXT_GLOW_RADIUS_DEFAULT;
+  }
+  if (item.textGlowRadius !== undefined && item.textGlowRadius !== null) {
+    return normalizeAnswerSheetTextGlowRadius(item.textGlowRadius);
+  }
+  if (item.textGlow !== undefined && item.textGlow !== null) {
+    return normalizeAnswerSheetTextGlowRadius(item.textGlow);
+  }
+  return ANSWER_SHEET_TEXT_GLOW_RADIUS_DEFAULT;
+}
+
+function getEffectiveAnswerSheetTextGlowOpacity(item) {
+  if (!item || typeof item !== "object") {
+    return ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT;
+  }
+  if (item.textGlowOpacity !== undefined && item.textGlowOpacity !== null) {
+    return normalizeAnswerSheetTextGlowOpacity(item.textGlowOpacity);
+  }
+  return getEffectiveAnswerSheetTextGlowRadius(item) > 0
+    ? ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT
+    : ANSWER_SHEET_TEXT_GLOW_OPACITY_MIN;
+}
+
+function getAnswerSheetCanvasTextGlowRadius(rawRadius) {
+  const normalizedGlow = normalizeAnswerSheetTextGlowRadius(rawRadius);
+  const viewport = answerSheetEditor.viewport;
+  const zoomScale =
+    viewport &&
+    Number.isFinite(viewport.scale) &&
+      Number.isFinite(viewport.fitScale) &&
+      viewport.fitScale > 0
+      ? viewport.scale / viewport.fitScale
+      : 1;
+  return clamp(
+    Math.round(normalizedGlow * zoomScale),
+    ANSWER_SHEET_TEXT_GLOW_RADIUS_MIN,
+    ANSWER_SHEET_TEXT_GLOW_RADIUS_MAX * 4
+  );
+}
+
+function getAnswerSheetTextGlowCssColor(baseHexColor, rawOpacity) {
+  const normalizedColor = normalizeAnswerSheetTextColor(baseHexColor);
+  const opacity = normalizeAnswerSheetTextGlowOpacity(rawOpacity) / 100;
+  if (opacity <= 0) {
+    return "rgba(0, 0, 0, 0)";
+  }
+  const hex = normalizedColor.slice(1);
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${opacity.toFixed(3)})`;
+}
+
+function getAnswerSheetCssColorWithAlpha(baseHexColor, alpha) {
+  const normalizedColor = normalizeAnswerSheetTextColor(baseHexColor);
+  const normalizedAlpha = clamp(Number(alpha), 0, 1);
+  const hex = normalizedColor.slice(1);
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${normalizedAlpha.toFixed(3)})`;
+}
+
+function getAnswerSheetColorWithBoostedHsvValue(baseHexColor, rawValueBoost = ANSWER_SHEET_TEST_TOKEN_HOVER_VALUE_BOOST) {
+  const normalizedColor = normalizeAnswerSheetTextColor(baseHexColor);
+  const valueBoost = clamp(Number(rawValueBoost), 0, 1);
+  if (valueBoost <= 0) {
+    return normalizedColor;
+  }
+  const hex = normalizedColor.slice(1);
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const maxChannel = Math.max(r, g, b);
+  const minChannel = Math.min(r, g, b);
+  const delta = maxChannel - minChannel;
+  const value = maxChannel;
+  const saturation = maxChannel <= 0 ? 0 : delta / maxChannel;
+  let hue = 0;
+  if (delta > 0) {
+    if (maxChannel === r) {
+      hue = ((g - b) / delta) % 6;
+    } else if (maxChannel === g) {
+      hue = (b - r) / delta + 2;
+    } else {
+      hue = (r - g) / delta + 4;
+    }
+    hue /= 6;
+    if (hue < 0) {
+      hue += 1;
+    }
+  }
+  const boostedValue = clamp(value + (1 - value) * valueBoost, 0, 1);
+  const chroma = boostedValue * saturation;
+  const huePrime = hue * 6;
+  const x = chroma * (1 - Math.abs((huePrime % 2) - 1));
+  let rr = 0;
+  let gg = 0;
+  let bb = 0;
+  if (huePrime >= 0 && huePrime < 1) {
+    rr = chroma;
+    gg = x;
+  } else if (huePrime >= 1 && huePrime < 2) {
+    rr = x;
+    gg = chroma;
+  } else if (huePrime >= 2 && huePrime < 3) {
+    gg = chroma;
+    bb = x;
+  } else if (huePrime >= 3 && huePrime < 4) {
+    gg = x;
+    bb = chroma;
+  } else if (huePrime >= 4 && huePrime < 5) {
+    rr = x;
+    bb = chroma;
+  } else {
+    rr = chroma;
+    bb = x;
+  }
+  const match = boostedValue - chroma;
+  const outR = clamp(Math.round((rr + match) * 255), 0, 255);
+  const outG = clamp(Math.round((gg + match) * 255), 0, 255);
+  const outB = clamp(Math.round((bb + match) * 255), 0, 255);
+  return `#${outR.toString(16).padStart(2, "0")}${outG.toString(16).padStart(2, "0")}${outB
+    .toString(16)
+    .padStart(2, "0")}`;
+}
+
+function findFirstAnswerSheetItemTextColor(rawItems) {
+  if (!Array.isArray(rawItems)) {
+    return "";
+  }
+  for (const rawItem of rawItems) {
+    if (!rawItem || typeof rawItem !== "object") {
+      continue;
+    }
+    const textStyle = rawItem.textStyle && typeof rawItem.textStyle === "object" ? rawItem.textStyle : {};
+    const candidate = String(rawItem.textColor || textStyle.textColor || "").trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/i.test(candidate)) {
+      return candidate;
+    }
+  }
+  return "";
+}
+
+function normalizeAnswerSheetTextStyle(rawItem) {
+  const textStyle = rawItem && typeof rawItem === "object" && rawItem.textStyle && typeof rawItem.textStyle === "object"
+    ? rawItem.textStyle
+    : {};
+  const rawGlowRadius = rawItem && typeof rawItem === "object"
+    ? rawItem.textGlowRadius ?? textStyle.textGlowRadius ?? rawItem.textGlow ?? textStyle.textGlow
+    : ANSWER_SHEET_TEXT_GLOW_RADIUS_DEFAULT;
+  const explicitGlowOpacity = rawItem && typeof rawItem === "object"
+    ? rawItem.textGlowOpacity ?? textStyle.textGlowOpacity
+    : undefined;
+  const normalizedGlowRadius = normalizeAnswerSheetTextGlowRadius(rawGlowRadius);
+  return {
+    text: normalizeAnswerSheetItemText(
+      rawItem && typeof rawItem === "object"
+        ? rawItem.text || rawItem.label || rawItem.caption || textStyle.text
+        : "",
+      ""
+    ),
+    fontFamily: normalizeAnswerSheetFontFamily(
+      rawItem && typeof rawItem === "object" ? rawItem.fontFamily || textStyle.fontFamily : ""
+    ),
+    fontSize: normalizeAnswerSheetFontSize(
+      rawItem && typeof rawItem === "object" ? rawItem.fontSize || textStyle.fontSize : ANSWER_SHEET_TEXT_DEFAULT_SIZE
+    ),
+    fontWeight: normalizeAnswerSheetFontWeight(
+      rawItem && typeof rawItem === "object" ? rawItem.fontWeight || textStyle.fontWeight : ANSWER_SHEET_TEXT_DEFAULT_WEIGHT
+    ),
+    textAlign: normalizeAnswerSheetTextAlign(
+      rawItem && typeof rawItem === "object" ? rawItem.textAlign || textStyle.textAlign : ANSWER_SHEET_TEXT_DEFAULT_ALIGN
+    ),
+    textColor: normalizeAnswerSheetTextColor(
+      rawItem && typeof rawItem === "object" ? rawItem.textColor || textStyle.textColor : ANSWER_SHEET_TEXT_DEFAULT_COLOR
+    ),
+    textGlowRadius: normalizedGlowRadius,
+    textGlowOpacity: normalizeAnswerSheetTextGlowOpacity(
+      explicitGlowOpacity !== undefined
+        ? explicitGlowOpacity
+        : normalizedGlowRadius > 0
+        ? ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT
+        : ANSWER_SHEET_TEXT_GLOW_OPACITY_MIN
+    ),
+  };
+}
+
+function normalizeAnswerSheetSlot(rawSlot) {
+  if (!rawSlot || typeof rawSlot !== "object") {
+    return null;
+  }
+  const rect = normalizeAnswerSheetItemRect(rawSlot.rect || rawSlot.bounds || rawSlot.slotRect || rawSlot.hitRect);
+  if (!rect) {
+    return null;
+  }
+  const textStyle = normalizeAnswerSheetTextStyle(rawSlot);
+  return {
+    id: String(rawSlot.id || createId("answer_slot")),
+    rect,
+    correctTokenId: String(rawSlot.correctTokenId || rawSlot.correctAnswerTokenId || ""),
+    ...textStyle,
+  };
+}
+
+function normalizeAnswerSheetToken(rawToken) {
+  if (!rawToken || typeof rawToken !== "object") {
+    return null;
+  }
+  const rect = normalizeAnswerSheetItemRect(rawToken.rect || rawToken.bounds || rawToken.tokenRect || rawToken.hitRect);
+  if (!rect) {
+    return null;
+  }
+  const textStyle = normalizeAnswerSheetTextStyle(rawToken);
+  return {
+    id: String(rawToken.id || createId("answer_token")),
+    rect,
+    ...textStyle,
+  };
+}
+
+function normalizeAnswerSheetCheckbox(rawCheckbox) {
+  if (!rawCheckbox || typeof rawCheckbox !== "object") {
+    return null;
+  }
+  const rect = normalizeAnswerSheetItemRect(
+    rawCheckbox.rect || rawCheckbox.bounds || rawCheckbox.checkboxRect || rawCheckbox.hitRect
+  );
+  if (!rect) {
+    return null;
+  }
+  const textStyle = normalizeAnswerSheetTextStyle(rawCheckbox);
+  const textStyleConfig =
+    rawCheckbox.textStyle && typeof rawCheckbox.textStyle === "object" ? rawCheckbox.textStyle : {};
+  return {
+    id: String(rawCheckbox.id || createId("answer_checkbox")),
+    rect: normalizeAnswerSheetItemRect({
+      x: rect.x,
+      y: rect.y,
+      width: ANSWER_SHEET_GRID_SNAP,
+      height: ANSWER_SHEET_GRID_SNAP,
+    }),
+    textColor: normalizeAnswerSheetCheckboxOutlineColor(rawCheckbox.textColor ?? textStyleConfig.textColor),
+    textGlowRadius: textStyle.textGlowRadius,
+    textGlowOpacity: textStyle.textGlowOpacity,
+  };
+}
+
+function normalizeAnswerSheetLabel(rawLabel) {
+  if (!rawLabel || typeof rawLabel !== "object") {
+    return null;
+  }
+  const rect = normalizeAnswerSheetItemRect(rawLabel.rect || rawLabel.bounds || rawLabel.labelRect || rawLabel.hitRect);
+  if (!rect) {
+    return null;
+  }
+  const textStyle = normalizeAnswerSheetTextStyle(rawLabel);
+  return {
+    id: String(rawLabel.id || createId("answer_label")),
+    rect,
+    ...textStyle,
+  };
+}
+
+function normalizeAnswerSheetGroupBox(rawGroupBox) {
+  if (!rawGroupBox || typeof rawGroupBox !== "object") {
+    return null;
+  }
+  const rect = normalizeAnswerSheetRect(
+    rawGroupBox.rect || rawGroupBox.bounds || rawGroupBox.groupBoxRect || rawGroupBox.hitRect
+  );
+  if (!rect) {
+    return null;
+  }
+  const textStyle =
+    rawGroupBox.textStyle && typeof rawGroupBox.textStyle === "object" ? rawGroupBox.textStyle : {};
+  const rawFontSize = rawGroupBox.fontSize ?? textStyle.fontSize;
+  const numericFontSize = Number(rawFontSize);
+  const hasExplicitFontSize = Number.isFinite(numericFontSize) && numericFontSize > 0;
+  const rawTextColor = String(rawGroupBox.textColor || textStyle.textColor || "").trim().toLowerCase();
+  const hasExplicitTextColor = /^#[0-9a-f]{6}$/i.test(rawTextColor);
+  const rawTextGlowRadius = rawGroupBox.textGlowRadius ?? textStyle.textGlowRadius;
+  const rawLegacyTextGlow = rawGroupBox.textGlow ?? textStyle.textGlow;
+  const hasExplicitTextGlowRadius = rawTextGlowRadius !== undefined || rawLegacyTextGlow !== undefined;
+  const rawTextGlowOpacity = rawGroupBox.textGlowOpacity ?? textStyle.textGlowOpacity;
+  const hasExplicitTextGlowOpacity = rawTextGlowOpacity !== undefined;
+  const rawTextAlign = rawGroupBox.textAlign || textStyle.textAlign || "";
+  const normalizedTextAlign = normalizeAnswerSheetTextAlign(rawTextAlign);
+  const hasExplicitTextAlign = typeof rawTextAlign === "string" && rawTextAlign.trim() !== "";
+  const normalized = {
+    id: String(rawGroupBox.id || createId("answer_groupbox")),
+    rect,
+    text: normalizeAnswerSheetItemText(
+      rawGroupBox.text || rawGroupBox.label || rawGroupBox.caption || textStyle.text || "Group Box",
+      "Group Box"
+    ),
+  };
+  if (hasExplicitFontSize) {
+    normalized.fontSize = normalizeAnswerSheetFontSize(numericFontSize);
+  }
+  if (hasExplicitTextColor) {
+    normalized.textColor = normalizeAnswerSheetTextColor(rawTextColor);
+  }
+  if (hasExplicitTextGlowRadius) {
+    normalized.textGlowRadius = normalizeAnswerSheetTextGlowRadius(
+      rawTextGlowRadius !== undefined ? rawTextGlowRadius : rawLegacyTextGlow
+    );
+    normalized.textGlowOpacity = normalizeAnswerSheetTextGlowOpacity(
+      hasExplicitTextGlowOpacity
+        ? rawTextGlowOpacity
+        : normalized.textGlowRadius > 0
+        ? ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT
+        : ANSWER_SHEET_TEXT_GLOW_OPACITY_MIN
+    );
+  } else if (hasExplicitTextGlowOpacity) {
+    normalized.textGlowOpacity = normalizeAnswerSheetTextGlowOpacity(rawTextGlowOpacity);
+  }
+  if (hasExplicitTextAlign) {
+    normalized.textAlign = normalizedTextAlign;
+  }
+  return normalized;
+}
+
+function normalizeAnswerSheetPlacedImage(rawPlacedImage) {
+  if (!rawPlacedImage || typeof rawPlacedImage !== "object") {
+    return null;
+  }
+  const image = rawPlacedImage.image || rawPlacedImage.sourceImage || rawPlacedImage.src || "";
+  if (!image) {
+    return null;
+  }
+  const rect = normalizeAnswerSheetRect(
+    rawPlacedImage.rect || rawPlacedImage.bounds || rawPlacedImage.imageRect || rawPlacedImage.hitRect
+  );
+  if (!rect) {
+    return null;
+  }
+  const sourceWidth = Number(rawPlacedImage.sourceWidth || rawPlacedImage.naturalWidth || rawPlacedImage.imageWidth);
+  const sourceHeight = Number(rawPlacedImage.sourceHeight || rawPlacedImage.naturalHeight || rawPlacedImage.imageHeight);
+  return {
+    id: String(rawPlacedImage.id || createId("answer_sheet_image")),
+    rect,
+    image: String(image),
+    fileName: String(rawPlacedImage.fileName || rawPlacedImage.name || ""),
+    sourceWidth: Number.isFinite(sourceWidth) && sourceWidth > 0 ? Math.round(sourceWidth) : 0,
+    sourceHeight: Number.isFinite(sourceHeight) && sourceHeight > 0 ? Math.round(sourceHeight) : 0,
+  };
+}
+
+function normalizeAnswerSheetGroup(rawGroup) {
+  if (!rawGroup || typeof rawGroup !== "object") {
+    return null;
+  }
+  const tokenIds = normalizeInterfaceImageIdArray(rawGroup.tokenIds || rawGroup.answerTokenIds);
+  const slotIds = normalizeInterfaceImageIdArray(rawGroup.slotIds || rawGroup.answerSlotIds);
+  const allowTokenReuse =
+    rawGroup.allowTokenReuse === true ||
+    rawGroup.allowMultiSlotTokens === true ||
+    rawGroup.multiSlotTokens === true;
+  return {
+    id: String(rawGroup.id || createId("answer_group")),
+    name: cleanName(rawGroup.name, "Group"),
+    tokenIds,
+    slotIds,
+    allowTokenReuse,
+  };
+}
+
+function normalizeAnswerSheetCheckboxGroup(rawGroup) {
+  if (!rawGroup || typeof rawGroup !== "object") {
+    return null;
+  }
+  const checkboxIds = normalizeInterfaceImageIdArray(
+    rawGroup.checkboxIds || rawGroup.answerCheckboxIds
+  );
+  const correctCheckboxId = String(rawGroup.correctCheckboxId || rawGroup.correctAnswerCheckboxId || "");
+  return {
+    id: String(rawGroup.id || createId("answer_checkbox_group")),
+    name: cleanName(rawGroup.name, "Checkbox Group"),
+    checkboxIds,
+    correctCheckboxId,
+  };
+}
+
+function ensureUniqueIds(items, prefix) {
+  const seen = new Set();
+  const normalized = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+    let id = String(item.id || createId(prefix));
+    if (!id || seen.has(id)) {
+      id = createId(prefix);
+    }
+    seen.add(id);
+    normalized.push({ ...item, id });
+  }
+  return normalized;
+}
+
+function normalizeAnswerSheet(rawSheet) {
+  if (!rawSheet || typeof rawSheet !== "object") {
+    return createEmptyAnswerSheet();
+  }
+  const width = Number(rawSheet.width || rawSheet.imageWidth);
+  const height = Number(rawSheet.height || rawSheet.imageHeight);
+  const rawSlots = Array.isArray(rawSheet.slots) ? rawSheet.slots : Array.isArray(rawSheet.answerSlots) ? rawSheet.answerSlots : [];
+  const rawTokens = Array.isArray(rawSheet.tokens)
+    ? rawSheet.tokens
+    : Array.isArray(rawSheet.answerTokens)
+    ? rawSheet.answerTokens
+    : [];
+  const rawCheckboxes = Array.isArray(rawSheet.checkboxes)
+    ? rawSheet.checkboxes
+    : Array.isArray(rawSheet.answerCheckboxes)
+    ? rawSheet.answerCheckboxes
+    : [];
+  const rawLabels = Array.isArray(rawSheet.labels)
+    ? rawSheet.labels
+    : Array.isArray(rawSheet.answerLabels)
+    ? rawSheet.answerLabels
+    : [];
+  const rawGroupBoxes = Array.isArray(rawSheet.groupBoxes)
+    ? rawSheet.groupBoxes
+    : Array.isArray(rawSheet.groupboxes)
+    ? rawSheet.groupboxes
+    : Array.isArray(rawSheet.answerGroupBoxes)
+    ? rawSheet.answerGroupBoxes
+    : [];
+  const rawPlacedImages = Array.isArray(rawSheet.placedImages)
+    ? rawSheet.placedImages
+    : Array.isArray(rawSheet.overlayImages)
+    ? rawSheet.overlayImages
+    : [];
+  const rawGroups = Array.isArray(rawSheet.groups)
+    ? rawSheet.groups
+    : Array.isArray(rawSheet.answerGroups)
+    ? rawSheet.answerGroups
+    : [];
+  const rawCheckboxGroups = Array.isArray(rawSheet.checkboxGroups)
+    ? rawSheet.checkboxGroups
+    : Array.isArray(rawSheet.answerCheckboxGroups)
+    ? rawSheet.answerCheckboxGroups
+    : [];
+  const rawTextStyle = rawSheet.textStyle && typeof rawSheet.textStyle === "object" ? rawSheet.textStyle : {};
+  const legacyTextColor = findFirstAnswerSheetItemTextColor(rawTokens) || findFirstAnswerSheetItemTextColor(rawLabels);
+
+  const tokens = ensureUniqueIds(rawTokens.map(normalizeAnswerSheetToken).filter(Boolean), "answer_token");
+  const checkboxes = ensureUniqueIds(rawCheckboxes.map(normalizeAnswerSheetCheckbox).filter(Boolean), "answer_checkbox");
+  const labels = ensureUniqueIds(rawLabels.map(normalizeAnswerSheetLabel).filter(Boolean), "answer_label");
+  const groupBoxes = ensureUniqueIds(rawGroupBoxes.map(normalizeAnswerSheetGroupBox).filter(Boolean), "answer_groupbox");
+  const placedImages = ensureUniqueIds(
+    rawPlacedImages.map(normalizeAnswerSheetPlacedImage).filter(Boolean),
+    "answer_sheet_image"
+  );
+  const tokenIdSet = new Set(tokens.map((token) => token.id));
+  const slots = ensureUniqueIds(rawSlots.map(normalizeAnswerSheetSlot).filter(Boolean), "answer_slot").map((slot) => ({
+    ...slot,
+    correctTokenId: tokenIdSet.has(slot.correctTokenId) ? slot.correctTokenId : "",
+  }));
+  const slotIdSet = new Set(slots.map((slot) => slot.id));
+  const groups = ensureUniqueIds(rawGroups.map(normalizeAnswerSheetGroup).filter(Boolean), "answer_group")
+    .map((group) => ({
+      ...group,
+      tokenIds: normalizeInterfaceImageIdArray(group.tokenIds).filter((id) => tokenIdSet.has(id)),
+      slotIds: normalizeInterfaceImageIdArray(group.slotIds).filter((id) => slotIdSet.has(id)),
+    }))
+    .filter((group) => group.tokenIds.length && group.slotIds.length);
+  const checkboxIdSet = new Set(checkboxes.map((checkbox) => checkbox.id));
+  const checkboxGroups = ensureUniqueIds(
+    rawCheckboxGroups.map(normalizeAnswerSheetCheckboxGroup).filter(Boolean),
+    "answer_checkbox_group"
+  )
+    .map((group) => ({
+      ...group,
+      checkboxIds: normalizeInterfaceImageIdArray(group.checkboxIds).filter((id) => checkboxIdSet.has(id)),
+    }))
+    .filter((group) => group.checkboxIds.length);
+
+  return {
+    image: rawSheet.image ? String(rawSheet.image) : "",
+    fileName: String(rawSheet.fileName || rawSheet.imageFileName || ""),
+    groupMaskImage: rawSheet.groupMaskImage ? String(rawSheet.groupMaskImage) : "",
+    groupMaskFileName: String(rawSheet.groupMaskFileName || rawSheet.maskFileName || ""),
+    groupMaskWidth: Number.isFinite(Number(rawSheet.groupMaskWidth)) && Number(rawSheet.groupMaskWidth) > 0
+      ? Number(rawSheet.groupMaskWidth)
+      : ANSWER_SHEET_DEFAULT_WIDTH,
+    groupMaskHeight: Number.isFinite(Number(rawSheet.groupMaskHeight)) && Number(rawSheet.groupMaskHeight) > 0
+      ? Number(rawSheet.groupMaskHeight)
+      : ANSWER_SHEET_DEFAULT_HEIGHT,
+    width: Number.isFinite(width) && width > 0 ? width : ANSWER_SHEET_DEFAULT_WIDTH,
+    height: Number.isFinite(height) && height > 0 ? height : ANSWER_SHEET_DEFAULT_HEIGHT,
+    fontFamily: normalizeAnswerSheetFontFamily(
+      rawSheet.fontFamily ||
+        rawTextStyle.fontFamily
+    ),
+    fontWeight: normalizeAnswerSheetFontWeight(
+      rawSheet.fontWeight ||
+        rawTextStyle.fontWeight
+    ),
+    textColor: normalizeAnswerSheetTextColor(rawSheet.textColor || rawTextStyle.textColor || legacyTextColor),
+    slots,
+    tokens,
+    checkboxes,
+    labels,
+    groupBoxes,
+    placedImages,
+    groups,
+    checkboxGroups,
+  };
+}
+
+function normalizeLevel(inputLevel) {
+  if (!inputLevel || typeof inputLevel !== "object") {
+    return null;
+  }
+  return {
+    id: String(inputLevel.id || createId("level")),
+    name: String(inputLevel.name || "Untitled Level"),
+    evidence: Array.isArray(inputLevel.evidence) ? inputLevel.evidence.map(normalizeEvidence).filter(Boolean) : [],
+    answerSheet: normalizeAnswerSheet(inputLevel.answerSheet),
+  };
+}
+
+function normalizeEvidence(inputEvidence) {
+  if (!inputEvidence || typeof inputEvidence !== "object" || !inputEvidence.sourceImage) {
+    return null;
+  }
+  const width = Number(inputEvidence.width);
+  const height = Number(inputEvidence.height);
+  return {
+    id: String(inputEvidence.id || createId("evidence")),
+    name: String(inputEvidence.name || "Evidence"),
+    sourceImage: String(inputEvidence.sourceImage),
+    sourceFileName: String(inputEvidence.sourceFileName || ""),
+    width: Number.isFinite(width) && width > 0 ? width : 1,
+    height: Number.isFinite(height) && height > 0 ? height : 1,
+    hotspots: Array.isArray(inputEvidence.hotspots)
+      ? inputEvidence.hotspots.map(normalizeHotspot).filter(Boolean)
+      : [],
+  };
+}
+
+function normalizeHotspot(inputHotspot) {
+  if (!inputHotspot || typeof inputHotspot !== "object") {
+    return null;
+  }
+  const x = Number(inputHotspot.x);
+  const y = Number(inputHotspot.y);
+  const radius = Number(inputHotspot.radius);
+  const type = normalizeHotspotType(inputHotspot.type);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius)) {
+    return null;
+  }
+  const normalized = {
+    id: String(inputHotspot.id || createId("hotspot")),
+    x,
+    y,
+    radius: clamp(Math.round(radius), MIN_RADIUS, MAX_RADIUS),
+    type,
+    dialogImage: inputHotspot.dialogImage ? String(inputHotspot.dialogImage) : "",
+    dialogFileName: String(inputHotspot.dialogFileName || ""),
+    closeupImage: inputHotspot.closeupImage ? String(inputHotspot.closeupImage) : "",
+    closeupFileName: String(inputHotspot.closeupFileName || ""),
+    inventoryBackgroundImage: inputHotspot.inventoryBackgroundImage ? String(inputHotspot.inventoryBackgroundImage) : "",
+    inventoryBackgroundFileName: String(inputHotspot.inventoryBackgroundFileName || ""),
+    computerBackgroundImage: inputHotspot.computerBackgroundImage ? String(inputHotspot.computerBackgroundImage) : "",
+    computerBackgroundFileName: String(inputHotspot.computerBackgroundFileName || ""),
+    inventoryItems: Array.isArray(inputHotspot.inventoryItems)
+      ? inputHotspot.inventoryItems.map(normalizeInventoryItem).filter(Boolean)
+      : [],
+    computerInterfaceImageIds: normalizeInterfaceImageIdArray(
+      inputHotspot.computerInterfaceImageIds || inputHotspot.interfaceImageIds
+    ),
+    computerInterfaceImages: Array.isArray(inputHotspot.computerInterfaceImages)
+      ? inputHotspot.computerInterfaceImages.map(normalizeInventoryInterfaceImage).filter(Boolean)
+      : [],
+  };
+  normalized.inventoryBackgroundImage = "";
+  normalized.inventoryBackgroundFileName = "";
+  normalized.computerBackgroundImage = "";
+  normalized.computerBackgroundFileName = "";
+  if (type === HOTSPOT_TYPE_CLOSEUP) {
+    const closeupFields = HOTSPOT_BACKGROUND_FIELDS[HOTSPOT_TYPE_CLOSEUP];
+    if (!normalized[closeupFields.imageKey] && normalized.dialogImage) {
+      normalized[closeupFields.imageKey] = normalized.dialogImage;
+    }
+    if (!normalized[closeupFields.fileNameKey] && normalized.dialogFileName) {
+      normalized[closeupFields.fileNameKey] = normalized.dialogFileName;
+    }
+  }
+  syncLegacyDialogFieldsFromType(normalized);
+  return normalized;
+}
+
+function normalizeHotspotType(rawType) {
+  if (rawType === HOTSPOT_TYPE_INVENTORY || rawType === HOTSPOT_TYPE_COMPUTER) {
+    return rawType;
+  }
+  return HOTSPOT_TYPE_CLOSEUP;
+}
+
+function getBackgroundFieldsForHotspot(hotspot) {
+  const type = normalizeHotspotType(hotspot ? hotspot.type : HOTSPOT_TYPE_CLOSEUP);
+  return HOTSPOT_BACKGROUND_FIELDS[type];
+}
+
+function getActiveBackgroundForHotspot(hotspot) {
+  if (!hotspot) {
+    return { image: "", fileName: "", type: HOTSPOT_TYPE_CLOSEUP };
+  }
+  const type = normalizeHotspotType(hotspot.type);
+  if (type !== HOTSPOT_TYPE_CLOSEUP) {
+    return { image: "", fileName: "", type };
+  }
+  const fields = HOTSPOT_BACKGROUND_FIELDS[type];
+  const image = String(hotspot[fields.imageKey] || hotspot.dialogImage || "");
+  const fileName = String(hotspot[fields.fileNameKey] || hotspot.dialogFileName || "");
+  return { image, fileName, type };
+}
+
+function setActiveBackgroundForHotspot(hotspot, image, fileName) {
+  const fields = getBackgroundFieldsForHotspot(hotspot);
+  hotspot[fields.imageKey] = String(image || "");
+  hotspot[fields.fileNameKey] = String(fileName || "");
+  syncLegacyDialogFieldsFromType(hotspot);
+}
+
+function clearActiveBackgroundForHotspot(hotspot) {
+  setActiveBackgroundForHotspot(hotspot, "", "");
+}
+
+function syncLegacyDialogFieldsFromType(hotspot) {
+  const active = getActiveBackgroundForHotspot(hotspot);
+  hotspot.dialogImage = active.image;
+  hotspot.dialogFileName = active.fileName;
+}
+
+function normalizeInventoryItem(rawItem) {
+  if (!rawItem || typeof rawItem !== "object" || !rawItem.image) {
+    return null;
+  }
+  const interfaceImages = Array.isArray(rawItem.computerInterfaceImages)
+    ? rawItem.computerInterfaceImages.map(normalizeInventoryInterfaceImage).filter(Boolean)
+    : [];
+  const interfaceImageIds = normalizeInterfaceImageIdArray(rawItem.computerInterfaceImageIds || rawItem.interfaceImageIds);
+  const hasExplicitComputerInterfaceFlag =
+    Object.prototype.hasOwnProperty.call(rawItem, "isComputerInterface") ||
+    Object.prototype.hasOwnProperty.call(rawItem, "computerInterface");
+  const isComputerInterface = hasExplicitComputerInterfaceFlag
+    ? Boolean(rawItem.isComputerInterface || rawItem.computerInterface)
+    : interfaceImages.length > 0 || interfaceImageIds.length > 0;
+  return {
+    id: String(rawItem.id || createId("item")),
+    image: String(rawItem.image),
+    fileName: String(rawItem.fileName || "Inventory item"),
+    sourceInventoryImageId: String(rawItem.sourceInventoryImageId || rawItem.inventoryImageId || ""),
+    isComputerInterface,
+    computerInterfaceImageIds: interfaceImageIds,
+    computerInterfaceImages: interfaceImages,
+  };
+}
+
+function normalizeInventoryInterfaceImage(rawInterfaceImage) {
+  if (!rawInterfaceImage || typeof rawInterfaceImage !== "object" || !rawInterfaceImage.image) {
+    return null;
+  }
+  const triggerRect = normalizeInterfaceTriggerRect(
+    rawInterfaceImage.triggerRect || rawInterfaceImage.clickRect || rawInterfaceImage.hitRect
+  );
+  return {
+    id: String(rawInterfaceImage.id || createId("interface")),
+    image: String(rawInterfaceImage.image),
+    fileName: String(rawInterfaceImage.fileName || "Interface image"),
+    triggerRect,
+  };
+}
+
+function normalizeInterfaceImageLibraryEntry(rawEntry) {
+  if (!rawEntry || typeof rawEntry !== "object" || !rawEntry.image) {
+    return null;
+  }
+  const triggerRect = normalizeInterfaceTriggerRect(rawEntry.triggerRect || rawEntry.clickRect || rawEntry.hitRect);
+  return {
+    id: String(rawEntry.id || createId("interface")),
+    image: String(rawEntry.image),
+    fileName: String(rawEntry.fileName || "Interface image"),
+    triggerRect,
+  };
+}
+
+function normalizeInventoryImageLibraryEntry(rawEntry) {
+  if (!rawEntry || typeof rawEntry !== "object" || !rawEntry.image) {
+    return null;
+  }
+  return {
+    id: String(rawEntry.id || createId("inventory_library")),
+    image: String(rawEntry.image),
+    fileName: String(rawEntry.fileName || "Inventory image"),
+  };
+}
+
+function migrateLegacyInventoryImagesInState(targetState) {
+  const inventoryLibrary = Array.isArray(targetState.inventoryImageLibrary)
+    ? targetState.inventoryImageLibrary.map(normalizeInventoryImageLibraryEntry).filter(Boolean)
+    : [];
+  const normalizedLibrary = [];
+  const byId = new Map();
+  const byImage = new Map();
+  const idCollisionCount = new Map();
+
+  const registerInventoryImage = (rawImageSource, rawFileName, rawRequestedId = "") => {
+    const imageSource = String(rawImageSource || "");
+    if (!imageSource) {
+      return null;
+    }
+    const existingByImage = byImage.get(imageSource);
+    if (existingByImage) {
+      const existing = byId.get(existingByImage);
+      if (existing && (!existing.fileName || existing.fileName === "Inventory image") && rawFileName) {
+        existing.fileName = String(rawFileName);
+      }
+      return existingByImage;
+    }
+
+    const requestedId = String(rawRequestedId || createId("inventory_library"));
+    const seenCount = idCollisionCount.get(requestedId) || 0;
+    idCollisionCount.set(requestedId, seenCount + 1);
+    const nextId = seenCount ? `${requestedId}_${seenCount + 1}` : requestedId;
+
+    const created = {
+      id: nextId,
+      image: imageSource,
+      fileName: String(rawFileName || "Inventory image"),
+    };
+    normalizedLibrary.push(created);
+    byId.set(created.id, created);
+    byImage.set(created.image, created.id);
+    return created.id;
+  };
+
+  for (const entry of inventoryLibrary) {
+    registerInventoryImage(entry.image, entry.fileName, entry.id);
+  }
+
+  for (const level of targetState.levels) {
+    if (!level || !Array.isArray(level.evidence)) {
+      continue;
+    }
+    for (const evidence of level.evidence) {
+      if (!evidence || !Array.isArray(evidence.hotspots)) {
+        continue;
+      }
+      for (const hotspot of evidence.hotspots) {
+        if (!hotspot || !Array.isArray(hotspot.inventoryItems)) {
+          continue;
+        }
+        for (const item of hotspot.inventoryItems) {
+          if (!item || typeof item !== "object" || !item.image) {
+            continue;
+          }
+          const registeredId = registerInventoryImage(item.image, item.fileName, item.sourceInventoryImageId);
+          item.sourceInventoryImageId = String(registeredId || "");
+        }
+      }
+    }
+  }
+
+  targetState.inventoryImageLibrary = normalizedLibrary;
+}
+
+function normalizeInterfaceImageIdArray(rawIds) {
+  if (!Array.isArray(rawIds)) {
+    return [];
+  }
+  const seen = new Set();
+  const ids = [];
+  for (const rawId of rawIds) {
+    const id = String(rawId || "").trim();
+    if (!id || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function migrateLegacyInterfaceImagesInState(targetState) {
+  const library = Array.isArray(targetState.interfaceImageLibrary)
+    ? targetState.interfaceImageLibrary.map(normalizeInterfaceImageLibraryEntry).filter(Boolean)
+    : [];
+  const normalizedLibrary = [];
+  const byId = new Map();
+  const idAliasMap = new Map();
+  const idCollisionCount = new Map();
+  const byImage = new Map();
+
+  for (const entry of library) {
+    const existingId = byImage.get(entry.image);
+    if (existingId) {
+      const existing = byId.get(existingId);
+      if (existing && !existing.triggerRect && entry.triggerRect) {
+        existing.triggerRect = { ...entry.triggerRect };
+      }
+      continue;
+    }
+
+    const requestedId = String(entry.id || createId("interface"));
+    const seenCount = idCollisionCount.get(requestedId) || 0;
+    idCollisionCount.set(requestedId, seenCount + 1);
+    const nextId = seenCount ? `${requestedId}_${seenCount + 1}` : requestedId;
+
+    const normalizedEntry = {
+      id: nextId,
+      image: entry.image,
+      fileName: entry.fileName,
+      triggerRect: entry.triggerRect ? { ...entry.triggerRect } : null,
+    };
+    normalizedLibrary.push(normalizedEntry);
+    byId.set(nextId, normalizedEntry);
+    byImage.set(normalizedEntry.image, normalizedEntry.id);
+    if (!idAliasMap.has(requestedId)) {
+      idAliasMap.set(requestedId, nextId);
+    }
+  }
+
+  const registerLegacyImage = (rawImage) => {
+    const normalized = normalizeInventoryInterfaceImage(rawImage);
+    if (!normalized) {
+      return null;
+    }
+    const existingId = byImage.get(normalized.image);
+    if (existingId) {
+      const existing = byId.get(existingId);
+      if (existing && !existing.triggerRect && normalized.triggerRect) {
+        existing.triggerRect = { ...normalized.triggerRect };
+      }
+      return existingId;
+    }
+
+    const requestedId = String(normalized.id || createId("interface"));
+    const seenCount = idCollisionCount.get(requestedId) || 0;
+    idCollisionCount.set(requestedId, seenCount + 1);
+    const nextId = seenCount ? `${requestedId}_${seenCount + 1}` : requestedId;
+
+    const created = {
+      id: nextId,
+      image: normalized.image,
+      fileName: normalized.fileName,
+      triggerRect: normalized.triggerRect ? { ...normalized.triggerRect } : null,
+    };
+    normalizedLibrary.push(created);
+    byId.set(nextId, created);
+    byImage.set(created.image, created.id);
+    if (!idAliasMap.has(requestedId)) {
+      idAliasMap.set(requestedId, nextId);
+    }
+    return created.id;
+  };
+
+  const normalizeReferenceIds = (rawIds) =>
+    normalizeInterfaceImageIdArray(rawIds)
+      .map((id) => idAliasMap.get(id) || id)
+      .filter((id) => byId.has(id));
+
+  for (const level of targetState.levels) {
+    if (!level || !Array.isArray(level.evidence)) {
+      continue;
+    }
+    for (const evidence of level.evidence) {
+      if (!evidence || !Array.isArray(evidence.hotspots)) {
+        continue;
+      }
+      for (const hotspot of evidence.hotspots) {
+        if (!hotspot || typeof hotspot !== "object") {
+          continue;
+        }
+        const hotspotAssignedIds = [];
+        const hotspotSeenIds = new Set();
+        for (const id of normalizeReferenceIds(hotspot.computerInterfaceImageIds)) {
+          if (hotspotSeenIds.has(id)) {
+            continue;
+          }
+          hotspotSeenIds.add(id);
+          hotspotAssignedIds.push(id);
+        }
+        const legacyHotspotImages = Array.isArray(hotspot.computerInterfaceImages) ? hotspot.computerInterfaceImages : [];
+        for (const legacyImage of legacyHotspotImages) {
+          const id = registerLegacyImage(legacyImage);
+          if (!id || hotspotSeenIds.has(id)) {
+            continue;
+          }
+          hotspotSeenIds.add(id);
+          hotspotAssignedIds.push(id);
+        }
+        hotspot.computerInterfaceImageIds = hotspotAssignedIds;
+        delete hotspot.computerInterfaceImages;
+
+        if (!Array.isArray(hotspot.inventoryItems)) {
+          hotspot.inventoryItems = [];
+          continue;
+        }
+        for (const item of hotspot.inventoryItems) {
+          if (!item || typeof item !== "object") {
+            continue;
+          }
+          const itemAssignedIds = [];
+          const itemSeenIds = new Set();
+          for (const id of normalizeReferenceIds(item.computerInterfaceImageIds)) {
+            if (itemSeenIds.has(id)) {
+              continue;
+            }
+            itemSeenIds.add(id);
+            itemAssignedIds.push(id);
+          }
+          const legacyItemImages = Array.isArray(item.computerInterfaceImages) ? item.computerInterfaceImages : [];
+          for (const legacyImage of legacyItemImages) {
+            const id = registerLegacyImage(legacyImage);
+            if (!id || itemSeenIds.has(id)) {
+              continue;
+            }
+            itemSeenIds.add(id);
+            itemAssignedIds.push(id);
+          }
+          item.computerInterfaceImageIds = itemAssignedIds;
+          delete item.computerInterfaceImages;
+          if (!item.isComputerInterface && itemAssignedIds.length > 0) {
+            item.isComputerInterface = true;
+          }
+        }
+      }
+    }
+  }
+
+  targetState.interfaceImageLibrary = normalizedLibrary;
+}
+
+function normalizeInterfaceTriggerRect(rawRect) {
+  if (!rawRect || typeof rawRect !== "object") {
+    return null;
+  }
+  const x = Number(rawRect.x);
+  const y = Number(rawRect.y);
+  const width = Number(rawRect.width);
+  const height = Number(rawRect.height);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) {
+    return null;
+  }
+  if (width <= 0 || height <= 0) {
+    return null;
+  }
+  return {
+    x: Math.max(0, x),
+    y: Math.max(0, y),
+    width: Math.max(1, width),
+    height: Math.max(1, height),
+  };
+}
+
+function ensureSelections(targetState = state) {
+  if (!Array.isArray(targetState.levels) || !targetState.levels.length) {
+    const fallbackLevel = createLevel(1);
+    targetState.levels = [fallbackLevel];
+    targetState.selectedLevelId = fallbackLevel.id;
+  }
+  for (const level of targetState.levels) {
+    if (!level || typeof level !== "object") {
+      continue;
+    }
+    level.answerSheet = normalizeAnswerSheet(level.answerSheet);
+  }
+
+  const selectedLevel = targetState.levels.find((level) => level.id === targetState.selectedLevelId) || targetState.levels[0];
+  targetState.selectedLevelId = selectedLevel.id;
+
+  if (!selectedLevel.evidence.length) {
+    targetState.selectedEvidenceId = null;
+    targetState.selectedHotspotId = null;
+    return;
+  }
+
+  const selectedEvidence = selectedLevel.evidence.find((evidence) => evidence.id === targetState.selectedEvidenceId) || selectedLevel.evidence[0];
+  targetState.selectedEvidenceId = selectedEvidence.id;
+
+  if (!selectedEvidence.hotspots.length) {
+    targetState.selectedHotspotId = null;
+    return;
+  }
+
+  const selectedHotspot =
+    selectedEvidence.hotspots.find((hotspot) => hotspot.id === targetState.selectedHotspotId) || selectedEvidence.hotspots[0];
+  targetState.selectedHotspotId = selectedHotspot.id;
+}
+
+function getSelectedLevel() {
+  return state.levels.find((level) => level.id === state.selectedLevelId) || null;
+}
+
+function getAnswerSheetForLevel(level) {
+  if (!level || typeof level !== "object") {
+    return createEmptyAnswerSheet();
+  }
+  if (!level.answerSheet || typeof level.answerSheet !== "object") {
+    level.answerSheet = createEmptyAnswerSheet();
+  } else {
+    level.answerSheet = normalizeAnswerSheet(level.answerSheet);
+  }
+  return level.answerSheet;
+}
+
+function getSelectedEvidence() {
+  const level = getSelectedLevel();
+  if (!level) {
+    return null;
+  }
+  return level.evidence.find((evidence) => evidence.id === state.selectedEvidenceId) || null;
+}
+
+function getSelectedHotspot() {
+  const evidence = getSelectedEvidence();
+  if (!evidence) {
+    return null;
+  }
+  return evidence.hotspots.find((hotspot) => hotspot.id === state.selectedHotspotId) || null;
+}
+
+function getInventoryImageLibrary(targetState = state) {
+  if (!targetState || !Array.isArray(targetState.inventoryImageLibrary)) {
+    if (targetState) {
+      targetState.inventoryImageLibrary = [];
+    }
+    return [];
+  }
+  return targetState.inventoryImageLibrary;
+}
+
+function getInventoryImageById(imageId, targetState = state) {
+  if (!imageId) {
+    return null;
+  }
+  const library = getInventoryImageLibrary(targetState);
+  return library.find((entry) => entry.id === imageId) || null;
+}
+
+function createOrReuseInventoryImageLibraryEntry(imageSource, fileName, targetState = state) {
+  if (!imageSource) {
+    return null;
+  }
+  const library = getInventoryImageLibrary(targetState);
+  const existing = library.find((entry) => entry.image === imageSource);
+  if (existing) {
+    if ((!existing.fileName || existing.fileName === "Inventory image") && fileName) {
+      existing.fileName = String(fileName);
+    }
+    return existing;
+  }
+  const created = {
+    id: createId("inventory_library"),
+    image: String(imageSource),
+    fileName: String(fileName || "Inventory image"),
+  };
+  library.push(created);
+  return created;
+}
+
+function getInterfaceImageLibrary(targetState = state) {
+  if (!targetState || !Array.isArray(targetState.interfaceImageLibrary)) {
+    if (targetState) {
+      targetState.interfaceImageLibrary = [];
+    }
+    return [];
+  }
+  return targetState.interfaceImageLibrary;
+}
+
+function getInterfaceImageById(imageId, targetState = state) {
+  if (!imageId) {
+    return null;
+  }
+  const library = getInterfaceImageLibrary(targetState);
+  return library.find((entry) => entry.id === imageId) || null;
+}
+
+function getAssignedInterfaceImagesByIds(imageIds, targetState = state) {
+  const library = getInterfaceImageLibrary(targetState);
+  if (!Array.isArray(imageIds) || !imageIds.length || !library.length) {
+    return [];
+  }
+  const byId = new Map(library.map((entry) => [entry.id, entry]));
+  return normalizeInterfaceImageIdArray(imageIds)
+    .map((id) => byId.get(id))
+    .filter(Boolean);
+}
+
+function createOrReuseInterfaceImageLibraryEntry(imageSource, fileName, targetState = state) {
+  if (!imageSource) {
+    return null;
+  }
+  const library = getInterfaceImageLibrary(targetState);
+  const existing = library.find((entry) => entry.image === imageSource);
+  if (existing) {
+    if ((!existing.fileName || existing.fileName === "Interface image") && fileName) {
+      existing.fileName = String(fileName);
+    }
+    return existing;
+  }
+  const created = {
+    id: createId("interface"),
+    image: String(imageSource),
+    fileName: String(fileName || "Interface image"),
+    triggerRect: null,
+  };
+  library.push(created);
+  return created;
+}
+
+function hasPositiveImageDimensions(width, height) {
+  return Number.isFinite(Number(width)) && Number(width) > 0 && Number.isFinite(Number(height)) && Number(height) > 0;
+}
+
+function clampInterfaceTriggerRectToImageBounds(rawRect, imageWidth, imageHeight) {
+  const rect = normalizeInterfaceTriggerRect(rawRect);
+  if (!rect) {
+    return null;
+  }
+  if (!hasPositiveImageDimensions(imageWidth, imageHeight)) {
+    return rect;
+  }
+  const widthLimit = Number(imageWidth);
+  const heightLimit = Number(imageHeight);
+  const x = clamp(rect.x, 0, Math.max(0, widthLimit - 1));
+  const y = clamp(rect.y, 0, Math.max(0, heightLimit - 1));
+  const width = clamp(rect.width, 1, Math.max(1, widthLimit - x));
+  const height = clamp(rect.height, 1, Math.max(1, heightLimit - y));
+  return { x, y, width, height };
+}
+
+function remapInterfaceTriggerRectForImageResize(rawRect, previousWidth, previousHeight, nextWidth, nextHeight) {
+  const rect = normalizeInterfaceTriggerRect(rawRect);
+  if (!rect) {
+    return null;
+  }
+  if (
+    !hasPositiveImageDimensions(previousWidth, previousHeight) ||
+    !hasPositiveImageDimensions(nextWidth, nextHeight)
+  ) {
+    return clampInterfaceTriggerRectToImageBounds(rect, nextWidth, nextHeight);
+  }
+  const scaleX = Number(nextWidth) / Number(previousWidth);
+  const scaleY = Number(nextHeight) / Number(previousHeight);
+  const scaledRect = {
+    x: rect.x * scaleX,
+    y: rect.y * scaleY,
+    width: rect.width * scaleX,
+    height: rect.height * scaleY,
+  };
+  return clampInterfaceTriggerRectToImageBounds(scaledRect, nextWidth, nextHeight);
+}
+
+function remapEvidenceHotspotsForImageResize(hotspots, previousWidth, previousHeight, nextWidth, nextHeight) {
+  if (!Array.isArray(hotspots) || !hotspots.length) {
+    return;
+  }
+  if (
+    !hasPositiveImageDimensions(previousWidth, previousHeight) ||
+    !hasPositiveImageDimensions(nextWidth, nextHeight)
+  ) {
+    return;
+  }
+  const scaleX = Number(nextWidth) / Number(previousWidth);
+  const scaleY = Number(nextHeight) / Number(previousHeight);
+  const radiusScale = Math.min(scaleX, scaleY);
+  for (const hotspot of hotspots) {
+    if (!hotspot || typeof hotspot !== "object") {
+      continue;
+    }
+    const x = Number(hotspot.x);
+    const y = Number(hotspot.y);
+    const radius = Number(hotspot.radius);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius)) {
+      continue;
+    }
+    hotspot.x = clamp(x * scaleX, 0, Number(nextWidth));
+    hotspot.y = clamp(y * scaleY, 0, Number(nextHeight));
+    hotspot.radius = clamp(Math.round(radius * radiusScale), MIN_RADIUS, MAX_RADIUS);
+  }
+}
+
+function replaceInventoryImageInLibrary(imageId, imageSource, fileName, targetState = state) {
+  const entry = getInventoryImageById(imageId, targetState);
+  if (!entry || !imageSource) {
+    return false;
+  }
+  const previousImage = entry.image;
+  entry.image = String(imageSource);
+  entry.fileName = String(fileName || entry.fileName || "Inventory image");
+  if (!Array.isArray(targetState.levels)) {
+    return true;
+  }
+  for (const level of targetState.levels) {
+    if (!level || !Array.isArray(level.evidence)) {
+      continue;
+    }
+    for (const evidence of level.evidence) {
+      if (!evidence || !Array.isArray(evidence.hotspots)) {
+        continue;
+      }
+      for (const hotspot of evidence.hotspots) {
+        if (!hotspot || !Array.isArray(hotspot.inventoryItems)) {
+          continue;
+        }
+        for (const item of hotspot.inventoryItems) {
+          if (!item || typeof item !== "object") {
+            continue;
+          }
+          const matchesLibraryId = item.sourceInventoryImageId === imageId;
+          const matchesLegacyImage = !item.sourceInventoryImageId && previousImage && item.image === previousImage;
+          if (!matchesLibraryId && !matchesLegacyImage) {
+            continue;
+          }
+          item.sourceInventoryImageId = imageId;
+          item.image = entry.image;
+          item.fileName = entry.fileName;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function replaceInterfaceImageInLibrary(
+  imageId,
+  imageSource,
+  fileName,
+  previousDimensions,
+  nextDimensions,
+  targetState = state
+) {
+  const entry = getInterfaceImageById(imageId, targetState);
+  if (!entry || !imageSource) {
+    return false;
+  }
+  const previousRect = entry.triggerRect ? { ...entry.triggerRect } : null;
+  entry.image = String(imageSource);
+  entry.fileName = String(fileName || entry.fileName || "Interface image");
+  if (!previousRect) {
+    return true;
+  }
+  entry.triggerRect = remapInterfaceTriggerRectForImageResize(
+    previousRect,
+    previousDimensions ? previousDimensions.width : null,
+    previousDimensions ? previousDimensions.height : null,
+    nextDimensions ? nextDimensions.width : null,
+    nextDimensions ? nextDimensions.height : null
+  );
+  return true;
+}
+
+function findEvidenceById(evidenceId, targetState = state) {
+  if (!evidenceId || !targetState || !Array.isArray(targetState.levels)) {
+    return null;
+  }
+  for (const level of targetState.levels) {
+    if (!level || !Array.isArray(level.evidence)) {
+      continue;
+    }
+    const evidence = level.evidence.find((entry) => entry && entry.id === evidenceId);
+    if (evidence) {
+      return evidence;
+    }
+  }
+  return null;
+}
+
+function replaceEvidenceImageById(evidenceId, imageSource, fileName, nextDimensions, targetState = state) {
+  const evidence = findEvidenceById(evidenceId, targetState);
+  if (!evidence || !imageSource || !nextDimensions || !hasPositiveImageDimensions(nextDimensions.width, nextDimensions.height)) {
+    return false;
+  }
+  const previousWidth = Number(evidence.width);
+  const previousHeight = Number(evidence.height);
+  remapEvidenceHotspotsForImageResize(
+    evidence.hotspots,
+    previousWidth,
+    previousHeight,
+    nextDimensions.width,
+    nextDimensions.height
+  );
+  evidence.sourceImage = String(imageSource);
+  evidence.sourceFileName = String(fileName || evidence.sourceFileName || "");
+  evidence.width = Number(nextDimensions.width);
+  evidence.height = Number(nextDimensions.height);
+  imageCache.delete(evidence.id);
+  return true;
+}
+
+function ensureHotspotInterfaceImageIds(hotspot) {
+  if (!Array.isArray(hotspot.computerInterfaceImageIds)) {
+    hotspot.computerInterfaceImageIds = [];
+  }
+  return hotspot.computerInterfaceImageIds;
+}
+
+function ensureItemInterfaceImageIds(item) {
+  if (!Array.isArray(item.computerInterfaceImageIds)) {
+    item.computerInterfaceImageIds = [];
+  }
+  return item.computerInterfaceImageIds;
+}
+
+function assignInterfaceImageToHotspot(hotspot, imageId) {
+  if (!hotspot || !imageId || !getInterfaceImageById(imageId)) {
+    return false;
+  }
+  const ids = ensureHotspotInterfaceImageIds(hotspot);
+  if (ids.includes(imageId)) {
+    return false;
+  }
+  ids.push(imageId);
+  return true;
+}
+
+function assignInterfaceImageToInventoryItem(item, imageId) {
+  if (!item || !imageId || !getInterfaceImageById(imageId)) {
+    return false;
+  }
+  const ids = ensureItemInterfaceImageIds(item);
+  if (ids.includes(imageId)) {
+    item.isComputerInterface = true;
+    return false;
+  }
+  ids.push(imageId);
+  item.isComputerInterface = true;
+  return true;
+}
+
+function unassignInterfaceImageFromHotspot(hotspot, imageId) {
+  if (!hotspot || !imageId) {
+    return false;
+  }
+  const ids = ensureHotspotInterfaceImageIds(hotspot);
+  const nextIds = ids.filter((id) => id !== imageId);
+  if (nextIds.length === ids.length) {
+    return false;
+  }
+  hotspot.computerInterfaceImageIds = nextIds;
+  return true;
+}
+
+function unassignInterfaceImageFromInventoryItem(item, imageId) {
+  if (!item || !imageId) {
+    return false;
+  }
+  const ids = ensureItemInterfaceImageIds(item);
+  const nextIds = ids.filter((id) => id !== imageId);
+  if (nextIds.length === ids.length) {
+    return false;
+  }
+  item.computerInterfaceImageIds = nextIds;
+  return true;
+}
+
+function addLevel() {
+  const nextIndex = state.levels.length + 1;
+  const level = createLevel(nextIndex);
+  state.levels.push(level);
+  state.selectedLevelId = level.id;
+  state.selectedEvidenceId = null;
+  state.selectedHotspotId = null;
+  state.previewMode = false;
+  closeAnswerSheetEditorModal();
+  saveState();
+  renderAll();
+}
+
+function removeSelectedLevel() {
+  const selectedLevel = getSelectedLevel();
+  if (!selectedLevel) {
+    return;
+  }
+  const accepted = window.confirm(`Remove "${selectedLevel.name}" and all its evidence photos and answer-sheet mappings?`);
+  if (!accepted) {
+    return;
+  }
+
+  state.levels = state.levels.filter((level) => level.id !== selectedLevel.id);
+  if (!state.levels.length) {
+    state.levels.push(createLevel(1));
+  }
+  state.selectedLevelId = state.levels[0].id;
+  state.selectedEvidenceId = null;
+  state.selectedHotspotId = null;
+  state.previewMode = false;
+  if (answerSheetEditor.levelId === selectedLevel.id) {
+    closeAnswerSheetEditorModal();
+  }
+  ensureSelections();
+  saveState();
+  renderAll();
+}
+
+function handleLevelDragStart(event) {
+  const button = event.target.closest("button[data-level-id]");
+  if (!button) {
+    return;
+  }
+
+  const draggingId = button.dataset.levelId;
+  if (!draggingId) {
+    return;
+  }
+
+  levelDragState.draggingId = draggingId;
+  levelDragState.overId = null;
+  levelDragState.placement = null;
+  button.classList.add("dragging-item");
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", draggingId);
+  }
+}
+
+function handleLevelDragOver(event) {
+  if (!levelDragState.draggingId) {
+    return;
+  }
+
+  event.preventDefault();
+  const button = event.target.closest("button[data-level-id]");
+  if (!button) {
+    clearLevelDropIndicators();
+    levelDragState.overId = null;
+    levelDragState.placement = null;
+    return;
+  }
+
+  const targetId = button.dataset.levelId;
+  if (!targetId || targetId === levelDragState.draggingId) {
+    clearLevelDropIndicators();
+    levelDragState.overId = null;
+    levelDragState.placement = null;
+    return;
+  }
+
+  const rect = button.getBoundingClientRect();
+  const placement = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
+  levelDragState.overId = targetId;
+  levelDragState.placement = placement;
+  clearLevelDropIndicators();
+  button.classList.add(placement === "after" ? "drop-after" : "drop-before");
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "move";
+  }
+}
+
+function handleLevelDrop(event) {
+  if (!levelDragState.draggingId) {
+    return;
+  }
+  event.preventDefault();
+  suppressLevelClickUntil = Date.now() + 250;
+
+  let overId = levelDragState.overId;
+  let placement = levelDragState.placement || "after";
+  const button = event.target.closest("button[data-level-id]");
+  if (button && button.dataset.levelId && button.dataset.levelId !== levelDragState.draggingId) {
+    overId = button.dataset.levelId;
+    const rect = button.getBoundingClientRect();
+    placement = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
+  }
+
+  reorderLevelsByDrag(levelDragState.draggingId, overId, placement);
+  clearLevelDragState();
+}
+
+function handleLevelDragEnd() {
+  clearLevelDragState();
+}
+
+function reorderLevelsByDrag(draggingId, overId, placement) {
+  const fromIndex = state.levels.findIndex((level) => level.id === draggingId);
+  if (fromIndex < 0) {
+    return;
+  }
+
+  let toIndex = state.levels.length - 1;
+  if (overId) {
+    const overIndex = state.levels.findIndex((level) => level.id === overId);
+    if (overIndex < 0) {
+      return;
+    }
+    toIndex = placement === "before" ? overIndex : overIndex + 1;
+    if (toIndex > fromIndex) {
+      toIndex -= 1;
+    }
+  }
+
+  toIndex = clamp(toIndex, 0, state.levels.length - 1);
+  if (toIndex === fromIndex) {
+    return;
+  }
+
+  const [movedLevel] = state.levels.splice(fromIndex, 1);
+  state.levels.splice(toIndex, 0, movedLevel);
+  saveState();
+  renderAll();
+}
+
+function clearLevelDropIndicators() {
+  const markers = elements.levelList.querySelectorAll(".drop-before, .drop-after");
+  markers.forEach((item) => {
+    item.classList.remove("drop-before", "drop-after");
+  });
+}
+
+function clearLevelDragState() {
+  clearLevelDropIndicators();
+  const dragging = elements.levelList.querySelector(".dragging-item");
+  if (dragging) {
+    dragging.classList.remove("dragging-item");
+  }
+  levelDragState.draggingId = null;
+  levelDragState.overId = null;
+  levelDragState.placement = null;
+}
+
+function renameSelectedLevel(event) {
+  const level = getSelectedLevel();
+  if (!level) {
+    return;
+  }
+  level.name = cleanName(event.target.value, "Untitled Level");
+  saveState();
+  renderLevelList();
+}
+
+function selectLevelFromList(event) {
+  if (Date.now() < suppressLevelClickUntil) {
+    return;
+  }
+  const button = event.target.closest("button[data-level-id]");
+  if (!button) {
+    return;
+  }
+  const levelId = button.dataset.levelId;
+  if (!levelId) {
+    return;
+  }
+  state.selectedLevelId = levelId;
+  state.selectedEvidenceId = null;
+  state.selectedHotspotId = null;
+  state.previewMode = false;
+  closeAnswerSheetEditorModal();
+  ensureSelections();
+  saveState();
+  renderAll();
+}
+
+async function uploadEvidencePhotos(event) {
+  const fileList = event.target.files;
+  const level = getSelectedLevel();
+  if (!fileList || !fileList.length || !level) {
+    return;
+  }
+
+  const files = Array.from(fileList);
+  let newestEvidenceId = null;
+
+  for (const file of files) {
+    try {
+      const sourceImage = await readFileAsDataUrl(file);
+      const dimensions = await getImageDimensions(sourceImage);
+      const evidence = {
+        id: createId("evidence"),
+        name: cleanName(removeFileExtension(file.name), "Evidence"),
+        sourceImage,
+        sourceFileName: file.name,
+        width: dimensions.width,
+        height: dimensions.height,
+        hotspots: [],
+      };
+      level.evidence.push(evidence);
+      newestEvidenceId = evidence.id;
+    } catch (error) {
+      console.error("Evidence upload failed:", error);
+      window.alert(`Could not load "${file.name}" as an image.`);
+    }
+  }
+
+  if (newestEvidenceId) {
+    state.selectedEvidenceId = newestEvidenceId;
+    state.selectedHotspotId = null;
+    state.previewMode = false;
+    ensureSelections();
+    saveState();
+    renderAll();
+  }
+  event.target.value = "";
+}
+
+function triggerSelectedEvidencePhotoReplacement() {
+  const evidence = getSelectedEvidence();
+  if (!evidence) {
+    return;
+  }
+  pendingEvidenceReplacementId = evidence.id;
+  elements.evidenceReplaceInput.value = "";
+  elements.evidenceReplaceInput.click();
+}
+
+async function replaceSelectedEvidencePhotoFromPicker(event) {
+  const evidenceId = String(pendingEvidenceReplacementId || "");
+  pendingEvidenceReplacementId = "";
+  const file = event.target.files && event.target.files.length ? event.target.files[0] : null;
+  if (!file || !evidenceId) {
+    event.target.value = "";
+    return;
+  }
+  try {
+    const sourceImage = await readFileAsDataUrl(file);
+    const dimensions = await getImageDimensions(sourceImage);
+    const replaced = replaceEvidenceImageById(evidenceId, sourceImage, file.name, dimensions);
+    if (!replaced) {
+      throw new Error("Evidence not found.");
+    }
+    ensureSelections();
+    saveState();
+    renderAll();
+  } catch (error) {
+    console.error("Evidence replace failed:", error);
+    window.alert(`Could not replace evidence image with "${file.name}".`);
+  }
+  event.target.value = "";
+}
+
+function removeSelectedEvidence() {
+  const level = getSelectedLevel();
+  const evidence = getSelectedEvidence();
+  if (!level || !evidence) {
+    return;
+  }
+  const accepted = window.confirm(`Remove evidence "${evidence.name}" and its hotspots?`);
+  if (!accepted) {
+    return;
+  }
+  level.evidence = level.evidence.filter((item) => item.id !== evidence.id);
+  imageCache.delete(evidence.id);
+  state.selectedHotspotId = null;
+  ensureSelections();
+  saveState();
+  renderAll();
+}
+
+function renameSelectedEvidence(event) {
+  const evidence = getSelectedEvidence();
+  if (!evidence) {
+    return;
+  }
+  evidence.name = cleanName(event.target.value, "Evidence");
+  saveState();
+  renderEvidenceList();
+}
+
+function selectEvidenceFromList(event) {
+  if (Date.now() < suppressEvidenceClickUntil) {
+    return;
+  }
+  const button = event.target.closest("button[data-evidence-id]");
+  if (!button) {
+    return;
+  }
+  const evidenceId = button.dataset.evidenceId;
+  if (!evidenceId) {
+    return;
+  }
+  state.selectedEvidenceId = evidenceId;
+  state.selectedHotspotId = null;
+  state.previewMode = false;
+  ensureSelections();
+  saveState();
+  renderAll();
+}
+
+function handleEvidenceDragStart(event) {
+  const button = event.target.closest("button[data-evidence-id]");
+  const level = getSelectedLevel();
+  if (!button || !level) {
+    return;
+  }
+
+  const draggingId = button.dataset.evidenceId;
+  if (!draggingId) {
+    return;
+  }
+
+  evidenceDragState.draggingId = draggingId;
+  evidenceDragState.overId = null;
+  evidenceDragState.placement = null;
+  button.classList.add("dragging-item");
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", draggingId);
+  }
+}
+
+function handleEvidenceDragOver(event) {
+  if (!evidenceDragState.draggingId) {
+    return;
+  }
+
+  event.preventDefault();
+  const button = event.target.closest("button[data-evidence-id]");
+  if (!button) {
+    clearEvidenceDropIndicators();
+    evidenceDragState.overId = null;
+    evidenceDragState.placement = null;
+    return;
+  }
+
+  const targetId = button.dataset.evidenceId;
+  if (!targetId || targetId === evidenceDragState.draggingId) {
+    clearEvidenceDropIndicators();
+    evidenceDragState.overId = null;
+    evidenceDragState.placement = null;
+    return;
+  }
+
+  const rect = button.getBoundingClientRect();
+  const placement = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
+  evidenceDragState.overId = targetId;
+  evidenceDragState.placement = placement;
+  clearEvidenceDropIndicators();
+  button.classList.add(placement === "after" ? "drop-after" : "drop-before");
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "move";
+  }
+}
+
+function handleEvidenceDrop(event) {
+  if (!evidenceDragState.draggingId) {
+    return;
+  }
+  event.preventDefault();
+  suppressEvidenceClickUntil = Date.now() + 250;
+
+  let overId = evidenceDragState.overId;
+  let placement = evidenceDragState.placement || "after";
+  const button = event.target.closest("button[data-evidence-id]");
+  if (button && button.dataset.evidenceId && button.dataset.evidenceId !== evidenceDragState.draggingId) {
+    overId = button.dataset.evidenceId;
+    const rect = button.getBoundingClientRect();
+    placement = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
+  }
+
+  reorderEvidenceByDrag(evidenceDragState.draggingId, overId, placement);
+  clearEvidenceDragState();
+}
+
+function handleEvidenceDragEnd() {
+  clearEvidenceDragState();
+}
+
+function reorderEvidenceByDrag(draggingId, overId, placement) {
+  const level = getSelectedLevel();
+  if (!level) {
+    return;
+  }
+
+  const fromIndex = level.evidence.findIndex((evidence) => evidence.id === draggingId);
+  if (fromIndex < 0) {
+    return;
+  }
+
+  let toIndex = level.evidence.length - 1;
+  if (overId) {
+    const overIndex = level.evidence.findIndex((evidence) => evidence.id === overId);
+    if (overIndex < 0) {
+      return;
+    }
+    toIndex = placement === "before" ? overIndex : overIndex + 1;
+    if (toIndex > fromIndex) {
+      toIndex -= 1;
+    }
+  }
+
+  toIndex = clamp(toIndex, 0, level.evidence.length - 1);
+  if (toIndex === fromIndex) {
+    return;
+  }
+
+  const [movedEvidence] = level.evidence.splice(fromIndex, 1);
+  level.evidence.splice(toIndex, 0, movedEvidence);
+  saveState();
+  renderAll();
+}
+
+function clearEvidenceDropIndicators() {
+  const markers = elements.evidenceList.querySelectorAll(".drop-before, .drop-after");
+  markers.forEach((item) => {
+    item.classList.remove("drop-before", "drop-after");
+  });
+}
+
+function clearEvidenceDragState() {
+  clearEvidenceDropIndicators();
+  const dragging = elements.evidenceList.querySelector(".dragging-item");
+  if (dragging) {
+    dragging.classList.remove("dragging-item");
+  }
+  evidenceDragState.draggingId = null;
+  evidenceDragState.overId = null;
+  evidenceDragState.placement = null;
+}
+
+function togglePreviewMode() {
+  state.previewMode = !state.previewMode;
+  if (state.previewMode) {
+    closeHotspotEditorModal();
+  }
+  saveState();
+  renderToolbar();
+  drawCanvas();
+}
+
+function handleCanvasClick(event) {
+  if (!state.previewMode) {
+    return;
+  }
+  const evidence = getSelectedEvidence();
+  if (!evidence || !canvasViewport) {
+    return;
+  }
+
+  const imagePoint = toImageSpace(event);
+  if (!imagePoint) {
+    return;
+  }
+
+  const hotspot = findHotspotAt(imagePoint.x, imagePoint.y, evidence.hotspots);
+  if (hotspot) {
+    openDialogModal(hotspot);
+  }
+}
+
+function handleCanvasPointerDown(event) {
+  if (state.previewMode) {
+    return;
+  }
+
+  const evidence = getSelectedEvidence();
+  if (!evidence || !canvasViewport) {
+    return;
+  }
+
+  const canvasPoint = getCanvasPoint(event);
+  const selectedHotspot = getSelectedHotspot();
+  if (selectedHotspot && isPointOnDeleteHandle(canvasPoint, selectedHotspot)) {
+    removeSelectedHotspot({ confirmDelete: true });
+    event.preventDefault();
+    return;
+  }
+  const editTargetHotspot = findHotspotByHandle(canvasPoint, evidence.hotspots, isPointOnEditHandle);
+  if (editTargetHotspot) {
+    state.selectedHotspotId = editTargetHotspot.id;
+    saveState();
+    renderHotspotPanel();
+    openHotspotEditorModal();
+    drawCanvas();
+    event.preventDefault();
+    return;
+  }
+  if (selectedHotspot && isPointOnResizeHandle(canvasPoint, selectedHotspot)) {
+    canvasInteraction = {
+      mode: "resize",
+      hotspotId: selectedHotspot.id,
+      offsetX: 0,
+      offsetY: 0,
+      dirty: false,
+    };
+    elements.canvas.classList.add("resizing");
+    elements.canvas.classList.remove("dragging");
+    event.preventDefault();
+    return;
+  }
+
+  const imagePoint = toImageSpace(event);
+  if (!imagePoint) {
+    return;
+  }
+
+  const targetHotspot = findHotspotAt(imagePoint.x, imagePoint.y, evidence.hotspots);
+  if (targetHotspot) {
+    const selectionChanged = state.selectedHotspotId !== targetHotspot.id;
+    state.selectedHotspotId = targetHotspot.id;
+    canvasInteraction = {
+      mode: "drag",
+      hotspotId: targetHotspot.id,
+      offsetX: imagePoint.x - targetHotspot.x,
+      offsetY: imagePoint.y - targetHotspot.y,
+      dirty: selectionChanged,
+    };
+    elements.canvas.classList.add("dragging");
+    elements.canvas.classList.remove("resizing");
+    renderHotspotPanel();
+    drawCanvas();
+    event.preventDefault();
+    return;
+  }
+
+  const newHotspot = createHotspotAt(imagePoint, evidence);
+  evidence.hotspots.push(newHotspot);
+  state.selectedHotspotId = newHotspot.id;
+  canvasInteraction = {
+    mode: "drag",
+    hotspotId: newHotspot.id,
+    offsetX: 0,
+    offsetY: 0,
+    dirty: true,
+  };
+  elements.canvas.classList.add("dragging");
+  elements.canvas.classList.remove("resizing");
+  renderEvidenceList();
+  renderHotspotPanel();
+  drawCanvas();
+  event.preventDefault();
+}
+
+function handleCanvasPointerMove(event) {
+  const evidence = getSelectedEvidence();
+  if (!evidence || !canvasViewport || state.previewMode) {
+    resetCanvasCursorState();
+    return;
+  }
+
+  if (!canvasInteraction.mode) {
+    updateCanvasHoverCursor(event, evidence);
+    return;
+  }
+
+  const hotspot = evidence.hotspots.find((item) => item.id === canvasInteraction.hotspotId);
+  if (!hotspot) {
+    resetCanvasCursorState();
+    canvasInteraction = { mode: null, hotspotId: null, offsetX: 0, offsetY: 0, dirty: false };
+    return;
+  }
+
+  const imagePoint = toImageSpace(event, { allowOutside: true });
+  if (!imagePoint) {
+    return;
+  }
+
+  if (canvasInteraction.mode === "drag") {
+    hotspot.x = clamp(imagePoint.x - canvasInteraction.offsetX, 0, evidence.width);
+    hotspot.y = clamp(imagePoint.y - canvasInteraction.offsetY, 0, evidence.height);
+  } else if (canvasInteraction.mode === "resize") {
+    const nextRadius = Math.hypot(imagePoint.x - hotspot.x, imagePoint.y - hotspot.y);
+    hotspot.radius = clamp(Math.round(nextRadius), MIN_RADIUS, MAX_RADIUS);
+  }
+
+  canvasInteraction.dirty = true;
+  renderHotspotPanel();
+  drawCanvas();
+  event.preventDefault();
+}
+
+function handleCanvasPointerUp() {
+  if (!canvasInteraction.mode) {
+    resetCanvasCursorState();
+    return;
+  }
+
+  const dirty = canvasInteraction.dirty;
+  canvasInteraction = {
+    mode: null,
+    hotspotId: null,
+    offsetX: 0,
+    offsetY: 0,
+    dirty: false,
+  };
+  resetCanvasCursorState();
+  if (dirty) {
+    saveState();
+    renderEvidenceList();
+  }
+  renderHotspotPanel();
+  drawCanvas();
+}
+
+function resetCanvasCursorState() {
+  elements.canvas.classList.remove("dragging", "resizing");
+  elements.canvas.style.cursor = "";
+}
+
+function updateCanvasHoverCursor(event, evidence) {
+  const canvasPoint = getCanvasPoint(event);
+  const selectedHotspot = getSelectedHotspot();
+  if (selectedHotspot && isPointOnDeleteHandle(canvasPoint, selectedHotspot)) {
+    elements.canvas.style.cursor = "pointer";
+    return;
+  }
+  const editTargetHotspot = findHotspotByHandle(canvasPoint, evidence.hotspots, isPointOnEditHandle);
+  if (editTargetHotspot) {
+    elements.canvas.style.cursor = "pointer";
+    return;
+  }
+  if (selectedHotspot && isPointOnResizeHandle(canvasPoint, selectedHotspot)) {
+    elements.canvas.style.cursor = "nwse-resize";
+    return;
+  }
+
+  const imagePoint = toImageSpace(event);
+  if (!imagePoint) {
+    elements.canvas.style.cursor = "";
+    return;
+  }
+
+  const hoveredHotspot = findHotspotAt(imagePoint.x, imagePoint.y, evidence.hotspots);
+  elements.canvas.style.cursor = hoveredHotspot ? "move" : "";
+}
+
+function createHotspotAt(imagePoint, evidence) {
+  return {
+    id: createId("hotspot"),
+    x: imagePoint.x,
+    y: imagePoint.y,
+    radius: defaultRadiusForEvidence(evidence),
+    type: HOTSPOT_TYPE_CLOSEUP,
+    dialogImage: "",
+    dialogFileName: "",
+    closeupImage: "",
+    closeupFileName: "",
+    inventoryBackgroundImage: "",
+    inventoryBackgroundFileName: "",
+    computerBackgroundImage: "",
+    computerBackgroundFileName: "",
+    inventoryItems: [],
+    computerInterfaceImageIds: [],
+  };
+}
+
+function removeSelectedHotspot(options = {}) {
+  const evidence = getSelectedEvidence();
+  const hotspot = getSelectedHotspot();
+  if (!evidence || !hotspot) {
+    return;
+  }
+  if (options.confirmDelete) {
+    const accepted = window.confirm("Delete this hotspot?");
+    if (!accepted) {
+      return;
+    }
+  }
+  evidence.hotspots = evidence.hotspots.filter((item) => item.id !== hotspot.id);
+  state.selectedHotspotId = null;
+  ensureSelections();
+  if (!state.selectedHotspotId) {
+    closeHotspotEditorModal();
+  }
+  saveState();
+  renderAll();
+}
+
+function handleHotspotTypeChange(event) {
+  const hotspot = getSelectedHotspot();
+  if (!hotspot) {
+    return;
+  }
+  hotspot.type = normalizeHotspotType(event.target.value);
+  if (hotspot.type !== HOTSPOT_TYPE_CLOSEUP) {
+    clearActiveBackgroundForHotspot(hotspot);
+  }
+  syncLegacyDialogFieldsFromType(hotspot);
+  saveState();
+  renderHotspotPanel();
+  drawCanvas();
+}
+
+async function uploadInventoryLibraryImages(event) {
+  const files = event.target.files ? Array.from(event.target.files) : [];
+  if (!files.length) {
+    event.target.value = "";
+    return;
+  }
+
+  for (const file of files) {
+    try {
+      const image = await readFileAsDataUrl(file);
+      createOrReuseInventoryImageLibraryEntry(image, file.name);
+    } catch (error) {
+      console.error("Inventory library image upload failed:", error);
+      window.alert(`Could not load "${file.name}" as an inventory library image.`);
+    }
+  }
+
+  saveState();
+  renderAll();
+  event.target.value = "";
+}
+
+function triggerInventoryLibraryImageReplacement(imageId) {
+  const entry = getInventoryImageById(imageId);
+  if (!entry) {
+    return;
+  }
+  pendingInventoryLibraryReplacementId = entry.id;
+  elements.inventoryLibraryReplaceInput.value = "";
+  elements.inventoryLibraryReplaceInput.click();
+}
+
+async function replaceInventoryLibraryImageFromPicker(event) {
+  const imageId = String(pendingInventoryLibraryReplacementId || "");
+  pendingInventoryLibraryReplacementId = "";
+  const file = event.target.files && event.target.files.length ? event.target.files[0] : null;
+  if (!file || !imageId) {
+    event.target.value = "";
+    return;
+  }
+  try {
+    const imageSource = await readFileAsDataUrl(file);
+    const replaced = replaceInventoryImageInLibrary(imageId, imageSource, file.name);
+    if (!replaced) {
+      throw new Error("Inventory library image not found.");
+    }
+    saveState();
+    renderAll();
+  } catch (error) {
+    console.error("Inventory library image replace failed:", error);
+    window.alert(`Could not replace inventory image with "${file.name}".`);
+  }
+  event.target.value = "";
+}
+
+function handleInventoryLibraryListClick(event) {
+  const replaceButton = event.target.closest("button[data-replace-inventory-library-id]");
+  if (replaceButton) {
+    const imageId = replaceButton.dataset.replaceInventoryLibraryId;
+    if (imageId) {
+      triggerInventoryLibraryImageReplacement(imageId);
+    }
+    return;
+  }
+
+  const removeButton = event.target.closest("button[data-remove-inventory-library-id]");
+  if (!removeButton) {
+    return;
+  }
+  const imageId = removeButton.dataset.removeInventoryLibraryId;
+  if (!imageId) {
+    return;
+  }
+  const removed = removeInventoryImageFromLibrary(imageId);
+  if (!removed) {
+    return;
+  }
+  saveState();
+  renderAll();
+}
+
+function removeInventoryImageFromLibrary(imageId) {
+  if (!imageId) {
+    return false;
+  }
+  const library = getInventoryImageLibrary();
+  const nextLibrary = library.filter((entry) => entry.id !== imageId);
+  if (nextLibrary.length === library.length) {
+    return false;
+  }
+  state.inventoryImageLibrary = nextLibrary;
+
+  for (const level of state.levels) {
+    if (!level || !Array.isArray(level.evidence)) {
+      continue;
+    }
+    for (const evidence of level.evidence) {
+      if (!evidence || !Array.isArray(evidence.hotspots)) {
+        continue;
+      }
+      for (const hotspot of evidence.hotspots) {
+        if (!hotspot || !Array.isArray(hotspot.inventoryItems)) {
+          continue;
+        }
+        hotspot.inventoryItems = hotspot.inventoryItems.filter((item) => item.sourceInventoryImageId !== imageId);
+      }
+    }
+  }
+  return true;
+}
+
+function assignSelectedInventoryImageToHotspot() {
+  const hotspot = getSelectedHotspot();
+  if (!hotspot || hotspot.type !== HOTSPOT_TYPE_INVENTORY) {
+    return;
+  }
+  const imageId = String(elements.inventoryLibrarySelect.value || "");
+  if (!imageId) {
+    return;
+  }
+  const inventoryImage = getInventoryImageById(imageId);
+  if (!inventoryImage) {
+    return;
+  }
+  if (!Array.isArray(hotspot.inventoryItems)) {
+    hotspot.inventoryItems = [];
+  }
+  const alreadyAssigned = hotspot.inventoryItems.some((item) => item && item.sourceInventoryImageId === imageId);
+  if (alreadyAssigned) {
+    return;
+  }
+  hotspot.inventoryItems.push({
+    id: createId("item"),
+    image: inventoryImage.image,
+    fileName: inventoryImage.fileName,
+    sourceInventoryImageId: imageId,
+    isComputerInterface: false,
+    computerInterfaceImageIds: [],
+  });
+  saveState();
+  renderHotspotPanel();
+}
+
+function removeInventoryItemFromList(event) {
+  const itemButton = event.target.closest("button[data-remove-item-id]");
+  if (itemButton) {
+    const itemId = itemButton.dataset.removeItemId;
+    const hotspot = getSelectedHotspot();
+    if (!itemId || !hotspot || !Array.isArray(hotspot.inventoryItems)) {
+      return;
+    }
+    hotspot.inventoryItems = hotspot.inventoryItems.filter((item) => item.id !== itemId);
+    saveState();
+    renderHotspotPanel();
+    return;
+  }
+
+  const assignInterfaceButton = event.target.closest("button[data-assign-interface-item-id]");
+  if (assignInterfaceButton) {
+    const itemId = assignInterfaceButton.dataset.assignInterfaceItemId;
+    const hotspot = getSelectedHotspot();
+    if (!itemId || !hotspot || hotspot.type !== HOTSPOT_TYPE_INVENTORY || !Array.isArray(hotspot.inventoryItems)) {
+      return;
+    }
+    const item = hotspot.inventoryItems.find((entry) => entry.id === itemId);
+    if (!item) {
+      return;
+    }
+    const assignRow = assignInterfaceButton.closest(".inventory-interface-assign-row");
+    const select = assignRow ? assignRow.querySelector('select[data-interface-library-select-item-id]') : null;
+    const imageId = select ? String(select.value || "") : "";
+    if (!imageId) {
+      return;
+    }
+    const assigned = assignInterfaceImageToInventoryItem(item, imageId);
+    if (!assigned) {
+      return;
+    }
+    saveState();
+    renderHotspotPanel();
+    return;
+  }
+
+  const interfaceImageButton = event.target.closest("button[data-remove-interface-image-id]");
+  if (!interfaceImageButton) {
+    return;
+  }
+
+  const itemId = interfaceImageButton.dataset.interfaceItemId;
+  const interfaceImageId = interfaceImageButton.dataset.removeInterfaceImageId;
+  const hotspot = getSelectedHotspot();
+  if (!itemId || !hotspot || !Array.isArray(hotspot.inventoryItems)) {
+    return;
+  }
+
+  const item = hotspot.inventoryItems.find((entry) => entry.id === itemId);
+  if (!item || !interfaceImageId) {
+    return;
+  }
+
+  const removed = unassignInterfaceImageFromInventoryItem(item, interfaceImageId);
+  if (!removed) {
+    return;
+  }
+  saveState();
+  renderHotspotPanel();
+}
+
+function handleInventoryItemListChange(event) {
+  const hotspot = getSelectedHotspot();
+  if (!hotspot || hotspot.type !== HOTSPOT_TYPE_INVENTORY || !Array.isArray(hotspot.inventoryItems)) {
+    return;
+  }
+
+  const toggleInput = event.target.closest("input[data-toggle-interface-item-id]");
+  if (!toggleInput) {
+    return;
+  }
+  const itemId = toggleInput.dataset.toggleInterfaceItemId;
+  if (!itemId) {
+    return;
+  }
+  const item = hotspot.inventoryItems.find((entry) => entry.id === itemId);
+  if (!item) {
+    return;
+  }
+  ensureItemInterfaceImageIds(item);
+  item.isComputerInterface = Boolean(toggleInput.checked);
+  saveState();
+  renderHotspotPanel();
+}
+
+async function uploadInterfaceLibraryImages(event) {
+  const files = event.target.files ? Array.from(event.target.files) : [];
+  if (!files.length) {
+    event.target.value = "";
+    return;
+  }
+
+  for (const file of files) {
+    try {
+      const image = await readFileAsDataUrl(file);
+      createOrReuseInterfaceImageLibraryEntry(image, file.name);
+    } catch (error) {
+      console.error("Computer use image upload failed:", error);
+      window.alert(`Could not load "${file.name}" as a computer interface image.`);
+    }
+  }
+
+  saveState();
+  renderAll();
+  event.target.value = "";
+}
+
+function triggerInterfaceLibraryImageReplacement(imageId) {
+  const entry = getInterfaceImageById(imageId);
+  if (!entry) {
+    return;
+  }
+  pendingInterfaceLibraryReplacementId = entry.id;
+  elements.interfaceLibraryReplaceInput.value = "";
+  elements.interfaceLibraryReplaceInput.click();
+}
+
+async function replaceInterfaceLibraryImageFromPicker(event) {
+  const imageId = String(pendingInterfaceLibraryReplacementId || "");
+  pendingInterfaceLibraryReplacementId = "";
+  const file = event.target.files && event.target.files.length ? event.target.files[0] : null;
+  if (!file || !imageId) {
+    event.target.value = "";
+    return;
+  }
+  const entry = getInterfaceImageById(imageId);
+  if (!entry) {
+    event.target.value = "";
+    return;
+  }
+  try {
+    const previousImage = entry.image;
+    const imageSource = await readFileAsDataUrl(file);
+    const [nextDimensions, previousDimensions] = await Promise.all([
+      getImageDimensions(imageSource),
+      previousImage ? getImageDimensions(previousImage).catch(() => null) : Promise.resolve(null),
+    ]);
+    const replaced = replaceInterfaceImageInLibrary(
+      imageId,
+      imageSource,
+      file.name,
+      previousDimensions,
+      nextDimensions
+    );
+    if (!replaced) {
+      throw new Error("Interface image not found.");
+    }
+    if (
+      !elements.computerInterfaceRectModal.classList.contains("hidden") &&
+      computerInterfaceRectEditor.imageId === imageId
+    ) {
+      openComputerInterfaceRectModal(imageId);
+    }
+    saveState();
+    renderAll();
+  } catch (error) {
+    console.error("Interface library image replace failed:", error);
+    window.alert(`Could not replace computer use image with "${file.name}".`);
+  }
+  event.target.value = "";
+}
+
+function handleInterfaceLibraryListClick(event) {
+  const editButton = event.target.closest("button[data-edit-library-interface-id]");
+  if (editButton) {
+    const imageId = editButton.dataset.editLibraryInterfaceId;
+    if (imageId) {
+      openComputerInterfaceRectModal(imageId);
+    }
+    return;
+  }
+
+  const replaceButton = event.target.closest("button[data-replace-library-interface-id]");
+  if (replaceButton) {
+    const imageId = replaceButton.dataset.replaceLibraryInterfaceId;
+    if (imageId) {
+      triggerInterfaceLibraryImageReplacement(imageId);
+    }
+    return;
+  }
+
+  const removeButton = event.target.closest("button[data-remove-library-interface-id]");
+  if (!removeButton) {
+    return;
+  }
+  const imageId = removeButton.dataset.removeLibraryInterfaceId;
+  if (!imageId) {
+    return;
+  }
+  const removed = removeInterfaceImageFromLibrary(imageId);
+  if (!removed) {
+    return;
+  }
+  if (!elements.computerInterfaceRectModal.classList.contains("hidden") && computerInterfaceRectEditor.imageId === imageId) {
+    closeComputerInterfaceRectModal();
+  }
+  saveState();
+  renderAll();
+}
+
+function removeInterfaceImageFromLibrary(imageId) {
+  if (!imageId) {
+    return false;
+  }
+  const library = getInterfaceImageLibrary();
+  const nextLibrary = library.filter((entry) => entry.id !== imageId);
+  if (nextLibrary.length === library.length) {
+    return false;
+  }
+  state.interfaceImageLibrary = nextLibrary;
+
+  for (const level of state.levels) {
+    if (!level || !Array.isArray(level.evidence)) {
+      continue;
+    }
+    for (const evidence of level.evidence) {
+      if (!evidence || !Array.isArray(evidence.hotspots)) {
+        continue;
+      }
+      for (const hotspot of evidence.hotspots) {
+        if (!hotspot || typeof hotspot !== "object") {
+          continue;
+        }
+        hotspot.computerInterfaceImageIds = normalizeInterfaceImageIdArray(hotspot.computerInterfaceImageIds).filter(
+          (id) => id !== imageId
+        );
+        if (!Array.isArray(hotspot.inventoryItems)) {
+          continue;
+        }
+        for (const item of hotspot.inventoryItems) {
+          if (!item || typeof item !== "object") {
+            continue;
+          }
+          item.computerInterfaceImageIds = normalizeInterfaceImageIdArray(item.computerInterfaceImageIds).filter(
+            (id) => id !== imageId
+          );
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function assignSelectedInterfaceImageToComputerHotspot() {
+  const hotspot = getSelectedHotspot();
+  if (!hotspot || hotspot.type !== HOTSPOT_TYPE_COMPUTER) {
+    return;
+  }
+  const imageId = String(elements.computerInterfaceLibrarySelect.value || "");
+  if (!imageId) {
+    return;
+  }
+  const assigned = assignInterfaceImageToHotspot(hotspot, imageId);
+  if (!assigned) {
+    return;
+  }
+  saveState();
+  renderHotspotPanel();
+  drawCanvas();
+}
+
+function handleComputerInterfaceImageListClick(event) {
+  const removeButton = event.target.closest("button[data-remove-computer-interface-image-id]");
+  if (!removeButton) {
+    return;
+  }
+
+  const hotspot = getSelectedHotspot();
+  if (!hotspot || hotspot.type !== HOTSPOT_TYPE_COMPUTER) {
+    return;
+  }
+  const imageId = removeButton.dataset.removeComputerInterfaceImageId;
+  if (!imageId) {
+    return;
+  }
+
+  const unassigned = unassignInterfaceImageFromHotspot(hotspot, imageId);
+  if (!unassigned) {
+    return;
+  }
+  saveState();
+  renderHotspotPanel();
+  drawCanvas();
+}
+
+function openComputerInterfaceRectModal(imageId) {
+  if (!imageId) {
+    return;
+  }
+  const imageEntry = getInterfaceImageById(imageId);
+  if (!imageEntry) {
+    return;
+  }
+
+  computerInterfaceRectEditor.imageId = imageEntry.id;
+  computerInterfaceRectEditor.image = null;
+  computerInterfaceRectEditor.viewport = null;
+  computerInterfaceRectEditor.drawing = false;
+  computerInterfaceRectEditor.startX = 0;
+  computerInterfaceRectEditor.startY = 0;
+  computerInterfaceRectEditor.draftRect = imageEntry.triggerRect ? { ...imageEntry.triggerRect } : null;
+  elements.computerInterfaceRectModal.classList.remove("hidden");
+  setComputerInterfaceRectHint("Loading image...");
+  drawComputerInterfaceRectCanvas();
+
+  const image = new Image();
+  image.onload = () => {
+    if (computerInterfaceRectEditor.imageId !== imageId || elements.computerInterfaceRectModal.classList.contains("hidden")) {
+      return;
+    }
+    computerInterfaceRectEditor.image = image;
+    drawComputerInterfaceRectCanvas();
+    setComputerInterfaceRectHint();
+  };
+  image.onerror = () => {
+    window.alert("Could not render this computer interface image for rectangle editing.");
+    closeComputerInterfaceRectModal();
+  };
+  image.src = imageEntry.image;
+}
+
+function closeComputerInterfaceRectModal() {
+  elements.computerInterfaceRectModal.classList.add("hidden");
+  computerInterfaceRectEditor = {
+    imageId: null,
+    image: null,
+    viewport: null,
+    draftRect: null,
+    drawing: false,
+    startX: 0,
+    startY: 0,
+  };
+}
+
+function clearComputerInterfaceRectForCurrentImage() {
+  const imageEntry = getInterfaceImageById(computerInterfaceRectEditor.imageId);
+  if (!imageEntry) {
+    return;
+  }
+  imageEntry.triggerRect = null;
+  computerInterfaceRectEditor.draftRect = null;
+  saveState();
+  renderInterfaceImageLibraryPanel();
+  renderHotspotPanel();
+  drawComputerInterfaceRectCanvas();
+  setComputerInterfaceRectHint();
+}
+
+function handleComputerInterfaceRectPointerDown(event) {
+  if (elements.computerInterfaceRectModal.classList.contains("hidden")) {
+    return;
+  }
+  const imagePoint = toComputerInterfaceRectImageSpace(event);
+  if (!imagePoint) {
+    return;
+  }
+
+  computerInterfaceRectEditor.drawing = true;
+  computerInterfaceRectEditor.startX = imagePoint.x;
+  computerInterfaceRectEditor.startY = imagePoint.y;
+  computerInterfaceRectEditor.draftRect = {
+    x: imagePoint.x,
+    y: imagePoint.y,
+    width: 1,
+    height: 1,
+  };
+  drawComputerInterfaceRectCanvas();
+  setComputerInterfaceRectHint();
+  event.preventDefault();
+}
+
+function handleComputerInterfaceRectPointerMove(event) {
+  if (!computerInterfaceRectEditor.drawing) {
+    return;
+  }
+  const imagePoint = toComputerInterfaceRectImageSpace(event, { allowOutside: true });
+  if (!imagePoint) {
+    return;
+  }
+
+  computerInterfaceRectEditor.draftRect = buildRectFromPoints(
+    computerInterfaceRectEditor.startX,
+    computerInterfaceRectEditor.startY,
+    imagePoint.x,
+    imagePoint.y
+  );
+  drawComputerInterfaceRectCanvas();
+  setComputerInterfaceRectHint();
+  event.preventDefault();
+}
+
+function handleComputerInterfaceRectPointerUp(event) {
+  if (!computerInterfaceRectEditor.drawing) {
+    return;
+  }
+  computerInterfaceRectEditor.drawing = false;
+  const normalized = normalizeInterfaceTriggerRect(computerInterfaceRectEditor.draftRect);
+  computerInterfaceRectEditor.draftRect = normalized ? normalized : null;
+
+  const imageEntry = getInterfaceImageById(computerInterfaceRectEditor.imageId);
+  if (imageEntry) {
+    imageEntry.triggerRect = computerInterfaceRectEditor.draftRect ? { ...computerInterfaceRectEditor.draftRect } : null;
+    saveState();
+    renderInterfaceImageLibraryPanel();
+    renderHotspotPanel();
+  }
+
+  drawComputerInterfaceRectCanvas();
+  setComputerInterfaceRectHint();
+  if (event) {
+    event.preventDefault();
+  }
+}
+
+function setComputerInterfaceRectHint(overrideText = "") {
+  if (overrideText) {
+    elements.computerInterfaceRectHint.textContent = overrideText;
+    return;
+  }
+  const rect = normalizeInterfaceTriggerRect(computerInterfaceRectEditor.draftRect);
+  if (!rect) {
+    elements.computerInterfaceRectHint.textContent = "";
+    return;
+  }
+  elements.computerInterfaceRectHint.textContent = "";
+}
+
+function syncComputerInterfaceRectCanvasResolution() {
+  const rect = elements.computerInterfaceRectCanvas.getBoundingClientRect();
+  const cssWidth = Math.max(1, Math.round(rect.width || elements.computerInterfaceRectCanvas.clientWidth || 960));
+  const cssHeight = Math.max(1, Math.round(rect.height || elements.computerInterfaceRectCanvas.clientHeight || 580));
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+  const pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+  if (elements.computerInterfaceRectCanvas.width !== pixelWidth || elements.computerInterfaceRectCanvas.height !== pixelHeight) {
+    elements.computerInterfaceRectCanvas.width = pixelWidth;
+    elements.computerInterfaceRectCanvas.height = pixelHeight;
+  }
+  computerInterfaceRectCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  computerInterfaceRectCtx.imageSmoothingEnabled = true;
+  computerInterfaceRectCtx.imageSmoothingQuality = "high";
+  return { width: cssWidth, height: cssHeight };
+}
+
+function drawComputerInterfaceRectCanvas() {
+  if (!elements.computerInterfaceRectModal || elements.computerInterfaceRectModal.classList.contains("hidden")) {
+    return;
+  }
+  const { width, height } = syncComputerInterfaceRectCanvasResolution();
+  computerInterfaceRectCtx.clearRect(0, 0, width, height);
+  computerInterfaceRectCtx.fillStyle = "#fff";
+  computerInterfaceRectCtx.fillRect(0, 0, width, height);
+  computerInterfaceRectEditor.viewport = null;
+
+  const image = computerInterfaceRectEditor.image;
+  if (!image || !image.naturalWidth) {
+    drawEmptyComputerInterfaceRectCanvasState("Loading interface image...", width, height);
+    return;
+  }
+
+  const padding = 20;
+  const availableWidth = width - padding * 2;
+  const availableHeight = height - padding * 2;
+  const scale = Math.min(availableWidth / image.naturalWidth, availableHeight / image.naturalHeight);
+  const drawWidth = image.naturalWidth * scale;
+  const drawHeight = image.naturalHeight * scale;
+  const drawX = (width - drawWidth) / 2;
+  const drawY = (height - drawHeight) / 2;
+  computerInterfaceRectEditor.viewport = {
+    drawX,
+    drawY,
+    drawWidth,
+    drawHeight,
+    scale,
+    imageWidth: image.naturalWidth,
+    imageHeight: image.naturalHeight,
+  };
+
+  computerInterfaceRectCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  computerInterfaceRectCtx.strokeStyle = "rgba(20, 70, 79, 0.9)";
+  computerInterfaceRectCtx.lineWidth = 1.5;
+  computerInterfaceRectCtx.strokeRect(drawX, drawY, drawWidth, drawHeight);
+
+  const triggerRect = normalizeInterfaceTriggerRect(computerInterfaceRectEditor.draftRect);
+  if (!triggerRect) {
+    return;
+  }
+
+  const canvasRect = {
+    x: drawX + triggerRect.x * scale,
+    y: drawY + triggerRect.y * scale,
+    width: triggerRect.width * scale,
+    height: triggerRect.height * scale,
+  };
+  computerInterfaceRectCtx.fillStyle = "rgba(179, 79, 50, 0.22)";
+  computerInterfaceRectCtx.strokeStyle = "rgba(117, 39, 20, 0.96)";
+  computerInterfaceRectCtx.lineWidth = 2;
+  computerInterfaceRectCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  computerInterfaceRectCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+}
+
+function drawEmptyComputerInterfaceRectCanvasState(message, width, height) {
+  computerInterfaceRectCtx.fillStyle = "#f4efe4";
+  computerInterfaceRectCtx.fillRect(0, 0, width, height);
+  computerInterfaceRectCtx.fillStyle = "#5f6970";
+  computerInterfaceRectCtx.font = '600 20px "Space Grotesk", sans-serif';
+  computerInterfaceRectCtx.textAlign = "center";
+  computerInterfaceRectCtx.fillText(message, width / 2, height / 2);
+}
+
+function toComputerInterfaceRectImageSpace(event, options = {}) {
+  const viewport = computerInterfaceRectEditor.viewport;
+  if (!viewport) {
+    return null;
+  }
+  const allowOutside = Boolean(options.allowOutside);
+  const point = getCanvasPoint(event, elements.computerInterfaceRectCanvas);
+  const isOutsideImage =
+    point.x < viewport.drawX ||
+    point.x > viewport.drawX + viewport.drawWidth ||
+    point.y < viewport.drawY ||
+    point.y > viewport.drawY + viewport.drawHeight;
+  if (!allowOutside && isOutsideImage) {
+    return null;
+  }
+  return {
+    x: clamp((point.x - viewport.drawX) / viewport.scale, 0, viewport.imageWidth),
+    y: clamp((point.y - viewport.drawY) / viewport.scale, 0, viewport.imageHeight),
+  };
+}
+
+function buildRectFromPoints(startX, startY, endX, endY) {
+  const left = Math.min(startX, endX);
+  const top = Math.min(startY, endY);
+  const width = Math.max(1, Math.abs(endX - startX));
+  const height = Math.max(1, Math.abs(endY - startY));
+  return { x: left, y: top, width, height };
+}
+
+function remapAnswerSheetRectsForImageResize(answerSheet, previousWidth, previousHeight, nextWidth, nextHeight) {
+  if (!answerSheet || typeof answerSheet !== "object") {
+    return;
+  }
+  if (!Number.isFinite(nextWidth) || nextWidth <= 0 || !Number.isFinite(nextHeight) || nextHeight <= 0) {
+    return;
+  }
+  const canScaleX = Number.isFinite(previousWidth) && previousWidth > 1;
+  const canScaleY = Number.isFinite(previousHeight) && previousHeight > 1;
+  const scaleX = canScaleX ? nextWidth / previousWidth : 1;
+  const scaleY = canScaleY ? nextHeight / previousHeight : 1;
+  const mapRect = (rect) => {
+    const normalized = normalizeAnswerSheetRect(rect);
+    if (!normalized) {
+      return null;
+    }
+    const scaledLeft = normalized.x * scaleX;
+    const scaledTop = normalized.y * scaleY;
+    const scaledRight = (normalized.x + normalized.width) * scaleX;
+    const scaledBottom = (normalized.y + normalized.height) * scaleY;
+    const left = Math.floor(scaledLeft);
+    const top = Math.floor(scaledTop);
+    const right = Math.ceil(scaledRight);
+    const bottom = Math.ceil(scaledBottom);
+    return clampAnswerSheetRectToImageBounds(
+      {
+        x: left,
+        y: top,
+        width: Math.max(1, right - left),
+        height: Math.max(1, bottom - top),
+      },
+      nextWidth,
+      nextHeight
+    );
+  };
+
+  answerSheet.slots = (Array.isArray(answerSheet.slots) ? answerSheet.slots : [])
+    .map((slot) => {
+      const mappedRect = mapRect(slot && slot.rect);
+      return mappedRect ? { ...slot, rect: mappedRect } : slot;
+    })
+    .filter(Boolean);
+  answerSheet.tokens = (Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [])
+    .map((token) => {
+      const mappedRect = mapRect(token && token.rect);
+      return mappedRect ? { ...token, rect: mappedRect } : token;
+    })
+    .filter(Boolean);
+  answerSheet.labels = (Array.isArray(answerSheet.labels) ? answerSheet.labels : [])
+    .map((label) => {
+      const mappedRect = mapRect(label && label.rect);
+      return mappedRect ? { ...label, rect: mappedRect } : label;
+    })
+    .filter(Boolean);
+  answerSheet.groupBoxes = (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [])
+    .map((groupBox) => {
+      const mappedRect = mapRect(groupBox && groupBox.rect);
+      return mappedRect ? { ...groupBox, rect: mappedRect } : groupBox;
+    })
+    .filter(Boolean);
+  answerSheet.checkboxes = (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [])
+    .map((checkbox) => {
+      const mappedRect = mapRect(checkbox && checkbox.rect);
+      return mappedRect ? { ...checkbox, rect: mappedRect } : checkbox;
+    })
+    .filter(Boolean);
+  answerSheet.placedImages = (Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [])
+    .map((placedImage) => {
+      const mappedRect = mapRect(placedImage && placedImage.rect);
+      return mappedRect ? { ...placedImage, rect: mappedRect } : placedImage;
+    })
+    .filter(Boolean);
+}
+
+async function uploadLevelAnswerSheetImage(event) {
+  const level = getSelectedLevel();
+  const file = event.target.files && event.target.files[0];
+  if (!level || !file) {
+    event.target.value = "";
+    return;
+  }
+
+  const answerSheet = getAnswerSheetForLevel(level);
+  const hasMappings = Boolean(
+    answerSheet.slots.length ||
+      answerSheet.tokens.length ||
+      answerSheet.labels.length ||
+      (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes.length : 0) ||
+      (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes.length : 0) ||
+      (Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages.length : 0) ||
+      answerSheet.groups.length ||
+      (Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0)
+  );
+  if (hasMappings) {
+    const accepted = window.confirm(
+      "Replace this level's answer sheet image and keep existing answer slots, tokens, checkboxes, text labels, group boxes, overlay images, group rules, and correct answers? Rectangle mappings will be resized to fit the new image."
+    );
+    if (!accepted) {
+      event.target.value = "";
+      return;
+    }
+  }
+
+  try {
+    const image = await readFileAsDataUrl(file);
+    const dimensions = await getImageDimensions(image);
+    const previousWidth = answerSheet.width;
+    const previousHeight = answerSheet.height;
+    answerSheet.image = image;
+    answerSheet.fileName = file.name;
+    answerSheet.width = dimensions.width;
+    answerSheet.height = dimensions.height;
+    if (hasMappings) {
+      remapAnswerSheetRectsForImageResize(
+        answerSheet,
+        previousWidth,
+        previousHeight,
+        dimensions.width,
+        dimensions.height
+      );
+      pruneAnswerSheetLinks(answerSheet);
+    }
+    if (answerSheetEditor.levelId === level.id && !elements.answerSheetEditorModal.classList.contains("hidden")) {
+      closeAnswerSheetEditorModal();
+    }
+    saveState();
+    renderAll();
+  } catch (error) {
+    console.error("Answer sheet upload failed:", error);
+    window.alert(`Could not load "${file.name}" as an answer sheet image.`);
+  }
+
+  event.target.value = "";
+}
+
+async function uploadLevelAnswerSheetGroupMaskImage(event) {
+  const level = getSelectedLevel();
+  const file = event.target.files && event.target.files[0];
+  if (!level || !file) {
+    event.target.value = "";
+    return;
+  }
+
+  const answerSheet = getAnswerSheetForLevel(level);
+  const hasMappings = Boolean(answerSheet.slots.length || answerSheet.tokens.length || answerSheet.groups.length);
+  if (hasMappings) {
+    const accepted = window.confirm(
+      "Replace this level's group mask PNG and rebuild answer slots/tokens/groups from it? Existing slot/token/group mappings will be replaced (text labels are kept)."
+    );
+    if (!accepted) {
+      event.target.value = "";
+      return;
+    }
+  }
+
+  try {
+    const groupMaskImage = await readFileAsDataUrl(file);
+    answerSheet.groupMaskImage = groupMaskImage;
+    answerSheet.groupMaskFileName = file.name;
+    const mappingSummary = await regenerateAnswerSheetMappingsFromSource(answerSheet, groupMaskImage, {
+      preserveCorrectAnswers: hasMappings,
+    });
+    answerSheet.groupMaskWidth = mappingSummary.sourceWidth || answerSheet.groupMaskWidth;
+    answerSheet.groupMaskHeight = mappingSummary.sourceHeight || answerSheet.groupMaskHeight;
+    saveState();
+    renderAll();
+    if (!mappingSummary.slotCount || !mappingSummary.tokenCount) {
+      window.alert(
+        "The group mask PNG was saved, but no complete slot/token mapping was detected. Use black interiors for slots, white interiors for tokens, and colored outlines for groups."
+      );
+    }
+  } catch (error) {
+    console.error("Answer sheet group mask upload failed:", error);
+    window.alert(`Could not load "${file.name}" as a group mask PNG.`);
+  }
+
+  event.target.value = "";
+}
+
+async function rebuildAnswerSheetMappingsForEditorLevel() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  if (!answerSheet.groupMaskImage) {
+    window.alert("Upload a separate group mask PNG before rebuilding mappings.");
+    return;
+  }
+  const accepted = window.confirm(
+    "Rebuild answer slots, tokens, and groups from this group mask PNG now? Existing slot/token/group mappings will be replaced (text labels are kept)."
+  );
+  if (!accepted) {
+    return;
+  }
+  try {
+    const mappingSummary = await regenerateAnswerSheetMappingsFromGroupMask(answerSheet, {
+      preserveCorrectAnswers: true,
+    });
+    answerSheet.groupMaskWidth = mappingSummary.sourceWidth || answerSheet.groupMaskWidth;
+    answerSheet.groupMaskHeight = mappingSummary.sourceHeight || answerSheet.groupMaskHeight;
+    saveState();
+    renderLevelAnswerSheetPanel();
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    if (!mappingSummary.slotCount || !mappingSummary.tokenCount) {
+      window.alert(
+        "No complete slot/token mapping was detected. Check that slot interiors are black, token interiors are white, and each shape has a colored outline."
+      );
+    }
+  } catch (error) {
+    console.error("Answer sheet mapping rebuild failed:", error);
+    window.alert("Could not rebuild answer sheet mappings from the group mask PNG.");
+  }
+}
+
+function removeSelectedLevelAnswerSheetImage() {
+  const level = getSelectedLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const hasData = Boolean(
+    answerSheet.image ||
+      answerSheet.groupMaskImage ||
+      answerSheet.slots.length ||
+      answerSheet.tokens.length ||
+      answerSheet.labels.length ||
+      (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes.length : 0) ||
+      (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes.length : 0) ||
+      (Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages.length : 0) ||
+      answerSheet.groups.length ||
+      (Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0)
+  );
+  if (!hasData) {
+    return;
+  }
+  const accepted = window.confirm(
+    "Remove this level's answer sheet image, group mask PNG, and all answer slot/token/checkbox/label/group-box/image mappings?"
+  );
+  if (!accepted) {
+    return;
+  }
+  level.answerSheet = createEmptyAnswerSheet();
+  if (answerSheetEditor.levelId === level.id && !elements.answerSheetEditorModal.classList.contains("hidden")) {
+    closeAnswerSheetEditorModal();
+  }
+  saveState();
+  renderAll();
+}
+
+function openAnswerSheetEditorModalForSelectedLevel() {
+  finishAnswerSheetTokenInlineEdit({ commit: true });
+  const level = getSelectedLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
+  answerSheet.width = sheetDimensions.width;
+  answerSheet.height = sheetDimensions.height;
+
+  answerSheetEditor.levelId = level.id;
+  answerSheetEditor.image = null;
+  answerSheetEditor.viewport = null;
+  answerSheetEditor.drawMode = ANSWER_SHEET_DRAW_MODE_NONE;
+  answerSheetEditor.draftRect = null;
+  answerSheetEditor.drawing = false;
+  answerSheetEditor.panning = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.moving = false;
+  answerSheetEditor.startX = 0;
+  answerSheetEditor.startY = 0;
+  answerSheetEditor.panStartX = 0;
+  answerSheetEditor.panStartY = 0;
+  answerSheetEditor.panOriginX = 0;
+  answerSheetEditor.panOriginY = 0;
+  answerSheetEditor.panX = 0;
+  answerSheetEditor.panY = 0;
+  answerSheetEditor.zoom = 1;
+  answerSheetEditor.resizeTargetType = null;
+  answerSheetEditor.resizeTargetId = null;
+  answerSheetEditor.resizeCorner = null;
+  answerSheetEditor.resizeStartRect = null;
+  answerSheetEditor.resizeDirty = false;
+  answerSheetEditor.moveStartX = 0;
+  answerSheetEditor.moveStartY = 0;
+  answerSheetEditor.moveStartRects = null;
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.moveStartItemType = null;
+  answerSheetEditor.moveStartItemId = "";
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectStartX = 0;
+  answerSheetEditor.groupSelectStartY = 0;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  answerSheetEditor.selectedSlotIds = [];
+  answerSheetEditor.selectedTokenIds = [];
+  answerSheetEditor.selectedCheckboxIds = [];
+  answerSheetEditor.selectedLabelIds = [];
+  answerSheetEditor.selectedGroupBoxIds = [];
+  answerSheetEditor.selectedPlacedImageIds = [];
+  answerSheetEditor.selectGroupMode = false;
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.selectedGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  answerSheetEditor.selectedCheckboxGroupId = "";
+  answerSheetEditor.showAnswerPairsMode = false;
+  answerSheetEditor.hoveredAnswerPairSlotId = "";
+  answerSheetEditor.testMode = false;
+  answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
+  answerSheetEditor.editingTokenId = "";
+  answerSheetEditor.editingTokenOriginalText = "";
+  answerSheetEditor.suppressInlineTokenBlur = false;
+  answerSheetEditor.placedImageCache = new Map();
+  elements.answerSheetEditorModal.classList.remove("hidden");
+  renderAnswerSheetEditorPanels();
+  setAnswerSheetDrawMode(answerSheetEditor.drawMode);
+  setAnswerSheetEditorHint();
+  drawAnswerSheetCanvas();
+
+  if (!answerSheet.image) {
+    resetAnswerSheetView();
+    setAnswerSheetEditorHint();
+    return;
+  }
+
+  const image = new Image();
+  image.onload = () => {
+    if (elements.answerSheetEditorModal.classList.contains("hidden") || answerSheetEditor.levelId !== level.id) {
+      return;
+    }
+    answerSheetEditor.image = image;
+    answerSheet.width = image.naturalWidth || answerSheet.width;
+    answerSheet.height = image.naturalHeight || answerSheet.height;
+    resetAnswerSheetView();
+    setAnswerSheetEditorHint();
+  };
+  image.onerror = () => {
+    window.alert("Could not render this answer sheet image for slot/token mapping.");
+    closeAnswerSheetEditorModal();
+  };
+  image.src = answerSheet.image;
+}
+
+function closeAnswerSheetEditorModal() {
+  finishAnswerSheetTokenInlineEdit({ commit: true });
+  const darkGridTheme = Boolean(answerSheetEditor.darkGridTheme);
+  if (answerSheetEditor.inlineTokenInput && answerSheetEditor.inlineTokenInput.parentElement) {
+    answerSheetEditor.inlineTokenInput.remove();
+  }
+  elements.answerSheetEditorModal.classList.add("hidden");
+  elements.answerSheetCanvas.style.cursor = "crosshair";
+  answerSheetEditor = {
+    levelId: null,
+    image: null,
+    viewport: null,
+    drawMode: ANSWER_SHEET_DRAW_MODE_NONE,
+    draftRect: null,
+    drawing: false,
+    panning: false,
+    resizing: false,
+    moving: false,
+    startX: 0,
+    startY: 0,
+    panStartX: 0,
+    panStartY: 0,
+    panOriginX: 0,
+    panOriginY: 0,
+    panX: 0,
+    panY: 0,
+    zoom: 1,
+    resizeTargetType: null,
+    resizeTargetId: null,
+    resizeCorner: null,
+    resizeStartRect: null,
+    resizeDirty: false,
+    moveStartX: 0,
+    moveStartY: 0,
+    moveStartRects: null,
+    moveDirty: false,
+    moveStartItemType: null,
+    moveStartItemId: "",
+    groupSelecting: false,
+    groupSelectStartX: 0,
+    groupSelectStartY: 0,
+    groupSelectAppend: false,
+    groupSelectRect: null,
+    selectedSlotIds: [],
+    selectedTokenIds: [],
+    selectedCheckboxIds: [],
+    selectedLabelIds: [],
+    selectedGroupBoxIds: [],
+    selectedPlacedImageIds: [],
+    selectGroupMode: false,
+    hoveredGroupId: "",
+    selectedGroupId: "",
+    hoveredCheckboxGroupId: "",
+    selectedCheckboxGroupId: "",
+    showAnswerPairsMode: false,
+    hoveredAnswerPairSlotId: "",
+    darkGridTheme,
+    testMode: false,
+    testState: createAnswerSheetEditorTestState(),
+    editingTokenType: ANSWER_SHEET_DRAW_MODE_TOKEN,
+    editingTokenId: "",
+    editingTokenOriginalText: "",
+    inlineTokenInput: null,
+    suppressInlineTokenBlur: false,
+    placedImageCache: new Map(),
+  };
+}
+
+function getAnswerSheetEditorLevel() {
+  if (!answerSheetEditor.levelId) {
+    return null;
+  }
+  return state.levels.find((level) => level.id === answerSheetEditor.levelId) || null;
+}
+
+function toggleAnswerSheetSlotDrawMode() {
+  const nextMode =
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_SLOT
+      ? ANSWER_SHEET_DRAW_MODE_NONE
+      : ANSWER_SHEET_DRAW_MODE_SLOT;
+  setAnswerSheetDrawMode(nextMode);
+}
+
+function toggleAnswerSheetTokenDrawMode() {
+  const nextMode =
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_TOKEN
+      ? ANSWER_SHEET_DRAW_MODE_NONE
+      : ANSWER_SHEET_DRAW_MODE_TOKEN;
+  setAnswerSheetDrawMode(nextMode);
+}
+
+function toggleAnswerSheetCheckboxDrawMode() {
+  const nextMode =
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX
+      ? ANSWER_SHEET_DRAW_MODE_NONE
+      : ANSWER_SHEET_DRAW_MODE_CHECKBOX;
+  setAnswerSheetDrawMode(nextMode);
+}
+
+function toggleAnswerSheetGridTheme() {
+  answerSheetEditor.darkGridTheme = !answerSheetEditor.darkGridTheme;
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function toggleAnswerSheetLabelDrawMode() {
+  const nextMode =
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_LABEL
+      ? ANSWER_SHEET_DRAW_MODE_NONE
+      : ANSWER_SHEET_DRAW_MODE_LABEL;
+  setAnswerSheetDrawMode(nextMode);
+}
+
+function toggleAnswerSheetGroupBoxDrawMode() {
+  const nextMode =
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? ANSWER_SHEET_DRAW_MODE_NONE
+      : ANSWER_SHEET_DRAW_MODE_GROUPBOX;
+  setAnswerSheetDrawMode(nextMode);
+}
+
+function setAnswerSheetDrawMode(drawMode) {
+  if (
+    drawMode !== ANSWER_SHEET_DRAW_MODE_SLOT &&
+    drawMode !== ANSWER_SHEET_DRAW_MODE_TOKEN &&
+    drawMode !== ANSWER_SHEET_DRAW_MODE_CHECKBOX &&
+    drawMode !== ANSWER_SHEET_DRAW_MODE_LABEL &&
+    drawMode !== ANSWER_SHEET_DRAW_MODE_GROUPBOX &&
+    drawMode !== ANSWER_SHEET_DRAW_MODE_NONE
+  ) {
+    return;
+  }
+  if (answerSheetEditor.testMode) {
+    answerSheetEditor.testMode = false;
+    answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  }
+  finishAnswerSheetTokenInlineEdit({ commit: true });
+  answerSheetEditor.drawMode = drawMode;
+  answerSheetEditor.drawing = false;
+  answerSheetEditor.panning = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.moving = false;
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.draftRect = null;
+  answerSheetEditor.resizeTargetType = null;
+  answerSheetEditor.resizeTargetId = null;
+  answerSheetEditor.resizeCorner = null;
+  answerSheetEditor.resizeStartRect = null;
+  answerSheetEditor.resizeDirty = false;
+  answerSheetEditor.moveStartX = 0;
+  answerSheetEditor.moveStartY = 0;
+  answerSheetEditor.moveStartRects = null;
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.moveStartItemType = null;
+  answerSheetEditor.moveStartItemId = "";
+  answerSheetEditor.selectGroupMode = false;
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  answerSheetEditor.showAnswerPairsMode = false;
+  answerSheetEditor.hoveredAnswerPairSlotId = "";
+  const slotMode = drawMode === ANSWER_SHEET_DRAW_MODE_SLOT;
+  const tokenMode = drawMode === ANSWER_SHEET_DRAW_MODE_TOKEN;
+  const checkboxMode = drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX;
+  const labelMode = drawMode === ANSWER_SHEET_DRAW_MODE_LABEL;
+  const groupBoxMode = drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX;
+  elements.answerSheetModeSlotBtn.classList.toggle("btn-solid", slotMode);
+  elements.answerSheetModeTokenBtn.classList.toggle("btn-solid", tokenMode);
+  elements.answerSheetModeCheckboxBtn.classList.toggle("btn-solid", checkboxMode);
+  elements.answerSheetModeLabelBtn.classList.toggle("btn-solid", labelMode);
+  elements.answerSheetModeGroupBoxBtn.classList.toggle("btn-solid", groupBoxMode);
+  elements.answerSheetModeSlotBtn.classList.toggle("active", slotMode);
+  elements.answerSheetModeTokenBtn.classList.toggle("active", tokenMode);
+  elements.answerSheetModeCheckboxBtn.classList.toggle("active", checkboxMode);
+  elements.answerSheetModeLabelBtn.classList.toggle("active", labelMode);
+  elements.answerSheetModeGroupBoxBtn.classList.toggle("active", groupBoxMode);
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+  setAnswerSheetEditorHint();
+}
+
+function setAnswerSheetEditorHint(_overrideText = "") {
+  if (!elements.answerSheetEditorHint) {
+    return;
+  }
+  elements.answerSheetEditorHint.textContent = "";
+  elements.answerSheetEditorHint.hidden = true;
+}
+
+function updateAnswerSheetZoomLabel() {
+  if (!elements.answerSheetZoomLabel) {
+    return;
+  }
+  const zoomPercent = Math.round(answerSheetEditor.zoom * 100);
+  elements.answerSheetZoomLabel.textContent = `${zoomPercent}%`;
+}
+
+function resetAnswerSheetView() {
+  answerSheetEditor.zoom = 1;
+  answerSheetEditor.panX = 0;
+  answerSheetEditor.panY = 0;
+  answerSheetEditor.panning = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.moving = false;
+  answerSheetEditor.resizeTargetType = null;
+  answerSheetEditor.resizeTargetId = null;
+  answerSheetEditor.resizeCorner = null;
+  answerSheetEditor.resizeStartRect = null;
+  answerSheetEditor.resizeDirty = false;
+  answerSheetEditor.moveStartX = 0;
+  answerSheetEditor.moveStartY = 0;
+  answerSheetEditor.moveStartRects = null;
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.moveStartItemType = null;
+  answerSheetEditor.moveStartItemId = "";
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectStartX = 0;
+  answerSheetEditor.groupSelectStartY = 0;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  answerSheetEditor.hoveredAnswerPairSlotId = "";
+  updateAnswerSheetZoomLabel();
+  drawAnswerSheetCanvas();
+  setAnswerSheetEditorHint();
+}
+
+function getAnswerSheetSheetDimensions(answerSheet) {
+  const width = Number(answerSheet && answerSheet.width);
+  const height = Number(answerSheet && answerSheet.height);
+  return {
+    width: clamp(
+      Number.isFinite(width) && width > 0 ? Math.round(width) : ANSWER_SHEET_DEFAULT_WIDTH,
+      ANSWER_SHEET_MIN_DIMENSION,
+      ANSWER_SHEET_MAX_DIMENSION
+    ),
+    height: clamp(
+      Number.isFinite(height) && height > 0 ? Math.round(height) : ANSWER_SHEET_DEFAULT_HEIGHT,
+      ANSWER_SHEET_MIN_DIMENSION,
+      ANSWER_SHEET_MAX_DIMENSION
+    ),
+  };
+}
+
+function handleAnswerSheetFontFamilyChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  answerSheet.fontFamily = normalizeAnswerSheetFontFamily(event.target.value);
+  elements.answerSheetFontFamilySelect.value = answerSheet.fontFamily;
+  saveState();
+  renderLevelAnswerSheetPanel();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSheetFontWeightChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  answerSheet.fontWeight = normalizeAnswerSheetFontWeight(event.target.value);
+  elements.answerSheetFontWeightSelect.value = answerSheet.fontWeight;
+  saveState();
+  renderLevelAnswerSheetPanel();
+  drawAnswerSheetCanvas();
+}
+
+function getSelectedAnswerSheetTokens(answerSheet) {
+  const tokens = Array.isArray(answerSheet && answerSheet.tokens) ? answerSheet.tokens : [];
+  return tokens.filter((token) => answerSheetEditor.selectedTokenIds.includes(token.id));
+}
+
+function getSelectedAnswerSheetSlots(answerSheet) {
+  const slots = Array.isArray(answerSheet && answerSheet.slots) ? answerSheet.slots : [];
+  return slots.filter((slot) => answerSheetEditor.selectedSlotIds.includes(slot.id));
+}
+
+function getSelectedAnswerSheetCheckboxes(answerSheet) {
+  const checkboxes = Array.isArray(answerSheet && answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  return checkboxes.filter((checkbox) => answerSheetEditor.selectedCheckboxIds.includes(checkbox.id));
+}
+
+function getSelectedAnswerSheetLabels(answerSheet) {
+  const labels = Array.isArray(answerSheet && answerSheet.labels) ? answerSheet.labels : [];
+  return labels.filter((label) => answerSheetEditor.selectedLabelIds.includes(label.id));
+}
+
+function getSelectedAnswerSheetGroupBoxes(answerSheet) {
+  const groupBoxes = Array.isArray(answerSheet && answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+  return groupBoxes.filter((groupBox) => answerSheetEditor.selectedGroupBoxIds.includes(groupBox.id));
+}
+
+function getSelectedAnswerSheetTextItems(answerSheet) {
+  return [
+    ...getSelectedAnswerSheetSlots(answerSheet),
+    ...getSelectedAnswerSheetCheckboxes(answerSheet),
+    ...getSelectedAnswerSheetTokens(answerSheet),
+    ...getSelectedAnswerSheetLabels(answerSheet),
+    ...getSelectedAnswerSheetGroupBoxes(answerSheet),
+  ];
+}
+
+function handleAnswerSheetTextColorChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedTextItems = getSelectedAnswerSheetTextItems(answerSheet);
+  if (!selectedTextItems.length) {
+    elements.answerSheetTextColorInput.value = normalizeAnswerSheetTextColor(answerSheet.textColor);
+    return;
+  }
+  const nextColor = normalizeAnswerSheetTextColor(event.target.value);
+  selectedTextItems.forEach((item) => {
+    item.textColor = nextColor;
+  });
+  elements.answerSheetTextColorInput.value = nextColor;
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSheetTextGlowRadiusChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedTextItems = getSelectedAnswerSheetTextItems(answerSheet);
+  if (!selectedTextItems.length) {
+    elements.answerSheetTextGlowRadiusInput.value = String(ANSWER_SHEET_TEXT_GLOW_RADIUS_DEFAULT);
+    return;
+  }
+  const nextGlowRadius = normalizeAnswerSheetTextGlowRadius(event.target.value);
+  selectedTextItems.forEach((item) => {
+    item.textGlowRadius = nextGlowRadius;
+  });
+  elements.answerSheetTextGlowRadiusInput.value = String(nextGlowRadius);
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSheetTextGlowOpacityChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedTextItems = getSelectedAnswerSheetTextItems(answerSheet);
+  if (!selectedTextItems.length) {
+    elements.answerSheetTextGlowOpacityInput.value = String(ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT);
+    return;
+  }
+  const nextGlowOpacity = normalizeAnswerSheetTextGlowOpacity(event.target.value);
+  selectedTextItems.forEach((item) => {
+    item.textGlowOpacity = nextGlowOpacity;
+  });
+  elements.answerSheetTextGlowOpacityInput.value = String(nextGlowOpacity);
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSheetGroupBoxFontSizeChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedGroupBoxes = getSelectedAnswerSheetGroupBoxes(answerSheet);
+  if (!selectedGroupBoxes.length) {
+    return;
+  }
+  const nextFontSize = normalizeAnswerSheetFontSize(event.target.value);
+  selectedGroupBoxes.forEach((groupBox) => {
+    groupBox.fontSize = nextFontSize;
+  });
+  elements.answerSheetGroupBoxFontSizeInput.value = String(nextFontSize);
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSheetLabelAlignChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedLabels = getSelectedAnswerSheetLabels(answerSheet);
+  if (!selectedLabels.length) {
+    return;
+  }
+  const nextAlign = event.target.value === "left" ? "left" : "center";
+  selectedLabels.forEach((label) => {
+    label.textAlign = nextAlign;
+  });
+  elements.answerSheetLabelAlignSelect.value = nextAlign;
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function duplicateSelectedAnswerSheetTokens() {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedTokens = getSelectedAnswerSheetTokens(answerSheet);
+  if (!selectedTokens.length) {
+    window.alert("Select at least one token to duplicate.");
+    return;
+  }
+
+  const viewport = answerSheetEditor.viewport;
+  const imageWidth = viewport ? viewport.imageWidth : answerSheet.width;
+  const imageHeight = viewport ? viewport.imageHeight : answerSheet.height;
+  const tokenRects = selectedTokens
+    .map((token) => ({ token, rect: normalizeAnswerSheetItemRect(token.rect) }))
+    .filter((entry) => Boolean(entry.rect));
+  if (!tokenRects.length) {
+    return;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = 0;
+  let maxY = 0;
+  tokenRects.forEach((entry) => {
+    const rect = entry.rect;
+    minX = Math.min(minX, rect.x);
+    minY = Math.min(minY, rect.y);
+    maxX = Math.max(maxX, rect.x + rect.width);
+    maxY = Math.max(maxY, rect.y + rect.height);
+  });
+  let dx = ANSWER_SHEET_GRID_SNAP;
+  let dy = ANSWER_SHEET_GRID_SNAP;
+  dx = clamp(dx, -minX, imageWidth - maxX);
+  dy = clamp(dy, -minY, imageHeight - maxY);
+  dx = snapAnswerSheetValueToGrid(dx);
+  dy = snapAnswerSheetValueToGrid(dy);
+  const duplicatedIds = [];
+  const nextTokens = [];
+  tokenRects.forEach((entry) => {
+    const token = entry.token;
+    const baseRect = entry.rect;
+    const duplicatedRect =
+      clampAnswerSheetRectToImageBounds(
+        {
+          x: baseRect.x + dx,
+          y: baseRect.y + dy,
+          width: baseRect.width,
+          height: baseRect.height,
+        },
+        imageWidth,
+        imageHeight
+      ) || baseRect;
+    const duplicatedToken = {
+      ...token,
+      id: createId("answer_token"),
+      rect: duplicatedRect,
+    };
+    duplicatedIds.push(duplicatedToken.id);
+    nextTokens.push(duplicatedToken);
+  });
+  if (!nextTokens.length) {
+    return;
+  }
+  answerSheet.tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  answerSheet.tokens.push(...nextTokens);
+  pruneAnswerSheetLinks(answerSheet);
+  answerSheetEditor.selectedSlotIds = [];
+  answerSheetEditor.selectedCheckboxIds = [];
+  answerSheetEditor.selectedLabelIds = [];
+  answerSheetEditor.selectedGroupBoxIds = [];
+  answerSheetEditor.selectedPlacedImageIds = [];
+  answerSheetEditor.selectedTokenIds = duplicatedIds;
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function triggerAnswerSheetOverlayUpload() {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level || !elements.answerSheetOverlayUploadInput) {
+    return;
+  }
+  elements.answerSheetOverlayUploadInput.click();
+}
+
+function createDefaultAnswerSheetPlacedImageRect(answerSheet, sourceWidth, sourceHeight) {
+  const dimensions = getAnswerSheetSheetDimensions(answerSheet);
+  const maxWidth = Math.max(6, Math.round(dimensions.width * 0.5));
+  const maxHeight = Math.max(6, Math.round(dimensions.height * 0.5));
+  const fallbackWidth = clamp(Math.round(dimensions.width * 0.25), 4, maxWidth);
+  const safeSourceWidth = Number.isFinite(sourceWidth) && sourceWidth > 0 ? sourceWidth : 1;
+  const safeSourceHeight = Number.isFinite(sourceHeight) && sourceHeight > 0 ? sourceHeight : 1;
+  const ratio = safeSourceHeight / safeSourceWidth;
+  let width = fallbackWidth;
+  let height = Math.max(1, Math.round(width * ratio));
+  if (height > maxHeight) {
+    height = maxHeight;
+    width = Math.max(1, Math.round(height / Math.max(0.001, ratio)));
+  }
+  width = clamp(width, 1, dimensions.width);
+  height = clamp(height, 1, dimensions.height);
+  const centeredRect = {
+    x: Math.round((dimensions.width - width) / 2),
+    y: Math.round((dimensions.height - height) / 2),
+    width,
+    height,
+  };
+  return clampAnswerSheetRectToImageBounds(centeredRect, dimensions.width, dimensions.height);
+}
+
+async function uploadAnswerSheetOverlayImage(event) {
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
+  if (!file) {
+    if (event && event.target) {
+      event.target.value = "";
+    }
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    if (event && event.target) {
+      event.target.value = "";
+    }
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  try {
+    const image = await readFileAsDataUrl(file);
+    const dimensions = await getImageDimensions(image);
+    const rect = createDefaultAnswerSheetPlacedImageRect(answerSheet, dimensions.width, dimensions.height);
+    if (!rect) {
+      throw new Error("Invalid overlay placement rectangle.");
+    }
+    const placedImageId = createId("answer_sheet_image");
+    const placedImages = Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [];
+    placedImages.push({
+      id: placedImageId,
+      rect,
+      image,
+      fileName: file.name,
+      sourceWidth: dimensions.width,
+      sourceHeight: dimensions.height,
+    });
+    answerSheet.placedImages = placedImages;
+    setAnswerSheetSingleSelection(ANSWER_SHEET_ITEM_TYPE_IMAGE, placedImageId, { clearOther: true });
+    pruneAnswerSheetLinks(answerSheet);
+    saveState();
+    renderLevelAnswerSheetPanel();
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+  } catch (error) {
+    console.error("Answer sheet overlay upload failed:", error);
+    window.alert(`Could not load "${file.name}" as an answer-sheet overlay image.`);
+  }
+  if (event && event.target) {
+    event.target.value = "";
+  }
+}
+
+function handleAnswerSheetDimensionInputChange(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const current = getAnswerSheetSheetDimensions(answerSheet);
+  if (answerSheet.image) {
+    elements.answerSheetWidthInput.value = String(current.width);
+    elements.answerSheetHeightInput.value = String(current.height);
+    return;
+  }
+
+  const targetIsWidth = event.target === elements.answerSheetWidthInput;
+  const targetIsHeight = event.target === elements.answerSheetHeightInput;
+  if (!targetIsWidth && !targetIsHeight) {
+    return;
+  }
+  const numeric = Number(event.target.value);
+  if (!Number.isFinite(numeric)) {
+    return;
+  }
+  const nextValue = clamp(Math.round(numeric), ANSWER_SHEET_MIN_DIMENSION, ANSWER_SHEET_MAX_DIMENSION);
+  if (targetIsWidth) {
+    answerSheet.width = nextValue;
+  } else if (targetIsHeight) {
+    answerSheet.height = nextValue;
+  }
+  const nextDimensions = getAnswerSheetSheetDimensions(answerSheet);
+  answerSheet.width = nextDimensions.width;
+  answerSheet.height = nextDimensions.height;
+  elements.answerSheetWidthInput.value = String(nextDimensions.width);
+  elements.answerSheetHeightInput.value = String(nextDimensions.height);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  drawAnswerSheetCanvas();
+  setAnswerSheetEditorHint();
+}
+
+function clampAnswerSheetPanOffsets(panX, panY, drawWidth, drawHeight, canvasWidth, canvasHeight) {
+  const visibleWidth = Math.max(1, canvasWidth - ANSWER_SHEET_VIEW_PADDING * 2);
+  const visibleHeight = Math.max(1, canvasHeight - ANSWER_SHEET_VIEW_PADDING * 2);
+  const maxPanX = Math.max(ANSWER_SHEET_VIEW_PADDING, (drawWidth - visibleWidth) / 2 + ANSWER_SHEET_VIEW_PADDING);
+  const maxPanY = Math.max(ANSWER_SHEET_VIEW_PADDING, (drawHeight - visibleHeight) / 2 + ANSWER_SHEET_VIEW_PADDING);
+  return {
+    x: clamp(panX, -maxPanX, maxPanX),
+    y: clamp(panY, -maxPanY, maxPanY),
+  };
+}
+
+function zoomAnswerSheetByFactor(factor, anchorCanvasPoint = null) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  if (!Number.isFinite(factor) || factor <= 0) {
+    return;
+  }
+  const nextZoom = clamp(answerSheetEditor.zoom * factor, ANSWER_SHEET_MIN_ZOOM, ANSWER_SHEET_MAX_ZOOM);
+  applyAnswerSheetZoom(nextZoom, anchorCanvasPoint);
+}
+
+function applyAnswerSheetZoom(nextZoom, anchorCanvasPoint = null) {
+  const currentViewport = answerSheetEditor.viewport;
+  const targetZoom = clamp(nextZoom, ANSWER_SHEET_MIN_ZOOM, ANSWER_SHEET_MAX_ZOOM);
+  if (!currentViewport) {
+    answerSheetEditor.zoom = targetZoom;
+    updateAnswerSheetZoomLabel();
+    return;
+  }
+  if (Math.abs(targetZoom - answerSheetEditor.zoom) < 0.0001) {
+    updateAnswerSheetZoomLabel();
+    return;
+  }
+
+  const anchor = anchorCanvasPoint || { x: currentViewport.canvasWidth / 2, y: currentViewport.canvasHeight / 2 };
+  const imageX = clamp((anchor.x - currentViewport.drawX) / currentViewport.scale, 0, currentViewport.imageWidth);
+  const imageY = clamp((anchor.y - currentViewport.drawY) / currentViewport.scale, 0, currentViewport.imageHeight);
+
+  const fitScale = currentViewport.fitScale;
+  const scale = fitScale * targetZoom;
+  const drawWidth = currentViewport.imageWidth * scale;
+  const drawHeight = currentViewport.imageHeight * scale;
+  const centeredX = (currentViewport.canvasWidth - drawWidth) / 2;
+  const centeredY = (currentViewport.canvasHeight - drawHeight) / 2;
+  const nextPanX = anchor.x - imageX * scale - centeredX;
+  const nextPanY = anchor.y - imageY * scale - centeredY;
+  const clampedPan = clampAnswerSheetPanOffsets(
+    nextPanX,
+    nextPanY,
+    drawWidth,
+    drawHeight,
+    currentViewport.canvasWidth,
+    currentViewport.canvasHeight
+  );
+
+  answerSheetEditor.zoom = targetZoom;
+  answerSheetEditor.panX = clampedPan.x;
+  answerSheetEditor.panY = clampedPan.y;
+  updateAnswerSheetZoomLabel();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSheetCanvasWheel(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  if (!answerSheetEditor.viewport) {
+    return;
+  }
+  event.preventDefault();
+  const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+  const anchor = getCanvasPoint(event, elements.answerSheetCanvas);
+  zoomAnswerSheetByFactor(factor, anchor);
+}
+
+function syncAnswerSheetCanvasResolution() {
+  const rect = elements.answerSheetCanvas.getBoundingClientRect();
+  const cssWidth = Math.max(1, Math.round(rect.width || elements.answerSheetCanvas.clientWidth || 960));
+  const cssHeight = Math.max(1, Math.round(rect.height || elements.answerSheetCanvas.clientHeight || 580));
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+  const pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+
+  if (elements.answerSheetCanvas.width !== pixelWidth || elements.answerSheetCanvas.height !== pixelHeight) {
+    elements.answerSheetCanvas.width = pixelWidth;
+    elements.answerSheetCanvas.height = pixelHeight;
+  }
+
+  answerSheetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  answerSheetCtx.imageSmoothingEnabled = true;
+  answerSheetCtx.imageSmoothingQuality = "high";
+  return { width: cssWidth, height: cssHeight };
+}
+
+function drawAnswerSheetCanvas() {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const { width, height } = syncAnswerSheetCanvasResolution();
+  const useDarkGridTheme = Boolean(answerSheetEditor.darkGridTheme);
+  const useBlackTestBackground = Boolean(answerSheetEditor.testMode);
+  answerSheetCtx.clearRect(0, 0, width, height);
+  answerSheetCtx.fillStyle = useBlackTestBackground ? "#000" : useDarkGridTheme ? "#0b0c10" : "#fff";
+  answerSheetCtx.fillRect(0, 0, width, height);
+  answerSheetEditor.viewport = null;
+  updateAnswerSheetZoomLabel();
+
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : createEmptyAnswerSheet();
+  const answerSheetFontFamily = normalizeAnswerSheetFontFamily(answerSheet.fontFamily);
+  const answerSheetFontWeight = normalizeAnswerSheetFontWeight(answerSheet.fontWeight);
+  const answerSheetTextColor = normalizeAnswerSheetTextColor(answerSheet.textColor);
+  const image = answerSheetEditor.image;
+  const hasUploadedImage = Boolean(answerSheet.image);
+  const hasLoadedImage = Boolean(image && image.naturalWidth);
+  if (hasUploadedImage && !hasLoadedImage) {
+    elements.answerSheetCanvas.style.cursor = "default";
+    drawEmptyAnswerSheetCanvas(
+      "Loading answer sheet image...",
+      width,
+      height,
+      useBlackTestBackground || useDarkGridTheme
+    );
+    syncAnswerSheetInlineTokenEditorLayout();
+    return;
+  }
+
+  const sheetDimensions = hasLoadedImage
+    ? { width: image.naturalWidth, height: image.naturalHeight }
+    : getAnswerSheetSheetDimensions(answerSheet);
+
+  const availableWidth = width - ANSWER_SHEET_VIEW_PADDING * 2;
+  const availableHeight = height - ANSWER_SHEET_VIEW_PADDING * 2;
+  const fitScale = Math.min(availableWidth / sheetDimensions.width, availableHeight / sheetDimensions.height);
+  const scale = fitScale * answerSheetEditor.zoom;
+  const drawWidth = sheetDimensions.width * scale;
+  const drawHeight = sheetDimensions.height * scale;
+  const centeredX = (width - drawWidth) / 2;
+  const centeredY = (height - drawHeight) / 2;
+  const clampedPan = clampAnswerSheetPanOffsets(answerSheetEditor.panX, answerSheetEditor.panY, drawWidth, drawHeight, width, height);
+  answerSheetEditor.panX = clampedPan.x;
+  answerSheetEditor.panY = clampedPan.y;
+  const drawX = centeredX + answerSheetEditor.panX;
+  const drawY = centeredY + answerSheetEditor.panY;
+
+  answerSheetEditor.viewport = {
+    drawX,
+    drawY,
+    drawWidth,
+    drawHeight,
+    scale,
+    fitScale,
+    imageWidth: sheetDimensions.width,
+    imageHeight: sheetDimensions.height,
+    canvasWidth: width,
+    canvasHeight: height,
+  };
+  updateAnswerSheetZoomLabel();
+
+  if (hasLoadedImage) {
+    answerSheetCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  } else {
+    answerSheetCtx.fillStyle = useBlackTestBackground ? "#000" : useDarkGridTheme ? "#000" : "#fffdf7";
+    answerSheetCtx.fillRect(drawX, drawY, drawWidth, drawHeight);
+  }
+  if (!answerSheetEditor.testMode) {
+    drawAnswerSheetDesignGrid(
+      drawX,
+      drawY,
+      drawWidth,
+      drawHeight,
+      scale,
+      sheetDimensions.width,
+      sheetDimensions.height,
+      useDarkGridTheme
+    );
+    answerSheetCtx.strokeStyle = useDarkGridTheme ? "rgba(232, 242, 247, 0.9)" : "rgba(20, 70, 79, 0.9)";
+    answerSheetCtx.lineWidth = 1.5;
+    answerSheetCtx.strokeRect(drawX, drawY, drawWidth, drawHeight);
+  }
+  if (answerSheetEditor.testMode) {
+    if (answerSheetEditor.testState.draggingTokenId) {
+      elements.answerSheetCanvas.style.cursor = "grabbing";
+    } else if (answerSheetEditor.panning) {
+      elements.answerSheetCanvas.style.cursor = "grabbing";
+    } else {
+      elements.answerSheetCanvas.style.cursor = "default";
+    }
+  } else if (answerSheetEditor.moving) {
+    elements.answerSheetCanvas.style.cursor = "grabbing";
+  } else if (answerSheetEditor.resizing) {
+    const isGroupBoxVerticalResize =
+      answerSheetEditor.resizeTargetType === ANSWER_SHEET_DRAW_MODE_GROUPBOX &&
+      answerSheetEditor.resizeCorner === "b";
+    elements.answerSheetCanvas.style.cursor = isGroupBoxVerticalResize ? "ns-resize" : "ew-resize";
+  } else if (answerSheetEditor.panning) {
+    elements.answerSheetCanvas.style.cursor = "grabbing";
+  } else if (answerSheetEditor.selectGroupMode || answerSheetEditor.showAnswerPairsMode) {
+    elements.answerSheetCanvas.style.cursor = "pointer";
+  } else {
+    elements.answerSheetCanvas.style.cursor = "default";
+  }
+
+  if (answerSheetEditor.testMode) {
+    drawAnswerSheetPlacedImages(answerSheet, {
+      interactive: false,
+      showBounds: false,
+      showTag: false,
+    });
+    drawAnswerSheetTestModeOverlays(answerSheet, answerSheetFontFamily, answerSheetFontWeight, answerSheetTextColor);
+    drawAnswerSheetTestResultsButton();
+    syncAnswerSheetInlineTokenEditorLayout();
+    return;
+  }
+  if (answerSheetEditor.testState && typeof answerSheetEditor.testState === "object") {
+    answerSheetEditor.testState.resultsButtonRect = null;
+  }
+  const highlightedGroupId = answerSheetEditor.selectGroupMode
+    ? answerSheetEditor.hoveredGroupId || answerSheetEditor.selectedGroupId
+    : "";
+  const highlightedCheckboxGroupId = answerSheetEditor.selectGroupMode
+    ? answerSheetEditor.hoveredCheckboxGroupId || answerSheetEditor.selectedCheckboxGroupId
+    : "";
+  const highlightedGroup = getAnswerSheetGroupById(answerSheet, highlightedGroupId);
+  const highlightedCheckboxGroup = getAnswerSheetCheckboxGroupById(answerSheet, highlightedCheckboxGroupId);
+  const highlightedPair = answerSheetEditor.showAnswerPairsMode
+    ? getAnswerSheetCorrectPairBySlotId(answerSheet, answerSheetEditor.hoveredAnswerPairSlotId)
+    : null;
+  const highlightedSlotIdSet = new Set(highlightedGroup ? highlightedGroup.slotIds : []);
+  const highlightedTokenIdSet = new Set(highlightedGroup ? highlightedGroup.tokenIds : []);
+  const highlightedCheckboxIdSet = new Set(
+    highlightedCheckboxGroup ? normalizeInterfaceImageIdArray(highlightedCheckboxGroup.checkboxIds) : []
+  );
+  if (highlightedPair) {
+    highlightedSlotIdSet.add(highlightedPair.slot.id);
+    highlightedTokenIdSet.add(highlightedPair.token.id);
+  }
+  const singleSelection = getSingleAnswerSheetSelectionDescriptor(answerSheet);
+  const selectedCheckboxIdSet = new Set(answerSheetEditor.selectedCheckboxIds);
+  const selectedGroupBoxIdSet = new Set(answerSheetEditor.selectedGroupBoxIds);
+  const selectedPlacedImageIdSet = new Set(answerSheetEditor.selectedPlacedImageIds);
+  drawAnswerSheetPlacedImages(answerSheet, {
+    selectedIds: selectedPlacedImageIdSet,
+    singleSelection,
+    interactive: true,
+  });
+  (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : []).forEach((groupBox, index) => {
+    const selected = selectedGroupBoxIdSet.has(groupBox.id);
+    drawAnswerSheetGroupBoxRect(
+      groupBox,
+      index,
+      selected,
+      false,
+      false,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor
+    );
+  });
+  (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : []).forEach((checkbox, index) => {
+    const selected = selectedCheckboxIdSet.has(checkbox.id) || highlightedCheckboxIdSet.has(checkbox.id);
+    const showDelete = Boolean(
+      singleSelection &&
+        singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX &&
+        singleSelection.item.id === checkbox.id
+    );
+    drawAnswerSheetCheckboxRect(checkbox, index, selected, showDelete);
+  });
+  answerSheet.slots.forEach((slot, index) => {
+    const selected = answerSheetEditor.selectedSlotIds.includes(slot.id);
+    const highlighted = highlightedSlotIdSet.has(slot.id);
+    const showHandles = Boolean(
+      singleSelection &&
+        singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_SLOT &&
+        singleSelection.item.id === slot.id
+    );
+    drawAnswerSheetOverlayRect(
+      slot.rect,
+      `S${index + 1}`,
+      ANSWER_SHEET_SLOT_FILL,
+      ANSWER_SHEET_SLOT_COLOR,
+      selected || highlighted,
+      showHandles,
+      showHandles,
+      null,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor
+    );
+  });
+  answerSheet.tokens.forEach((token, index) => {
+    const selected = answerSheetEditor.selectedTokenIds.includes(token.id);
+    const highlighted = highlightedTokenIdSet.has(token.id);
+    const showHandles = Boolean(
+      singleSelection &&
+        singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_TOKEN &&
+        singleSelection.item.id === token.id
+    );
+    drawAnswerSheetOverlayRect(
+      token.rect,
+      `T${index + 1}`,
+      ANSWER_SHEET_TOKEN_FILL,
+      ANSWER_SHEET_TOKEN_COLOR,
+      selected || highlighted,
+      showHandles,
+      showHandles,
+      token,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor
+    );
+  });
+  (Array.isArray(answerSheet.labels) ? answerSheet.labels : []).forEach((label, index) => {
+    const selected = answerSheetEditor.selectedLabelIds.includes(label.id);
+    const showHandles = Boolean(
+      singleSelection &&
+        singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_LABEL &&
+        singleSelection.item.id === label.id
+    );
+    drawAnswerSheetOverlayRect(
+      label.rect,
+      `L${index + 1}`,
+      ANSWER_SHEET_LABEL_FILL,
+      ANSWER_SHEET_LABEL_COLOR,
+      selected,
+      showHandles,
+      showHandles,
+      label,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor
+    );
+  });
+
+  const draftRect = normalizeAnswerSheetRect(answerSheetEditor.draftRect);
+  if (draftRect) {
+    if (answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+      drawAnswerSheetGroupBoxRect(
+        { id: "", rect: draftRect, text: "Group Box" },
+        0,
+        false,
+        false,
+        false,
+        answerSheetFontFamily,
+        answerSheetFontWeight,
+        answerSheetTextColor
+      );
+    } else if (answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+      drawAnswerSheetCheckboxRect({ id: "", rect: draftRect }, 0, false, false);
+    } else {
+    const color =
+      answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_SLOT
+        ? ANSWER_SHEET_SLOT_COLOR
+      : answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_TOKEN
+        ? ANSWER_SHEET_TOKEN_COLOR
+      : answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX
+        ? ANSWER_SHEET_CHECKBOX_COLOR
+      : answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+        ? ANSWER_SHEET_GROUPBOX_COLOR
+        : ANSWER_SHEET_LABEL_COLOR;
+    const fill =
+      answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_SLOT
+        ? ANSWER_SHEET_SLOT_FILL
+      : answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_TOKEN
+        ? ANSWER_SHEET_TOKEN_FILL
+      : answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX
+        ? ANSWER_SHEET_CHECKBOX_FILL
+      : answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+        ? ANSWER_SHEET_GROUPBOX_FILL
+        : ANSWER_SHEET_LABEL_FILL;
+    drawAnswerSheetOverlayRect(
+      draftRect,
+      "New",
+      fill,
+      color,
+      false,
+      false,
+      false,
+      null,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor
+    );
+    }
+  }
+
+  const groupSelectRect = normalizeAnswerSheetRect(answerSheetEditor.groupSelectRect);
+  if (!groupSelectRect) {
+    drawAnswerSheetSelectedPlacedImageControls(singleSelection);
+    syncAnswerSheetInlineTokenEditorLayout();
+    return;
+  }
+  const groupCanvasRect = answerSheetImageRectToCanvasRect(groupSelectRect);
+  if (!groupCanvasRect) {
+    drawAnswerSheetSelectedPlacedImageControls(singleSelection);
+    syncAnswerSheetInlineTokenEditorLayout();
+    return;
+  }
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = "rgba(26, 72, 81, 0.12)";
+  answerSheetCtx.strokeStyle = "rgba(26, 72, 81, 0.95)";
+  answerSheetCtx.lineWidth = 1.8;
+  answerSheetCtx.setLineDash([7, 4]);
+  answerSheetCtx.fillRect(groupCanvasRect.x, groupCanvasRect.y, groupCanvasRect.width, groupCanvasRect.height);
+  answerSheetCtx.strokeRect(groupCanvasRect.x, groupCanvasRect.y, groupCanvasRect.width, groupCanvasRect.height);
+  answerSheetCtx.restore();
+  drawAnswerSheetSelectedPlacedImageControls(singleSelection);
+  syncAnswerSheetInlineTokenEditorLayout();
+}
+
+function drawAnswerSheetDesignGrid(drawX, drawY, drawWidth, drawHeight, scale, unitWidth, unitHeight, lightOnDark = false) {
+  if (answerSheetEditor.testMode) {
+    return;
+  }
+  if (!Number.isFinite(scale) || scale <= 0) {
+    return;
+  }
+  const effectiveUnitStep = Math.max(1, Math.ceil(10 / Math.max(0.001, scale)));
+  const majorEvery = 5 * effectiveUnitStep;
+  answerSheetCtx.save();
+  answerSheetCtx.beginPath();
+  answerSheetCtx.rect(drawX, drawY, drawWidth, drawHeight);
+  answerSheetCtx.clip();
+  for (let x = 0; x <= unitWidth; x += effectiveUnitStep) {
+    const canvasX = drawX + x * scale;
+    const isMajor = x % majorEvery === 0;
+    answerSheetCtx.strokeStyle = lightOnDark
+      ? isMajor
+        ? "rgba(224, 233, 238, 0.36)"
+        : "rgba(224, 233, 238, 0.2)"
+      : isMajor
+      ? "rgba(33, 69, 75, 0.28)"
+      : "rgba(33, 69, 75, 0.14)";
+    answerSheetCtx.lineWidth = isMajor ? 1.15 : 1;
+    answerSheetCtx.beginPath();
+    answerSheetCtx.moveTo(canvasX, drawY);
+    answerSheetCtx.lineTo(canvasX, drawY + drawHeight);
+    answerSheetCtx.stroke();
+  }
+  for (let y = 0; y <= unitHeight; y += effectiveUnitStep) {
+    const canvasY = drawY + y * scale;
+    const isMajor = y % majorEvery === 0;
+    answerSheetCtx.strokeStyle = lightOnDark
+      ? isMajor
+        ? "rgba(224, 233, 238, 0.36)"
+        : "rgba(224, 233, 238, 0.2)"
+      : isMajor
+      ? "rgba(33, 69, 75, 0.28)"
+      : "rgba(33, 69, 75, 0.14)";
+    answerSheetCtx.lineWidth = isMajor ? 1.15 : 1;
+    answerSheetCtx.beginPath();
+    answerSheetCtx.moveTo(drawX, canvasY);
+    answerSheetCtx.lineTo(drawX + drawWidth, canvasY);
+    answerSheetCtx.stroke();
+  }
+  answerSheetCtx.restore();
+}
+
+function drawEmptyAnswerSheetCanvas(message, width, height, useDarkGridTheme = false) {
+  answerSheetCtx.fillStyle = useDarkGridTheme ? "#050608" : "#f4efe4";
+  answerSheetCtx.fillRect(0, 0, width, height);
+  answerSheetCtx.fillStyle = useDarkGridTheme ? "#dbe6ec" : "#5f6970";
+  answerSheetCtx.font = '600 20px "Space Grotesk", sans-serif';
+  answerSheetCtx.textAlign = "center";
+  answerSheetCtx.fillText(message, width / 2, height / 2);
+}
+
+function getAnswerSheetPlacedImageElement(placedImage) {
+  if (!placedImage || typeof placedImage !== "object" || !placedImage.id || !placedImage.image) {
+    return null;
+  }
+  if (!(answerSheetEditor.placedImageCache instanceof Map)) {
+    answerSheetEditor.placedImageCache = new Map();
+  }
+  const cache = answerSheetEditor.placedImageCache;
+  const existing = cache.get(placedImage.id);
+  if (existing && existing.src === placedImage.image) {
+    return existing.ready ? existing.image : null;
+  }
+  const image = new Image();
+  const record = {
+    src: placedImage.image,
+    image,
+    ready: false,
+  };
+  cache.set(placedImage.id, record);
+  image.onload = () => {
+    record.ready = true;
+    if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
+      drawAnswerSheetCanvas();
+    }
+  };
+  image.onerror = () => {
+    record.ready = false;
+    if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
+      drawAnswerSheetCanvas();
+    }
+  };
+  image.src = placedImage.image;
+  return null;
+}
+
+function drawAnswerSheetPlacedImages(answerSheet, options = {}) {
+  const placedImages = Array.isArray(answerSheet && answerSheet.placedImages) ? answerSheet.placedImages : [];
+  if (!placedImages.length) {
+    return;
+  }
+  const selectedIds = options.selectedIds instanceof Set ? options.selectedIds : new Set();
+  const singleSelection = options.singleSelection || null;
+  const interactive = options.interactive !== false;
+  const showBounds = options.showBounds !== false;
+  const showTag = options.showTag !== false;
+  for (let index = 0; index < placedImages.length; index += 1) {
+    const placedImage = placedImages[index];
+    const canvasRect = answerSheetImageRectToCanvasRect(placedImage.rect);
+    if (!canvasRect) {
+      continue;
+    }
+    const imageElement = getAnswerSheetPlacedImageElement(placedImage);
+    answerSheetCtx.save();
+    answerSheetCtx.beginPath();
+    answerSheetCtx.rect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+    answerSheetCtx.clip();
+    if (imageElement) {
+      answerSheetCtx.drawImage(imageElement, canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+    } else {
+      answerSheetCtx.fillStyle = ANSWER_SHEET_IMAGE_PLACEHOLDER_FILL;
+      answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+      answerSheetCtx.fillStyle = "rgba(31, 42, 46, 0.62)";
+      answerSheetCtx.font = '600 10px "IBM Plex Mono", monospace';
+      answerSheetCtx.textAlign = "center";
+      answerSheetCtx.textBaseline = "middle";
+      answerSheetCtx.fillText("Loading...", canvasRect.x + canvasRect.width / 2, canvasRect.y + canvasRect.height / 2);
+    }
+    answerSheetCtx.restore();
+
+    const selected = selectedIds.has(placedImage.id);
+    const showHandles = Boolean(
+      interactive &&
+        singleSelection &&
+        singleSelection.itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE &&
+        singleSelection.item.id === placedImage.id
+    );
+    if (showBounds || showTag) {
+      answerSheetCtx.save();
+      if (showBounds) {
+        answerSheetCtx.strokeStyle = ANSWER_SHEET_IMAGE_COLOR;
+        answerSheetCtx.lineWidth = selected ? 3 : 2;
+        answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+        if (selected) {
+          answerSheetCtx.strokeStyle = ANSWER_SHEET_SELECTION_OUTLINE;
+          answerSheetCtx.lineWidth = 1.6;
+          answerSheetCtx.strokeRect(canvasRect.x - 2, canvasRect.y - 2, canvasRect.width + 4, canvasRect.height + 4);
+        }
+      }
+      if (showTag) {
+        const itemLabel = `I${index + 1}`;
+        answerSheetCtx.font = '600 10px "IBM Plex Mono", monospace';
+        answerSheetCtx.textBaseline = "top";
+        const tagPaddingX = 4;
+        const tagPaddingY = 2;
+        const tagWidth = answerSheetCtx.measureText(itemLabel).width + tagPaddingX * 2;
+        const tagHeight = 14;
+        answerSheetCtx.fillStyle = ANSWER_SHEET_IMAGE_COLOR;
+        answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, tagWidth, tagHeight);
+        answerSheetCtx.fillStyle = "#fff";
+        answerSheetCtx.fillText(itemLabel, canvasRect.x + tagPaddingX, canvasRect.y + tagPaddingY);
+      }
+      answerSheetCtx.restore();
+    }
+    if (showHandles) {
+      drawAnswerSheetResizeHandles(canvasRect, ANSWER_SHEET_IMAGE_COLOR, ANSWER_SHEET_ITEM_TYPE_IMAGE);
+      drawAnswerSheetDeleteHandle(canvasRect);
+    }
+  }
+}
+
+function drawAnswerSheetSelectedPlacedImageControls(singleSelection) {
+  if (
+    !singleSelection ||
+    (singleSelection.itemType !== ANSWER_SHEET_ITEM_TYPE_IMAGE &&
+      singleSelection.itemType !== ANSWER_SHEET_DRAW_MODE_GROUPBOX) ||
+    !singleSelection.item ||
+    !singleSelection.item.rect
+  ) {
+    return;
+  }
+  const canvasRect = answerSheetImageRectToCanvasRect(singleSelection.item.rect);
+  if (!canvasRect) {
+    return;
+  }
+  const strokeColor =
+    singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? ANSWER_SHEET_GROUPBOX_COLOR
+      : ANSWER_SHEET_IMAGE_COLOR;
+  // Draw selected item affordances last so they remain visible above overlapping overlays.
+  drawAnswerSheetResizeHandles(canvasRect, strokeColor, singleSelection.itemType);
+  drawAnswerSheetDeleteHandle(canvasRect);
+}
+
+function answerSheetImageRectToCanvasRect(imageRect) {
+  const viewport = answerSheetEditor.viewport;
+  const rect = normalizeAnswerSheetRect(imageRect);
+  if (!viewport || !rect) {
+    return null;
+  }
+  return {
+    x: viewport.drawX + rect.x * viewport.scale,
+    y: viewport.drawY + rect.y * viewport.scale,
+    width: rect.width * viewport.scale,
+    height: rect.height * viewport.scale,
+  };
+}
+
+function getAnswerSheetHandlePoints(canvasRect, itemType = null) {
+  if (!canvasRect) {
+    return [];
+  }
+  const points = [
+    { corner: "l", x: canvasRect.x, y: canvasRect.y + canvasRect.height / 2 },
+    { corner: "r", x: canvasRect.x + canvasRect.width, y: canvasRect.y + canvasRect.height / 2 },
+  ];
+  if (itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+    points.push({
+      corner: "b",
+      x: canvasRect.x + canvasRect.width / 2,
+      y: canvasRect.y + canvasRect.height,
+    });
+  }
+  return points;
+}
+
+function getAnswerSheetDeleteHandlePoint(canvasRect) {
+  if (!canvasRect) {
+    return null;
+  }
+  return {
+    x: canvasRect.x + canvasRect.width / 2,
+    y: canvasRect.y,
+  };
+}
+
+function drawAnswerSheetResizeHandles(canvasRect, strokeColor, itemType = null) {
+  const points = getAnswerSheetHandlePoints(canvasRect, itemType);
+  answerSheetCtx.save();
+  for (const point of points) {
+    answerSheetCtx.fillStyle = "#fff";
+    answerSheetCtx.strokeStyle = strokeColor;
+    answerSheetCtx.lineWidth = 1.8;
+    answerSheetCtx.beginPath();
+    answerSheetCtx.rect(
+      point.x - ANSWER_SHEET_RESIZE_HANDLE_HALF,
+      point.y - ANSWER_SHEET_RESIZE_HANDLE_HALF,
+      ANSWER_SHEET_RESIZE_HANDLE_HALF * 2,
+      ANSWER_SHEET_RESIZE_HANDLE_HALF * 2
+    );
+    answerSheetCtx.fill();
+    answerSheetCtx.stroke();
+  }
+  answerSheetCtx.restore();
+}
+
+function drawAnswerSheetDeleteHandle(canvasRect) {
+  const point = getAnswerSheetDeleteHandlePoint(canvasRect);
+  if (!point) {
+    return;
+  }
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = "#9f2713";
+  answerSheetCtx.strokeStyle = "#fff6f1";
+  answerSheetCtx.lineWidth = 2;
+  answerSheetCtx.beginPath();
+  answerSheetCtx.arc(point.x, point.y, ANSWER_SHEET_DELETE_HANDLE_RADIUS, 0, Math.PI * 2);
+  answerSheetCtx.fill();
+  answerSheetCtx.stroke();
+  answerSheetCtx.fillStyle = "#fff";
+  answerSheetCtx.font = 'bold 12px "IBM Plex Mono", monospace';
+  answerSheetCtx.textAlign = "center";
+  answerSheetCtx.textBaseline = "middle";
+  answerSheetCtx.fillText("x", point.x, point.y + 0.5);
+  answerSheetCtx.restore();
+}
+
+function findAnswerSheetResizeHandleAtCanvasPoint(canvasPoint, imageRect, itemType = null) {
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  if (!canvasRect) {
+    return null;
+  }
+  const points = getAnswerSheetHandlePoints(canvasRect, itemType);
+  const threshold = ANSWER_SHEET_RESIZE_HANDLE_HALF + 4;
+  for (const point of points) {
+    if (Math.hypot(canvasPoint.x - point.x, canvasPoint.y - point.y) <= threshold) {
+      return point.corner;
+    }
+  }
+  return null;
+}
+
+function isPointOnAnswerSheetDeleteHandle(canvasPoint, imageRect) {
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  const point = getAnswerSheetDeleteHandlePoint(canvasRect);
+  if (!point) {
+    return false;
+  }
+  return Math.hypot(canvasPoint.x - point.x, canvasPoint.y - point.y) <= ANSWER_SHEET_DELETE_HANDLE_RADIUS + 4;
+}
+
+function isPointInsideAnswerSheetRect(imagePoint, imageRect) {
+  const rect = normalizeAnswerSheetRect(imageRect);
+  if (!rect || !imagePoint) {
+    return false;
+  }
+  return (
+    imagePoint.x >= rect.x &&
+    imagePoint.x <= rect.x + rect.width &&
+    imagePoint.y >= rect.y &&
+    imagePoint.y <= rect.y + rect.height
+  );
+}
+
+function getAnswerSheetItemsForType(answerSheet, itemType) {
+  if (!answerSheet || typeof answerSheet !== "object") {
+    return [];
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+    return Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+    return Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+    return Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_LABEL) {
+    return Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+    return Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+  }
+  if (itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE) {
+    return Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [];
+  }
+  return [];
+}
+
+function getAnswerSheetItemsForMode(answerSheet, drawMode) {
+  return getAnswerSheetItemsForType(answerSheet, drawMode);
+}
+
+function setAnswerSheetSingleSelection(itemType, id, options = {}) {
+  const clearOther = options.clearOther !== false;
+  const preserveGroup = options.preserveGroup === true;
+  if (!preserveGroup) {
+    answerSheetEditor.selectedGroupId = "";
+    answerSheetEditor.selectedCheckboxGroupId = "";
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+    answerSheetEditor.selectedSlotIds = id ? [id] : [];
+    if (clearOther) {
+      answerSheetEditor.selectedTokenIds = [];
+      answerSheetEditor.selectedCheckboxIds = [];
+      answerSheetEditor.selectedLabelIds = [];
+      answerSheetEditor.selectedGroupBoxIds = [];
+      answerSheetEditor.selectedPlacedImageIds = [];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+    answerSheetEditor.selectedTokenIds = id ? [id] : [];
+    if (clearOther) {
+      answerSheetEditor.selectedSlotIds = [];
+      answerSheetEditor.selectedCheckboxIds = [];
+      answerSheetEditor.selectedLabelIds = [];
+      answerSheetEditor.selectedGroupBoxIds = [];
+      answerSheetEditor.selectedPlacedImageIds = [];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+    answerSheetEditor.selectedCheckboxIds = id ? [id] : [];
+    if (clearOther) {
+      answerSheetEditor.selectedSlotIds = [];
+      answerSheetEditor.selectedTokenIds = [];
+      answerSheetEditor.selectedLabelIds = [];
+      answerSheetEditor.selectedGroupBoxIds = [];
+      answerSheetEditor.selectedPlacedImageIds = [];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_LABEL) {
+    answerSheetEditor.selectedLabelIds = id ? [id] : [];
+    if (clearOther) {
+      answerSheetEditor.selectedSlotIds = [];
+      answerSheetEditor.selectedTokenIds = [];
+      answerSheetEditor.selectedCheckboxIds = [];
+      answerSheetEditor.selectedGroupBoxIds = [];
+      answerSheetEditor.selectedPlacedImageIds = [];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+    answerSheetEditor.selectedGroupBoxIds = id ? [id] : [];
+    if (clearOther) {
+      answerSheetEditor.selectedSlotIds = [];
+      answerSheetEditor.selectedTokenIds = [];
+      answerSheetEditor.selectedCheckboxIds = [];
+      answerSheetEditor.selectedLabelIds = [];
+      answerSheetEditor.selectedPlacedImageIds = [];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE) {
+    answerSheetEditor.selectedPlacedImageIds = id ? [id] : [];
+    if (clearOther) {
+      answerSheetEditor.selectedSlotIds = [];
+      answerSheetEditor.selectedTokenIds = [];
+      answerSheetEditor.selectedCheckboxIds = [];
+      answerSheetEditor.selectedLabelIds = [];
+      answerSheetEditor.selectedGroupBoxIds = [];
+    }
+  }
+}
+
+function toggleAnswerSheetSelection(itemType, id) {
+  if (!id) {
+    return;
+  }
+  answerSheetEditor.selectedGroupId = "";
+  answerSheetEditor.selectedCheckboxGroupId = "";
+  if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+    if (answerSheetEditor.selectedSlotIds.includes(id)) {
+      answerSheetEditor.selectedSlotIds = answerSheetEditor.selectedSlotIds.filter((slotId) => slotId !== id);
+    } else {
+      answerSheetEditor.selectedSlotIds = [...answerSheetEditor.selectedSlotIds, id];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+    if (answerSheetEditor.selectedTokenIds.includes(id)) {
+      answerSheetEditor.selectedTokenIds = answerSheetEditor.selectedTokenIds.filter((tokenId) => tokenId !== id);
+    } else {
+      answerSheetEditor.selectedTokenIds = [...answerSheetEditor.selectedTokenIds, id];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+    if (answerSheetEditor.selectedCheckboxIds.includes(id)) {
+      answerSheetEditor.selectedCheckboxIds = answerSheetEditor.selectedCheckboxIds.filter((checkboxId) => checkboxId !== id);
+    } else {
+      answerSheetEditor.selectedCheckboxIds = [...answerSheetEditor.selectedCheckboxIds, id];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_LABEL) {
+    if (answerSheetEditor.selectedLabelIds.includes(id)) {
+      answerSheetEditor.selectedLabelIds = answerSheetEditor.selectedLabelIds.filter((labelId) => labelId !== id);
+    } else {
+      answerSheetEditor.selectedLabelIds = [...answerSheetEditor.selectedLabelIds, id];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+    if (answerSheetEditor.selectedGroupBoxIds.includes(id)) {
+      answerSheetEditor.selectedGroupBoxIds = answerSheetEditor.selectedGroupBoxIds.filter((groupBoxId) => groupBoxId !== id);
+    } else {
+      answerSheetEditor.selectedGroupBoxIds = [...answerSheetEditor.selectedGroupBoxIds, id];
+    }
+    return;
+  }
+  if (itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE) {
+    if (answerSheetEditor.selectedPlacedImageIds.includes(id)) {
+      answerSheetEditor.selectedPlacedImageIds = answerSheetEditor.selectedPlacedImageIds.filter((imageId) => imageId !== id);
+    } else {
+      answerSheetEditor.selectedPlacedImageIds = [...answerSheetEditor.selectedPlacedImageIds, id];
+    }
+  }
+}
+
+function getAnswerSheetSelectedItem(answerSheet, itemType) {
+  const items = getAnswerSheetItemsForType(answerSheet, itemType);
+  if (!items.length) {
+    return null;
+  }
+  const selectedId =
+    itemType === ANSWER_SHEET_DRAW_MODE_SLOT
+      ? answerSheetEditor.selectedSlotIds[0]
+      : itemType === ANSWER_SHEET_DRAW_MODE_TOKEN
+      ? answerSheetEditor.selectedTokenIds[0]
+      : itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX
+      ? answerSheetEditor.selectedCheckboxIds[0]
+      : itemType === ANSWER_SHEET_DRAW_MODE_LABEL
+      ? answerSheetEditor.selectedLabelIds[0]
+      : itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? answerSheetEditor.selectedGroupBoxIds[0]
+      : itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE
+      ? answerSheetEditor.selectedPlacedImageIds[0]
+      : "";
+  if (!selectedId) {
+    return null;
+  }
+  return items.find((item) => item.id === selectedId) || null;
+}
+
+function getSingleAnswerSheetSelectionDescriptor(answerSheet) {
+  const slots = getAnswerSheetItemsForType(answerSheet, ANSWER_SHEET_DRAW_MODE_SLOT);
+  const tokens = getAnswerSheetItemsForType(answerSheet, ANSWER_SHEET_DRAW_MODE_TOKEN);
+  const checkboxes = getAnswerSheetItemsForType(answerSheet, ANSWER_SHEET_DRAW_MODE_CHECKBOX);
+  const labels = getAnswerSheetItemsForType(answerSheet, ANSWER_SHEET_DRAW_MODE_LABEL);
+  const groupBoxes = getAnswerSheetItemsForType(answerSheet, ANSWER_SHEET_DRAW_MODE_GROUPBOX);
+  const placedImages = getAnswerSheetItemsForType(answerSheet, ANSWER_SHEET_ITEM_TYPE_IMAGE);
+  const selectedSlotIds = answerSheetEditor.selectedSlotIds.filter((id) => slots.some((slot) => slot.id === id));
+  const selectedTokenIds = answerSheetEditor.selectedTokenIds.filter((id) => tokens.some((token) => token.id === id));
+  const selectedCheckboxIds = answerSheetEditor.selectedCheckboxIds.filter((id) =>
+    checkboxes.some((checkbox) => checkbox.id === id)
+  );
+  const selectedLabelIds = answerSheetEditor.selectedLabelIds.filter((id) => labels.some((label) => label.id === id));
+  const selectedGroupBoxIds = answerSheetEditor.selectedGroupBoxIds.filter((id) =>
+    groupBoxes.some((groupBox) => groupBox.id === id)
+  );
+  const selectedPlacedImageIds = answerSheetEditor.selectedPlacedImageIds.filter((id) =>
+    placedImages.some((placedImage) => placedImage.id === id)
+  );
+  const slotCount = selectedSlotIds.length;
+  const tokenCount = selectedTokenIds.length;
+  const checkboxCount = selectedCheckboxIds.length;
+  const labelCount = selectedLabelIds.length;
+  const groupBoxCount = selectedGroupBoxIds.length;
+  const placedImageCount = selectedPlacedImageIds.length;
+  if (slotCount + tokenCount + checkboxCount + labelCount + groupBoxCount + placedImageCount !== 1) {
+    return null;
+  }
+  if (slotCount === 1) {
+    const slotItem = slots.find((slot) => slot.id === selectedSlotIds[0]) || null;
+    if (!slotItem) {
+      return null;
+    }
+    return { itemType: ANSWER_SHEET_DRAW_MODE_SLOT, item: slotItem };
+  }
+  if (tokenCount === 1) {
+    const tokenItem = tokens.find((token) => token.id === selectedTokenIds[0]) || null;
+    if (!tokenItem) {
+      return null;
+    }
+    return { itemType: ANSWER_SHEET_DRAW_MODE_TOKEN, item: tokenItem };
+  }
+  if (checkboxCount === 1) {
+    const checkboxItem = checkboxes.find((checkbox) => checkbox.id === selectedCheckboxIds[0]) || null;
+    if (!checkboxItem) {
+      return null;
+    }
+    return { itemType: ANSWER_SHEET_DRAW_MODE_CHECKBOX, item: checkboxItem };
+  }
+  const labelItem = labels.find((label) => label.id === selectedLabelIds[0]) || null;
+  if (labelItem) {
+    return { itemType: ANSWER_SHEET_DRAW_MODE_LABEL, item: labelItem };
+  }
+  const groupBoxItem = groupBoxes.find((groupBox) => groupBox.id === selectedGroupBoxIds[0]) || null;
+  if (groupBoxItem) {
+    return { itemType: ANSWER_SHEET_DRAW_MODE_GROUPBOX, item: groupBoxItem };
+  }
+  const placedImage = placedImages.find((item) => item.id === selectedPlacedImageIds[0]) || null;
+  if (!placedImage) {
+    return null;
+  }
+  return { itemType: ANSWER_SHEET_ITEM_TYPE_IMAGE, item: placedImage };
+}
+
+function getAnswerSheetTokenById(answerSheet, tokenId) {
+  if (!answerSheet || !tokenId) {
+    return null;
+  }
+  return answerSheet.tokens.find((token) => token.id === tokenId) || null;
+}
+
+function getAnswerSheetLabelById(answerSheet, labelId) {
+  if (!answerSheet || !labelId) {
+    return null;
+  }
+  const labels = Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
+  return labels.find((label) => label.id === labelId) || null;
+}
+
+function getAnswerSheetGroupBoxById(answerSheet, groupBoxId) {
+  if (!answerSheet || !groupBoxId) {
+    return null;
+  }
+  const groupBoxes = Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+  return groupBoxes.find((groupBox) => groupBox.id === groupBoxId) || null;
+}
+
+function getAnswerSheetTokenTextMetrics(canvasRect, lineCount = 1) {
+  const safeLineCount = Math.max(1, Math.round(Number(lineCount) || 1));
+  const lineHeightRatio = 0.96;
+  const usableHeight = Math.max(8, canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height - 1 : 8);
+  const computedSize = Math.floor(usableHeight / Math.max(1, safeLineCount * lineHeightRatio));
+  const canvasFontSize = clamp(
+    computedSize,
+    11,
+    Math.max(13, Math.round((canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height : 13) * 0.98))
+  );
+  const lineHeight = canvasFontSize * lineHeightRatio;
+  const verticalOffset = Math.max(1, Math.round(canvasFontSize * 0.08));
+  return {
+    lineHeightRatio,
+    canvasFontSize,
+    lineHeight,
+    verticalOffset,
+  };
+}
+
+function ensureAnswerSheetInlineTokenInput() {
+  if (answerSheetEditor.inlineTokenInput && answerSheetEditor.inlineTokenInput.isConnected) {
+    return answerSheetEditor.inlineTokenInput;
+  }
+  const shell = elements.answerSheetCanvas.closest(".answer-sheet-canvas-shell");
+  if (!shell) {
+    return null;
+  }
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = ANSWER_SHEET_TOKEN_TEXT_MAX_LENGTH;
+  input.className = "answer-sheet-inline-token-editor";
+  input.hidden = true;
+  input.spellcheck = false;
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", "Answer sheet text");
+  input.addEventListener("pointerdown", (event) => {
+    event.stopPropagation();
+  });
+  input.addEventListener("mousedown", (event) => {
+    event.stopPropagation();
+  });
+  input.addEventListener("click", (event) => {
+    event.stopPropagation();
+  });
+  input.addEventListener("keydown", handleAnswerSheetInlineTokenInputKeyDown);
+  input.addEventListener("input", handleAnswerSheetInlineTokenInputInput);
+  input.addEventListener("blur", handleAnswerSheetInlineTokenInputBlur);
+  shell.appendChild(input);
+  answerSheetEditor.inlineTokenInput = input;
+  return input;
+}
+
+function hideAnswerSheetInlineTokenInput() {
+  const input = answerSheetEditor.inlineTokenInput;
+  if (!input) {
+    return;
+  }
+  input.hidden = true;
+  input.style.display = "none";
+}
+
+function handleAnswerSheetInlineTokenInputInput(event) {
+  if (!event || !event.target || answerSheetEditor.suppressInlineTokenBlur) {
+    return;
+  }
+  const editingItemId = answerSheetEditor.editingTokenId;
+  if (!editingItemId) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const editingItemType = answerSheetEditor.editingTokenType;
+  const item =
+    editingItemType === ANSWER_SHEET_DRAW_MODE_LABEL
+      ? getAnswerSheetLabelById(answerSheet, editingItemId)
+      : editingItemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? getAnswerSheetGroupBoxById(answerSheet, editingItemId)
+      : getAnswerSheetTokenById(answerSheet, editingItemId);
+  if (!item) {
+    return;
+  }
+  item.text = normalizeAnswerSheetItemText(event.target.value || "", "");
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSheetInlineTokenInputKeyDown(event) {
+  if (!event) {
+    return;
+  }
+  if (event.key === "Enter") {
+    event.preventDefault();
+    event.stopPropagation();
+    finishAnswerSheetTokenInlineEdit({ commit: true });
+    return;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    finishAnswerSheetTokenInlineEdit({ commit: false });
+    return;
+  }
+  event.stopPropagation();
+}
+
+function handleAnswerSheetInlineTokenInputBlur() {
+  if (answerSheetEditor.suppressInlineTokenBlur) {
+    return;
+  }
+  finishAnswerSheetTokenInlineEdit({ commit: true });
+}
+
+function syncAnswerSheetInlineTokenEditorLayout() {
+  const input = answerSheetEditor.inlineTokenInput;
+  if (!input || !input.isConnected) {
+    return;
+  }
+  if (
+    !answerSheetEditor.editingTokenId ||
+    !answerSheetEditor.viewport ||
+    elements.answerSheetEditorModal.classList.contains("hidden")
+  ) {
+    hideAnswerSheetInlineTokenInput();
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    hideAnswerSheetInlineTokenInput();
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const editingItemType = answerSheetEditor.editingTokenType;
+  const editingGroupBox = editingItemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX;
+  const item =
+    editingItemType === ANSWER_SHEET_DRAW_MODE_LABEL
+      ? getAnswerSheetLabelById(answerSheet, answerSheetEditor.editingTokenId)
+      : editingGroupBox
+      ? getAnswerSheetGroupBoxById(answerSheet, answerSheetEditor.editingTokenId)
+      : getAnswerSheetTokenById(answerSheet, answerSheetEditor.editingTokenId);
+  if (!item) {
+    finishAnswerSheetTokenInlineEdit({ commit: false, redraw: false, renderPanels: false, renderLevelPanel: false });
+    hideAnswerSheetInlineTokenInput();
+    return;
+  }
+  const canvasRect = answerSheetImageRectToCanvasRect(item.rect);
+  if (!canvasRect) {
+    hideAnswerSheetInlineTokenInput();
+    return;
+  }
+  const shell = elements.answerSheetCanvas.closest(".answer-sheet-canvas-shell");
+  if (!shell) {
+    hideAnswerSheetInlineTokenInput();
+    return;
+  }
+  const shellRect = shell.getBoundingClientRect();
+  const canvasBounds = elements.answerSheetCanvas.getBoundingClientRect();
+  const fontFamily = normalizeAnswerSheetFontFamily(answerSheet.fontFamily);
+  const fontWeight = normalizeAnswerSheetFontWeight(answerSheet.fontWeight);
+  const textColor = normalizeAnswerSheetTextColor(item.textColor || answerSheet.textColor);
+  const textAlign = normalizeAnswerSheetTextAlign(item.textAlign || ANSWER_SHEET_TEXT_DEFAULT_ALIGN);
+  const metrics = getAnswerSheetTokenTextMetrics(canvasRect, 1);
+  const groupBoxFontSize = getAnswerSheetGroupBoxLabelFontSize(item, canvasRect);
+  const groupBoxInlineInset = Math.max(2, ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING - 1);
+  const inlineX = editingGroupBox
+    ? canvasBounds.left - shellRect.left + canvasRect.x + groupBoxInlineInset
+    : canvasBounds.left - shellRect.left + canvasRect.x + 1;
+  const inlineWidth = editingGroupBox
+    ? Math.max(20, canvasRect.width - groupBoxInlineInset * 2)
+    : Math.max(8, canvasRect.width - 2);
+  const inlineHeight = editingGroupBox
+    ? clamp(Math.round(groupBoxFontSize * 1.28), 16, Math.max(16, Math.round(canvasRect.height - 2)))
+    : Math.max(8, canvasRect.height - 2);
+  const rawInlineY = editingGroupBox
+    ? canvasBounds.top - shellRect.top + canvasRect.y - inlineHeight / 2
+    : canvasBounds.top - shellRect.top + canvasRect.y + 1;
+  const inlineY = clamp(rawInlineY, 0, Math.max(0, shellRect.height - inlineHeight));
+  input.hidden = false;
+  input.style.display = "block";
+  input.style.left = `${inlineX}px`;
+  input.style.top = `${inlineY}px`;
+  input.style.width = `${inlineWidth}px`;
+  input.style.height = `${inlineHeight}px`;
+  input.style.fontFamily = fontFamily;
+  input.style.fontWeight = fontWeight;
+  input.style.fontSize = `${editingGroupBox ? groupBoxFontSize : metrics.canvasFontSize}px`;
+  input.style.lineHeight = `${inlineHeight}px`;
+  input.style.color = textColor;
+  input.style.textAlign = editingGroupBox ? "left" : textAlign === "left" ? "left" : textAlign === "right" ? "right" : "center";
+}
+
+function beginAnswerSheetTokenInlineEdit(itemId, itemType = ANSWER_SHEET_DRAW_MODE_TOKEN) {
+  if (
+    !itemId ||
+    elements.answerSheetEditorModal.classList.contains("hidden") ||
+    answerSheetEditor.testMode ||
+    answerSheetEditor.selectGroupMode ||
+    answerSheetEditor.showAnswerPairsMode ||
+    answerSheetEditor.drawMode !== ANSWER_SHEET_DRAW_MODE_NONE
+  ) {
+    return false;
+  }
+  if (
+    itemType !== ANSWER_SHEET_DRAW_MODE_TOKEN &&
+    itemType !== ANSWER_SHEET_DRAW_MODE_LABEL &&
+    itemType !== ANSWER_SHEET_DRAW_MODE_GROUPBOX
+  ) {
+    return false;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return false;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const item =
+    itemType === ANSWER_SHEET_DRAW_MODE_LABEL
+      ? getAnswerSheetLabelById(answerSheet, itemId)
+      : itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? getAnswerSheetGroupBoxById(answerSheet, itemId)
+      : getAnswerSheetTokenById(answerSheet, itemId);
+  if (!item) {
+    return false;
+  }
+  if (
+    answerSheetEditor.editingTokenId &&
+    (answerSheetEditor.editingTokenId !== itemId || answerSheetEditor.editingTokenType !== itemType)
+  ) {
+    finishAnswerSheetTokenInlineEdit({ commit: true });
+  }
+  const input = ensureAnswerSheetInlineTokenInput();
+  if (!input) {
+    return false;
+  }
+  const itemText = normalizeAnswerSheetItemText(item.text || "", "");
+  answerSheetEditor.editingTokenType = itemType;
+  answerSheetEditor.editingTokenId = itemId;
+  answerSheetEditor.editingTokenOriginalText = itemText;
+  answerSheetEditor.suppressInlineTokenBlur = false;
+  input.maxLength = ANSWER_SHEET_TOKEN_TEXT_MAX_LENGTH;
+  input.value = itemText;
+  drawAnswerSheetCanvas();
+  syncAnswerSheetInlineTokenEditorLayout();
+  input.focus({ preventScroll: true });
+  input.select();
+  return true;
+}
+
+function finishAnswerSheetTokenInlineEdit(options = {}) {
+  const commit = options.commit !== false;
+  const redraw = options.redraw !== false;
+  const renderPanels = options.renderPanels !== false;
+  const renderLevelPanel = options.renderLevelPanel !== false;
+  const input = answerSheetEditor.inlineTokenInput;
+  const editingItemType = answerSheetEditor.editingTokenType;
+  const editingTokenId = answerSheetEditor.editingTokenId;
+  if (!input || !editingTokenId) {
+    hideAnswerSheetInlineTokenInput();
+    answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
+    answerSheetEditor.editingTokenId = "";
+    answerSheetEditor.editingTokenOriginalText = "";
+    return false;
+  }
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  const item = answerSheet
+    ? editingItemType === ANSWER_SHEET_DRAW_MODE_LABEL
+      ? getAnswerSheetLabelById(answerSheet, editingTokenId)
+      : editingItemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? getAnswerSheetGroupBoxById(answerSheet, editingTokenId)
+      : getAnswerSheetTokenById(answerSheet, editingTokenId)
+    : null;
+  const originalText = normalizeAnswerSheetItemText(answerSheetEditor.editingTokenOriginalText || "", "");
+  const nextText = normalizeAnswerSheetItemText(input.value || "", "");
+  let changed = false;
+  if (item) {
+    const desiredText = commit ? nextText : originalText;
+    if (item.text !== desiredText) {
+      item.text = desiredText;
+      changed = true;
+    }
+  }
+  answerSheetEditor.suppressInlineTokenBlur = true;
+  input.blur();
+  answerSheetEditor.suppressInlineTokenBlur = false;
+  hideAnswerSheetInlineTokenInput();
+  answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
+  answerSheetEditor.editingTokenId = "";
+  answerSheetEditor.editingTokenOriginalText = "";
+  if (changed && answerSheet) {
+    pruneAnswerSheetLinks(answerSheet);
+    saveState();
+    if (renderLevelPanel) {
+      renderLevelAnswerSheetPanel();
+    }
+    if (renderPanels) {
+      renderAnswerSheetEditorPanels();
+    }
+  }
+  if (redraw) {
+    drawAnswerSheetCanvas();
+  }
+  return true;
+}
+
+function getAnswerSheetSelectedEntries(answerSheet) {
+  if (!answerSheet || typeof answerSheet !== "object") {
+    return [];
+  }
+  const selectedSlots = answerSheet.slots
+    .filter((slot) => answerSheetEditor.selectedSlotIds.includes(slot.id))
+    .map((slot) => ({ itemType: ANSWER_SHEET_DRAW_MODE_SLOT, item: slot }));
+  const selectedTokens = answerSheet.tokens
+    .filter((token) => answerSheetEditor.selectedTokenIds.includes(token.id))
+    .map((token) => ({ itemType: ANSWER_SHEET_DRAW_MODE_TOKEN, item: token }));
+  const selectedCheckboxes = (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [])
+    .filter((checkbox) => answerSheetEditor.selectedCheckboxIds.includes(checkbox.id))
+    .map((checkbox) => ({ itemType: ANSWER_SHEET_DRAW_MODE_CHECKBOX, item: checkbox }));
+  const selectedLabels = (Array.isArray(answerSheet.labels) ? answerSheet.labels : [])
+    .filter((label) => answerSheetEditor.selectedLabelIds.includes(label.id))
+    .map((label) => ({ itemType: ANSWER_SHEET_DRAW_MODE_LABEL, item: label }));
+  const selectedGroupBoxes = (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [])
+    .filter((groupBox) => answerSheetEditor.selectedGroupBoxIds.includes(groupBox.id))
+    .map((groupBox) => ({ itemType: ANSWER_SHEET_DRAW_MODE_GROUPBOX, item: groupBox }));
+  const selectedPlacedImages = (Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [])
+    .filter((placedImage) => answerSheetEditor.selectedPlacedImageIds.includes(placedImage.id))
+    .map((placedImage) => ({ itemType: ANSWER_SHEET_ITEM_TYPE_IMAGE, item: placedImage }));
+  return [...selectedSlots, ...selectedTokens, ...selectedCheckboxes, ...selectedLabels, ...selectedGroupBoxes, ...selectedPlacedImages];
+}
+
+function beginAnswerSheetSelectionMove(answerSheet, imagePoint) {
+  if (!answerSheet || !imagePoint) {
+    return false;
+  }
+  const selectedEntries = getAnswerSheetSelectedEntries(answerSheet);
+  if (!selectedEntries.length) {
+    return false;
+  }
+  const startRects = {};
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = 0;
+  let maxY = 0;
+  for (const entry of selectedEntries) {
+    const rect =
+      entry.itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE || entry.itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+        ? normalizeAnswerSheetRect(entry.item.rect)
+        : normalizeAnswerSheetItemRect(entry.item.rect);
+    if (!rect) {
+      continue;
+    }
+    startRects[entry.item.id] = rect;
+    minX = Math.min(minX, rect.x);
+    minY = Math.min(minY, rect.y);
+    maxX = Math.max(maxX, rect.x + rect.width);
+    maxY = Math.max(maxY, rect.y + rect.height);
+  }
+  if (!Object.keys(startRects).length || !Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return false;
+  }
+  const snappedPoint = snapAnswerSheetPointToGrid(imagePoint);
+  if (!snappedPoint) {
+    return false;
+  }
+  answerSheetEditor.moving = true;
+  answerSheetEditor.moveStartX = snappedPoint.x;
+  answerSheetEditor.moveStartY = snappedPoint.y;
+  answerSheetEditor.moveStartRects = {
+    byId: startRects,
+    minX,
+    minY,
+    maxX,
+    maxY,
+  };
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.drawing = false;
+  answerSheetEditor.draftRect = null;
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectRect = null;
+  return true;
+}
+
+function moveAnswerSheetSelection(answerSheet, imagePoint) {
+  if (!answerSheet || !imagePoint || !answerSheetEditor.moving || !answerSheetEditor.moveStartRects) {
+    return false;
+  }
+  const snapPoint = snapAnswerSheetPointToGrid(imagePoint);
+  if (!snapPoint) {
+    return false;
+  }
+  const moveState = answerSheetEditor.moveStartRects;
+  const viewport = answerSheetEditor.viewport;
+  const imageWidth = viewport ? viewport.imageWidth : answerSheet.width;
+  const imageHeight = viewport ? viewport.imageHeight : answerSheet.height;
+  let dx = snapPoint.x - answerSheetEditor.moveStartX;
+  let dy = snapPoint.y - answerSheetEditor.moveStartY;
+  const minDx = -moveState.minX;
+  const maxDx = imageWidth - moveState.maxX;
+  const minDy = -moveState.minY;
+  const maxDy = imageHeight - moveState.maxY;
+  dx = clamp(dx, minDx, maxDx);
+  dy = clamp(dy, minDy, maxDy);
+  dx = snapAnswerSheetValueToGrid(dx);
+  dy = snapAnswerSheetValueToGrid(dy);
+
+  const selectedEntries = getAnswerSheetSelectedEntries(answerSheet);
+  for (const entry of selectedEntries) {
+    const startRect = moveState.byId[entry.item.id];
+    if (!startRect) {
+      continue;
+    }
+    const movedRect = clampAnswerSheetRectToImageBounds(
+      {
+        x: startRect.x + dx,
+        y: startRect.y + dy,
+        width: startRect.width,
+        height: startRect.height,
+      },
+      imageWidth,
+      imageHeight
+    );
+    if (movedRect) {
+      entry.item.rect = movedRect;
+    }
+  }
+  answerSheetEditor.moveDirty = answerSheetEditor.moveDirty || Math.abs(dx) > 0 || Math.abs(dy) > 0;
+  return true;
+}
+
+function findAnswerSheetItemAtImagePoint(answerSheet, imagePoint, options = {}) {
+  const allowSelectedGroupBoxBody = options.allowSelectedGroupBoxBody === true;
+  const selectedGroupBoxIdSet = new Set(answerSheetEditor.selectedGroupBoxIds);
+  const groupBoxes = getAnswerSheetItemsForType(answerSheet, ANSWER_SHEET_DRAW_MODE_GROUPBOX);
+  // Group box icon is an explicit affordance: icon hits always resolve to the group box.
+  for (let index = groupBoxes.length - 1; index >= 0; index -= 1) {
+    const groupBox = groupBoxes[index];
+    if (isPointOnAnswerSheetGroupBoxSelectIcon(imagePoint, groupBox && groupBox.rect)) {
+      return { itemType: ANSWER_SHEET_DRAW_MODE_GROUPBOX, item: groupBox };
+    }
+  }
+
+  const typesInZOrder = [
+    ANSWER_SHEET_DRAW_MODE_LABEL,
+    ANSWER_SHEET_DRAW_MODE_TOKEN,
+    ANSWER_SHEET_DRAW_MODE_CHECKBOX,
+    ANSWER_SHEET_ITEM_TYPE_IMAGE,
+    ANSWER_SHEET_DRAW_MODE_SLOT,
+  ];
+  if (allowSelectedGroupBoxBody) {
+    typesInZOrder.push(ANSWER_SHEET_DRAW_MODE_GROUPBOX);
+  }
+  for (const itemType of typesInZOrder) {
+    const items = getAnswerSheetItemsForType(answerSheet, itemType);
+    for (let index = items.length - 1; index >= 0; index -= 1) {
+      const item = items[index];
+      if (
+        itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX &&
+        !selectedGroupBoxIdSet.has(item.id)
+      ) {
+        continue;
+      }
+      if (isPointInsideAnswerSheetRect(imagePoint, item.rect)) {
+        return { itemType, item };
+      }
+    }
+  }
+  return null;
+}
+
+function getAnswerSheetGroupById(answerSheet, groupId) {
+  if (!answerSheet || !groupId) {
+    return null;
+  }
+  return answerSheet.groups.find((group) => group.id === groupId) || null;
+}
+
+function getAnswerSheetCheckboxGroupById(answerSheet, checkboxGroupId) {
+  if (!answerSheet || !checkboxGroupId) {
+    return null;
+  }
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  return checkboxGroups.find((group) => group.id === checkboxGroupId) || null;
+}
+
+function getAnswerSheetGroupForItem(answerSheet, itemType, itemId) {
+  if (!answerSheet || !itemId) {
+    return null;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+    return answerSheet.groups.find((group) => group.slotIds.includes(itemId)) || null;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+    return answerSheet.groups.find((group) => group.tokenIds.includes(itemId)) || null;
+  }
+  return null;
+}
+
+function getAnswerSheetCheckboxGroupForItem(answerSheet, itemType, itemId) {
+  if (!answerSheet || !itemId || itemType !== ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+    return null;
+  }
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  return checkboxGroups.find((group) => normalizeInterfaceImageIdArray(group.checkboxIds).includes(itemId)) || null;
+}
+
+function applyAnswerSheetGroupSelection(answerSheet, groupId) {
+  const group = getAnswerSheetGroupById(answerSheet, groupId);
+  if (!group) {
+    answerSheetEditor.selectedGroupId = "";
+    answerSheetEditor.selectedCheckboxGroupId = "";
+    return false;
+  }
+  answerSheetEditor.selectedSlotIds = normalizeInterfaceImageIdArray(group.slotIds).filter((slotId) =>
+    answerSheet.slots.some((slot) => slot.id === slotId)
+  );
+  answerSheetEditor.selectedTokenIds = normalizeInterfaceImageIdArray(group.tokenIds).filter((tokenId) =>
+    answerSheet.tokens.some((token) => token.id === tokenId)
+  );
+  answerSheetEditor.selectedCheckboxIds = [];
+  answerSheetEditor.selectedLabelIds = [];
+  answerSheetEditor.selectedGroupBoxIds = [];
+  answerSheetEditor.selectedPlacedImageIds = [];
+  answerSheetEditor.selectedGroupId = group.id;
+  answerSheetEditor.selectedCheckboxGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  return true;
+}
+
+function applyAnswerSheetCheckboxGroupSelection(answerSheet, checkboxGroupId) {
+  const checkboxGroup = getAnswerSheetCheckboxGroupById(answerSheet, checkboxGroupId);
+  if (!checkboxGroup) {
+    answerSheetEditor.selectedGroupId = "";
+    answerSheetEditor.selectedCheckboxGroupId = "";
+    return false;
+  }
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  answerSheetEditor.selectedCheckboxIds = normalizeInterfaceImageIdArray(checkboxGroup.checkboxIds).filter((checkboxId) =>
+    checkboxes.some((checkbox) => checkbox.id === checkboxId)
+  );
+  answerSheetEditor.selectedSlotIds = [];
+  answerSheetEditor.selectedTokenIds = [];
+  answerSheetEditor.selectedLabelIds = [];
+  answerSheetEditor.selectedGroupBoxIds = [];
+  answerSheetEditor.selectedPlacedImageIds = [];
+  answerSheetEditor.selectedGroupId = "";
+  answerSheetEditor.selectedCheckboxGroupId = checkboxGroup.id;
+  answerSheetEditor.hoveredGroupId = "";
+  return true;
+}
+
+function getAnswerSheetCorrectAnswerPairs(answerSheet) {
+  if (!answerSheet || typeof answerSheet !== "object") {
+    return [];
+  }
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  return slots
+    .map((slot, slotIndex) => {
+      if (!slot.correctTokenId) {
+        return null;
+      }
+      const token = tokens.find((entry) => entry.id === slot.correctTokenId) || null;
+      if (!token) {
+        return null;
+      }
+      return {
+        slot,
+        token,
+        slotIndex,
+      };
+    })
+    .filter(Boolean);
+}
+
+function getAnswerSheetCorrectPairForItem(answerSheet, itemType, itemId) {
+  if (!itemId) {
+    return null;
+  }
+  const pairs = getAnswerSheetCorrectAnswerPairs(answerSheet);
+  if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+    return pairs.find((pair) => pair.slot.id === itemId) || null;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+    return pairs.find((pair) => pair.token.id === itemId) || null;
+  }
+  return null;
+}
+
+function getAnswerSheetCorrectPairBySlotId(answerSheet, slotId) {
+  if (!slotId) {
+    return null;
+  }
+  const pairs = getAnswerSheetCorrectAnswerPairs(answerSheet);
+  return pairs.find((pair) => pair.slot.id === slotId) || null;
+}
+
+function cloneAnswerSheetRect(rect) {
+  const normalized = normalizeAnswerSheetRect(rect);
+  if (!normalized) {
+    return null;
+  }
+  return {
+    x: normalized.x,
+    y: normalized.y,
+    width: normalized.width,
+    height: normalized.height,
+  };
+}
+
+function getAnswerSheetSlotById(answerSheet, slotId) {
+  if (!answerSheet || !slotId) {
+    return null;
+  }
+  return answerSheet.slots.find((slot) => slot.id === slotId) || null;
+}
+
+function getAnswerSheetTokenBaseRect(answerSheet, tokenId) {
+  if (!answerSheet || !tokenId) {
+    return null;
+  }
+  const token = answerSheet.tokens.find((entry) => entry.id === tokenId) || null;
+  return token ? cloneAnswerSheetRect(token.rect) : null;
+}
+
+function resetAnswerSheetTestState(answerSheet) {
+  const nextTestState = createAnswerSheetEditorTestState();
+  const tokens = answerSheet && Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  for (const token of tokens) {
+    const tokenRect = cloneAnswerSheetRect(token.rect);
+    if (tokenRect) {
+      nextTestState.tokenRects[token.id] = tokenRect;
+    }
+  }
+  answerSheetEditor.testState = nextTestState;
+}
+
+function syncAnswerSheetTestState(answerSheet) {
+  if (!answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
+    answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  }
+  const testState = answerSheetEditor.testState;
+  if (typeof testState.showResults !== "boolean") {
+    testState.showResults = false;
+  }
+  if (
+    !testState.resultsButtonRect ||
+    typeof testState.resultsButtonRect !== "object" ||
+    !Number.isFinite(Number(testState.resultsButtonRect.x)) ||
+    !Number.isFinite(Number(testState.resultsButtonRect.y)) ||
+    !Number.isFinite(Number(testState.resultsButtonRect.width)) ||
+    !Number.isFinite(Number(testState.resultsButtonRect.height))
+  ) {
+    testState.resultsButtonRect = null;
+  }
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  const tokenIdSet = new Set(tokens.map((token) => token.id));
+  const slotIdSet = new Set(slots.map((slot) => slot.id));
+  const checkboxIdSet = new Set(checkboxes.map((checkbox) => checkbox.id));
+  const reusableTokenIdSet = getAnswerSheetReusableTokenIdSet(answerSheet);
+
+  const nextSlotToToken = {};
+  const claimedSingleUseTokenIds = new Set();
+  const tryAssignSlotToken = (slotId, tokenId) => {
+    if (!tokenIdSet.has(tokenId) || !slotIdSet.has(slotId)) {
+      return;
+    }
+    if (nextSlotToToken[slotId]) {
+      return;
+    }
+    const tokenReusable = isAnswerSheetTokenReusable(answerSheet, tokenId, reusableTokenIdSet);
+    if (!tokenReusable && claimedSingleUseTokenIds.has(tokenId)) {
+      return;
+    }
+    nextSlotToToken[slotId] = tokenId;
+    if (!tokenReusable) {
+      claimedSingleUseTokenIds.add(tokenId);
+    }
+  };
+
+  for (const [slotId, tokenId] of Object.entries(testState.slotToToken || {})) {
+    tryAssignSlotToken(slotId, tokenId);
+  }
+  for (const [tokenId, slotId] of Object.entries(testState.tokenToSlot || {})) {
+    tryAssignSlotToken(slotId, tokenId);
+  }
+
+  const nextTokenToSlot = {};
+  for (const [slotId, tokenId] of Object.entries(nextSlotToToken)) {
+    if (isAnswerSheetTokenReusable(answerSheet, tokenId, reusableTokenIdSet)) {
+      continue;
+    }
+    if (!nextTokenToSlot[tokenId]) {
+      nextTokenToSlot[tokenId] = slotId;
+    }
+  }
+
+  const nextTokenRects = {};
+  for (const token of tokens) {
+    const baseRect = cloneAnswerSheetRect(token.rect);
+    const savedRect = cloneAnswerSheetRect(testState.tokenRects[token.id]);
+    if (isAnswerSheetTokenReusable(answerSheet, token.id, reusableTokenIdSet)) {
+      nextTokenRects[token.id] = baseRect || savedRect;
+    } else {
+      nextTokenRects[token.id] = savedRect || baseRect;
+    }
+  }
+  for (const [tokenId, slotId] of Object.entries(nextTokenToSlot)) {
+    const slot = getAnswerSheetSlotById(answerSheet, slotId);
+    const slotRect = slot ? cloneAnswerSheetRect(slot.rect) : null;
+    if (slotRect) {
+      nextTokenRects[tokenId] = slotRect;
+    }
+  }
+
+  testState.tokenRects = nextTokenRects;
+  testState.tokenToSlot = nextTokenToSlot;
+  testState.slotToToken = nextSlotToToken;
+
+  if (!tokenIdSet.has(testState.draggingTokenId)) {
+    testState.draggingTokenId = "";
+    testState.draggingTokenReusable = false;
+    testState.dragRect = null;
+    testState.dragOffsetX = 0;
+    testState.dragOffsetY = 0;
+    testState.dragOriginSlotId = "";
+  } else {
+    testState.draggingTokenReusable = isAnswerSheetTokenReusable(
+      answerSheet,
+      testState.draggingTokenId,
+      reusableTokenIdSet
+    );
+    if (testState.draggingTokenReusable) {
+      testState.dragOriginSlotId = "";
+    }
+    const normalizedDragRect = cloneAnswerSheetRect(testState.dragRect) || null;
+    const fallbackDragRect =
+      cloneAnswerSheetRect(testState.tokenRects[testState.draggingTokenId]) ||
+      getAnswerSheetTokenBaseRect(answerSheet, testState.draggingTokenId);
+    testState.dragRect = normalizedDragRect || fallbackDragRect || null;
+  }
+  if (testState.dragOriginSlotId && !slotIdSet.has(testState.dragOriginSlotId)) {
+    testState.dragOriginSlotId = "";
+  }
+  if (testState.hoveredSlotId && !slotIdSet.has(testState.hoveredSlotId)) {
+    testState.hoveredSlotId = "";
+  }
+  if (!tokenIdSet.has(testState.hoveredTokenId)) {
+    testState.hoveredTokenId = "";
+  }
+  if (!checkboxIdSet.has(testState.hoveredCheckboxId)) {
+    testState.hoveredCheckboxId = "";
+  }
+  testState.checkedCheckboxIds = normalizeInterfaceImageIdArray(testState.checkedCheckboxIds).filter((id) =>
+    checkboxIdSet.has(id)
+  );
+}
+
+function getAnswerSheetAllowedSlotIdsForToken(answerSheet, tokenId) {
+  if (!answerSheet || !tokenId) {
+    return [];
+  }
+  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  if (!slots.length) {
+    return [];
+  }
+  const slotIdSet = new Set(slots.map((slot) => slot.id));
+  const groups = Array.isArray(answerSheet.groups) ? answerSheet.groups : [];
+  if (!groups.length) {
+    return slots.map((slot) => slot.id);
+  }
+  const allowedSlotIds = new Set();
+  for (const group of groups) {
+    if (!Array.isArray(group.tokenIds) || !group.tokenIds.includes(tokenId)) {
+      continue;
+    }
+    for (const slotId of normalizeInterfaceImageIdArray(group.slotIds)) {
+      if (slotIdSet.has(slotId)) {
+        allowedSlotIds.add(slotId);
+      }
+    }
+  }
+  return [...allowedSlotIds];
+}
+
+function isAnswerSheetSlotTokenPairReusable(answerSheet, slotId, tokenId) {
+  if (!answerSheet || !slotId || !tokenId) {
+    return false;
+  }
+  const groups = Array.isArray(answerSheet.groups) ? answerSheet.groups : [];
+  for (const group of groups) {
+    if (!group || group.allowTokenReuse !== true) {
+      continue;
+    }
+    if (!Array.isArray(group.slotIds) || !group.slotIds.includes(slotId)) {
+      continue;
+    }
+    if (!Array.isArray(group.tokenIds) || !group.tokenIds.includes(tokenId)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+function getAnswerSheetAllowedSlotIdSetForToken(answerSheet, tokenId) {
+  return new Set(getAnswerSheetAllowedSlotIdsForToken(answerSheet, tokenId));
+}
+
+function getAnswerSheetReusableTokenIdSet(answerSheet) {
+  const reusableTokenIdSet = new Set();
+  const groups = Array.isArray(answerSheet && answerSheet.groups) ? answerSheet.groups : [];
+  for (const group of groups) {
+    if (!group || group.allowTokenReuse !== true) {
+      continue;
+    }
+    for (const tokenId of normalizeInterfaceImageIdArray(group.tokenIds)) {
+      reusableTokenIdSet.add(tokenId);
+    }
+  }
+  return reusableTokenIdSet;
+}
+
+function isAnswerSheetTokenReusable(answerSheet, tokenId, reusableTokenIdSet = null) {
+  if (!answerSheet || !tokenId) {
+    return false;
+  }
+  if (reusableTokenIdSet instanceof Set) {
+    return reusableTokenIdSet.has(tokenId);
+  }
+  return getAnswerSheetReusableTokenIdSet(answerSheet).has(tokenId);
+}
+
+function findAnswerSheetTestTokenAtImagePoint(answerSheet, imagePoint) {
+  if (!answerSheet || !imagePoint) {
+    return null;
+  }
+  const testState = answerSheetEditor.testState;
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    const token = tokens[index];
+    const tokenRect = cloneAnswerSheetRect(testState.tokenRects[token.id]) || cloneAnswerSheetRect(token.rect);
+    if (isPointInsideAnswerSheetRect(imagePoint, tokenRect)) {
+      return token;
+    }
+  }
+  return null;
+}
+
+function findAnswerSheetTestCheckboxAtImagePoint(answerSheet, imagePoint) {
+  if (!answerSheet || !imagePoint) {
+    return null;
+  }
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  for (let index = checkboxes.length - 1; index >= 0; index -= 1) {
+    const checkbox = checkboxes[index];
+    if (isPointInsideAnswerSheetRect(imagePoint, checkbox.rect)) {
+      return checkbox;
+    }
+  }
+  return null;
+}
+
+function getAnswerSheetCheckboxGroupIdsForCheckbox(answerSheet, checkboxId) {
+  if (!answerSheet || !checkboxId) {
+    return [];
+  }
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  return checkboxGroups
+    .filter((group) => Array.isArray(group.checkboxIds) && group.checkboxIds.includes(checkboxId))
+    .map((group) => group.id);
+}
+
+function toggleAnswerSheetTestCheckbox(answerSheet, checkboxId) {
+  if (!answerSheet || !checkboxId) {
+    return false;
+  }
+  syncAnswerSheetTestState(answerSheet);
+  const testState = answerSheetEditor.testState;
+  const checkboxIdSet = new Set(
+    (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : []).map((checkbox) => checkbox.id)
+  );
+  if (!checkboxIdSet.has(checkboxId)) {
+    return false;
+  }
+  const checkedIdSet = new Set(normalizeInterfaceImageIdArray(testState.checkedCheckboxIds));
+  if (checkedIdSet.has(checkboxId)) {
+    checkedIdSet.delete(checkboxId);
+    testState.checkedCheckboxIds = [...checkedIdSet];
+    return true;
+  }
+
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  const linkedGroupIds = new Set(getAnswerSheetCheckboxGroupIdsForCheckbox(answerSheet, checkboxId));
+  if (linkedGroupIds.size) {
+    for (const group of checkboxGroups) {
+      if (!linkedGroupIds.has(group.id)) {
+        continue;
+      }
+      for (const linkedCheckboxId of normalizeInterfaceImageIdArray(group.checkboxIds)) {
+        checkedIdSet.delete(linkedCheckboxId);
+      }
+    }
+  }
+  checkedIdSet.add(checkboxId);
+  testState.checkedCheckboxIds = [...checkedIdSet];
+  return true;
+}
+
+function findAnswerSheetAllowedSlotAtImagePoint(answerSheet, imagePoint, tokenId) {
+  if (!answerSheet || !imagePoint || !tokenId) {
+    return null;
+  }
+  const allowedSlotIds = getAnswerSheetAllowedSlotIdSetForToken(answerSheet, tokenId);
+  if (!allowedSlotIds.size) {
+    return null;
+  }
+  for (let index = answerSheet.slots.length - 1; index >= 0; index -= 1) {
+    const slot = answerSheet.slots[index];
+    if (!allowedSlotIds.has(slot.id)) {
+      continue;
+    }
+    if (isPointInsideAnswerSheetRect(imagePoint, slot.rect)) {
+      return slot;
+    }
+  }
+  return null;
+}
+
+function clampAnswerSheetRectToImageBounds(rect, imageWidth, imageHeight) {
+  const normalizedRect = normalizeAnswerSheetRect(rect);
+  if (!normalizedRect) {
+    return null;
+  }
+  const boundedWidth = clamp(normalizedRect.width, 1, Math.max(1, imageWidth));
+  const boundedHeight = clamp(normalizedRect.height, 1, Math.max(1, imageHeight));
+  const maxX = Math.max(0, imageWidth - boundedWidth);
+  const maxY = Math.max(0, imageHeight - boundedHeight);
+  const clampedRect = {
+    x: clamp(normalizedRect.x, 0, maxX),
+    y: clamp(normalizedRect.y, 0, maxY),
+    width: boundedWidth,
+    height: boundedHeight,
+  };
+  return normalizeAnswerSheetRect(clampedRect);
+}
+
+function beginAnswerSheetTestTokenDrag(answerSheet, imagePoint) {
+  if (!answerSheet || !imagePoint) {
+    return false;
+  }
+  syncAnswerSheetTestState(answerSheet);
+  const token = findAnswerSheetTestTokenAtImagePoint(answerSheet, imagePoint);
+  if (!token) {
+    return false;
+  }
+  const testState = answerSheetEditor.testState;
+  const tokenRect = cloneAnswerSheetRect(testState.tokenRects[token.id]) || cloneAnswerSheetRect(token.rect);
+  if (!tokenRect) {
+    return false;
+  }
+  const tokenReusable = isAnswerSheetTokenReusable(answerSheet, token.id);
+  testState.draggingTokenId = token.id;
+  testState.draggingTokenReusable = tokenReusable;
+  testState.dragRect = cloneAnswerSheetRect(tokenRect);
+  testState.dragOffsetX = imagePoint.x - tokenRect.x;
+  testState.dragOffsetY = imagePoint.y - tokenRect.y;
+  if (tokenReusable) {
+    testState.dragOriginSlotId = "";
+  } else {
+    testState.dragOriginSlotId = testState.tokenToSlot[token.id] || "";
+    if (testState.dragOriginSlotId && testState.slotToToken[testState.dragOriginSlotId] === token.id) {
+      delete testState.slotToToken[testState.dragOriginSlotId];
+    }
+    delete testState.tokenToSlot[token.id];
+  }
+  testState.hoveredSlotId = "";
+  testState.hoveredTokenId = "";
+  testState.hoveredCheckboxId = "";
+  return true;
+}
+
+function moveAnswerSheetTestTokenDrag(answerSheet, imagePoint) {
+  if (!answerSheet || !imagePoint) {
+    return false;
+  }
+  const testState = answerSheetEditor.testState;
+  const tokenId = testState.draggingTokenId;
+  if (!tokenId) {
+    return false;
+  }
+  const tokenReusable = Boolean(testState.draggingTokenReusable);
+  const currentRect =
+    cloneAnswerSheetRect(testState.dragRect) ||
+    cloneAnswerSheetRect(testState.tokenRects[tokenId]) ||
+    getAnswerSheetTokenBaseRect(answerSheet, tokenId);
+  if (!currentRect) {
+    return false;
+  }
+  const viewport = answerSheetEditor.viewport;
+  const imageWidth = viewport ? viewport.imageWidth : answerSheet.width;
+  const imageHeight = viewport ? viewport.imageHeight : answerSheet.height;
+  const targetRect = clampAnswerSheetRectToImageBounds(
+    {
+      x: imagePoint.x - testState.dragOffsetX,
+      y: imagePoint.y - testState.dragOffsetY,
+      width: currentRect.width,
+      height: currentRect.height,
+    },
+    imageWidth,
+    imageHeight
+  );
+  if (!targetRect) {
+    return false;
+  }
+  testState.dragRect = targetRect;
+  if (!testState.draggingTokenReusable) {
+    testState.tokenRects[tokenId] = targetRect;
+  }
+  const probePoint = {
+    x: targetRect.x + targetRect.width / 2,
+    y: targetRect.y + targetRect.height / 2,
+  };
+  const hoveredSlot = findAnswerSheetAllowedSlotAtImagePoint(answerSheet, probePoint, tokenId);
+  testState.hoveredSlotId = hoveredSlot ? hoveredSlot.id : "";
+  return true;
+}
+
+function returnAnswerSheetTestTokenToOrigin(answerSheet, tokenId) {
+  const testState = answerSheetEditor.testState;
+  if (isAnswerSheetTokenReusable(answerSheet, tokenId)) {
+    const tokenBaseRect = getAnswerSheetTokenBaseRect(answerSheet, tokenId);
+    if (tokenBaseRect) {
+      testState.tokenRects[tokenId] = tokenBaseRect;
+      testState.dragRect = cloneAnswerSheetRect(tokenBaseRect);
+    }
+    delete testState.tokenToSlot[tokenId];
+    return;
+  }
+  const originSlotId = testState.dragOriginSlotId;
+  if (originSlotId) {
+    const originSlot = getAnswerSheetSlotById(answerSheet, originSlotId);
+    const originRect = originSlot ? cloneAnswerSheetRect(originSlot.rect) : null;
+    if (originSlot && originRect) {
+      const displacedTokenId = testState.slotToToken[originSlot.id];
+      if (displacedTokenId && displacedTokenId !== tokenId) {
+        delete testState.tokenToSlot[displacedTokenId];
+        const displacedBaseRect = getAnswerSheetTokenBaseRect(answerSheet, displacedTokenId);
+        if (displacedBaseRect) {
+          testState.tokenRects[displacedTokenId] = displacedBaseRect;
+        }
+      }
+      testState.slotToToken[originSlot.id] = tokenId;
+      testState.tokenToSlot[tokenId] = originSlot.id;
+      testState.tokenRects[tokenId] = originRect;
+      return;
+    }
+  }
+  const tokenBaseRect = getAnswerSheetTokenBaseRect(answerSheet, tokenId);
+  if (tokenBaseRect) {
+    testState.tokenRects[tokenId] = tokenBaseRect;
+    testState.dragRect = cloneAnswerSheetRect(tokenBaseRect);
+  }
+  delete testState.tokenToSlot[tokenId];
+}
+
+function endAnswerSheetTestTokenDrag(answerSheet, imagePoint) {
+  if (!answerSheet) {
+    return false;
+  }
+  syncAnswerSheetTestState(answerSheet);
+  const testState = answerSheetEditor.testState;
+  const tokenId = testState.draggingTokenId;
+  if (!tokenId) {
+    return false;
+  }
+  const tokenReusable = Boolean(testState.draggingTokenReusable);
+
+  let probePoint = imagePoint;
+  if (!probePoint) {
+    const tokenRect = cloneAnswerSheetRect(testState.dragRect) || cloneAnswerSheetRect(testState.tokenRects[tokenId]);
+    if (tokenRect) {
+      probePoint = {
+        x: tokenRect.x + tokenRect.width / 2,
+        y: tokenRect.y + tokenRect.height / 2,
+      };
+    }
+  }
+  let targetSlot = null;
+  if (testState.hoveredSlotId) {
+    const allowedSlotIds = getAnswerSheetAllowedSlotIdSetForToken(answerSheet, tokenId);
+    const highlightedSlot = getAnswerSheetSlotById(answerSheet, testState.hoveredSlotId);
+    if (highlightedSlot && (!allowedSlotIds.size || allowedSlotIds.has(highlightedSlot.id))) {
+      targetSlot = highlightedSlot;
+    }
+  }
+  if (!targetSlot) {
+    targetSlot = probePoint ? findAnswerSheetAllowedSlotAtImagePoint(answerSheet, probePoint, tokenId) : null;
+  }
+
+  if (targetSlot) {
+    const slotRect = cloneAnswerSheetRect(targetSlot.rect);
+    const displacedTokenId = testState.slotToToken[targetSlot.id];
+    if (displacedTokenId && displacedTokenId !== tokenId) {
+      if (!isAnswerSheetTokenReusable(answerSheet, displacedTokenId)) {
+        delete testState.tokenToSlot[displacedTokenId];
+      }
+      const displacedBaseRect = getAnswerSheetTokenBaseRect(answerSheet, displacedTokenId);
+      if (displacedBaseRect) {
+        testState.tokenRects[displacedTokenId] = displacedBaseRect;
+      }
+    }
+    if (slotRect && !tokenReusable) {
+      testState.tokenRects[tokenId] = slotRect;
+    }
+    testState.slotToToken[targetSlot.id] = tokenId;
+    if (tokenReusable) {
+      const tokenBaseRect = getAnswerSheetTokenBaseRect(answerSheet, tokenId);
+      if (tokenBaseRect) {
+        testState.tokenRects[tokenId] = tokenBaseRect;
+      }
+    } else {
+      testState.tokenToSlot[tokenId] = targetSlot.id;
+    }
+  } else {
+    if (tokenReusable) {
+      const tokenBaseRect = getAnswerSheetTokenBaseRect(answerSheet, tokenId);
+      if (tokenBaseRect) {
+        testState.tokenRects[tokenId] = tokenBaseRect;
+      }
+    } else {
+      returnAnswerSheetTestTokenToOrigin(answerSheet, tokenId);
+    }
+  }
+
+  testState.draggingTokenId = "";
+  testState.draggingTokenReusable = false;
+  testState.dragRect = null;
+  testState.dragOffsetX = 0;
+  testState.dragOffsetY = 0;
+  testState.dragOriginSlotId = "";
+  testState.hoveredSlotId = "";
+  return true;
+}
+
+function getAnswerSheetTestResultsButtonRect() {
+  const viewport = answerSheetEditor.viewport;
+  if (!viewport) {
+    return null;
+  }
+  const testState =
+    answerSheetEditor.testState && typeof answerSheetEditor.testState === "object"
+      ? answerSheetEditor.testState
+      : createAnswerSheetEditorTestState();
+  const label = testState.showResults ? "Hide Results" : "Check Answers";
+  answerSheetCtx.save();
+  answerSheetCtx.font = '600 12px "Space Grotesk", sans-serif';
+  const textWidth = answerSheetCtx.measureText(label).width;
+  answerSheetCtx.restore();
+  const width = Math.max(108, Math.ceil(textWidth + 18));
+  const height = 28;
+  const margin = 10;
+  const x = clamp(
+    viewport.drawX + viewport.drawWidth - width - margin,
+    viewport.drawX + 2,
+    viewport.drawX + Math.max(2, viewport.drawWidth - width - 2)
+  );
+  const y = clamp(
+    viewport.drawY + viewport.drawHeight - height - margin,
+    viewport.drawY + 2,
+    viewport.drawY + Math.max(2, viewport.drawHeight - height - 2)
+  );
+  return { x, y, width, height, label };
+}
+
+function drawAnswerSheetTestResultsButton() {
+  if (!answerSheetEditor.testMode) {
+    return;
+  }
+  if (!answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
+    answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  }
+  const testState = answerSheetEditor.testState;
+  const buttonRect = getAnswerSheetTestResultsButtonRect();
+  if (!buttonRect) {
+    testState.resultsButtonRect = null;
+    return;
+  }
+  testState.resultsButtonRect = {
+    x: buttonRect.x,
+    y: buttonRect.y,
+    width: buttonRect.width,
+    height: buttonRect.height,
+  };
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = "rgba(12, 16, 20, 0.9)";
+  answerSheetCtx.strokeStyle = testState.showResults ? ANSWER_SHEET_TEST_RESULT_CORRECT_COLOR : "rgba(223, 232, 238, 0.94)";
+  answerSheetCtx.lineWidth = 1.6;
+  answerSheetCtx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  answerSheetCtx.shadowBlur = 6;
+  answerSheetCtx.shadowOffsetX = 0;
+  answerSheetCtx.shadowOffsetY = 1;
+  answerSheetCtx.fillRect(buttonRect.x, buttonRect.y, buttonRect.width, buttonRect.height);
+  answerSheetCtx.strokeRect(buttonRect.x, buttonRect.y, buttonRect.width, buttonRect.height);
+  answerSheetCtx.shadowColor = "rgba(0, 0, 0, 0)";
+  answerSheetCtx.shadowBlur = 0;
+  answerSheetCtx.shadowOffsetX = 0;
+  answerSheetCtx.shadowOffsetY = 0;
+  answerSheetCtx.font = '600 12px "Space Grotesk", sans-serif';
+  answerSheetCtx.textAlign = "center";
+  answerSheetCtx.textBaseline = "middle";
+  answerSheetCtx.fillStyle = "#f4fbff";
+  answerSheetCtx.fillText(buttonRect.label, buttonRect.x + buttonRect.width / 2, buttonRect.y + buttonRect.height / 2 + 0.5);
+  answerSheetCtx.restore();
+}
+
+function isPointInsideAnswerSheetTestResultsButton(canvasPoint) {
+  if (!canvasPoint || !answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
+    return false;
+  }
+  const rect = answerSheetEditor.testState.resultsButtonRect;
+  if (
+    !rect ||
+    !Number.isFinite(Number(rect.x)) ||
+    !Number.isFinite(Number(rect.y)) ||
+    !Number.isFinite(Number(rect.width)) ||
+    !Number.isFinite(Number(rect.height))
+  ) {
+    return false;
+  }
+  return (
+    canvasPoint.x >= rect.x &&
+    canvasPoint.x <= rect.x + rect.width &&
+    canvasPoint.y >= rect.y &&
+    canvasPoint.y <= rect.y + rect.height
+  );
+}
+
+function getAnswerSheetTestResultStatusMaps(answerSheet) {
+  const slotStatusById = {};
+  const checkboxStatusById = {};
+  if (!answerSheet || !answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
+    return { slotStatusById, checkboxStatusById };
+  }
+  const testState = answerSheetEditor.testState;
+  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  const tokenIdSet = new Set(tokens.map((token) => token.id));
+  const slotToToken = testState.slotToToken && typeof testState.slotToToken === "object" ? testState.slotToToken : {};
+  for (const slot of slots) {
+    const correctTokenId = String(slot && slot.correctTokenId ? slot.correctTokenId : "");
+    if (!correctTokenId || !tokenIdSet.has(correctTokenId)) {
+      continue;
+    }
+    const selectedTokenId = String(slotToToken[slot.id] || "");
+    if (!selectedTokenId || !tokenIdSet.has(selectedTokenId)) {
+      continue;
+    }
+    slotStatusById[slot.id] = selectedTokenId === correctTokenId ? "correct" : "wrong";
+  }
+
+  const checkedCheckboxIdSet = new Set(normalizeInterfaceImageIdArray(testState.checkedCheckboxIds));
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  for (const group of checkboxGroups) {
+    const checkboxIds = normalizeInterfaceImageIdArray(group && group.checkboxIds);
+    if (!checkboxIds.length) {
+      continue;
+    }
+    const checkboxIdSet = new Set(checkboxIds);
+    const correctCheckboxId = String(group && group.correctCheckboxId ? group.correctCheckboxId : "");
+    if (!correctCheckboxId || !checkboxIdSet.has(correctCheckboxId)) {
+      continue;
+    }
+    const selectedCheckboxId = checkboxIds.find((checkboxId) => checkedCheckboxIdSet.has(checkboxId)) || "";
+    if (selectedCheckboxId && selectedCheckboxId === correctCheckboxId) {
+      checkboxStatusById[correctCheckboxId] = "correct";
+    } else if (selectedCheckboxId && selectedCheckboxId !== correctCheckboxId) {
+      checkboxStatusById[selectedCheckboxId] = "wrong";
+    }
+  }
+  return { slotStatusById, checkboxStatusById };
+}
+
+function getAnswerSheetTestResultColorForStatus(status) {
+  if (status === "correct") {
+    return ANSWER_SHEET_TEST_RESULT_CORRECT_COLOR;
+  }
+  if (status === "wrong") {
+    return ANSWER_SHEET_TEST_RESULT_WRONG_COLOR;
+  }
+  return "";
+}
+
+function drawAnswerSheetTestResultOutlineAtImageRect(imageRect, color, options = {}) {
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  if (!canvasRect) {
+    return;
+  }
+  const useInsetRect = options.useInsetRect !== false;
+  const outlineRect = useInsetRect ? getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect) || canvasRect : canvasRect;
+  const lineWidth = Number.isFinite(Number(options.lineWidth)) ? Number(options.lineWidth) : 2.4;
+  const chamfer = options.chamfer === true;
+  answerSheetCtx.save();
+  answerSheetCtx.strokeStyle = color;
+  answerSheetCtx.lineWidth = lineWidth;
+  if (chamfer) {
+    const chamferSize = getAnswerSheetTestChamferSizeForRect(outlineRect);
+    if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+      answerSheetCtx.stroke();
+    }
+  } else {
+    answerSheetCtx.strokeRect(outlineRect.x, outlineRect.y, outlineRect.width, outlineRect.height);
+  }
+  answerSheetCtx.restore();
+}
+
+function drawAnswerSheetTestResultHighlights(answerSheet) {
+  const { slotStatusById, checkboxStatusById } = getAnswerSheetTestResultStatusMaps(answerSheet);
+  const slots = Array.isArray(answerSheet && answerSheet.slots) ? answerSheet.slots : [];
+  const checkboxes = Array.isArray(answerSheet && answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  for (const slot of slots) {
+    const status = slotStatusById[slot.id];
+    if (!status) {
+      continue;
+    }
+    drawAnswerSheetTestResultOutlineAtImageRect(
+      slot.rect,
+      status === "correct" ? ANSWER_SHEET_TEST_RESULT_CORRECT_COLOR : ANSWER_SHEET_TEST_RESULT_WRONG_COLOR,
+      { chamfer: true, useInsetRect: true, lineWidth: 2.4 }
+    );
+  }
+  for (const checkbox of checkboxes) {
+    const status = checkboxStatusById[checkbox.id];
+    if (!status) {
+      continue;
+    }
+    drawAnswerSheetTestResultOutlineAtImageRect(
+      checkbox.rect,
+      status === "correct" ? ANSWER_SHEET_TEST_RESULT_CORRECT_COLOR : ANSWER_SHEET_TEST_RESULT_WRONG_COLOR,
+      { chamfer: false, useInsetRect: false, lineWidth: 2.4 }
+    );
+  }
+}
+
+function drawAnswerSheetTestModeOverlays(
+  answerSheet,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR
+) {
+  syncAnswerSheetTestState(answerSheet);
+  const testState = answerSheetEditor.testState;
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  const checkedCheckboxIdSet = new Set(normalizeInterfaceImageIdArray(testState.checkedCheckboxIds));
+  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  const labels = Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
+  const groupBoxes = Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+  const reusableTokenIdSet = getAnswerSheetReusableTokenIdSet(answerSheet);
+  const tokenById = new Map(tokens.map((token) => [token.id, token]));
+  const slotToTokenEntries = Object.entries(testState.slotToToken || {}).filter(([slotId, tokenId]) => {
+    return Boolean(getAnswerSheetSlotById(answerSheet, slotId) && tokenById.has(tokenId));
+  });
+  const resultStatusMaps = testState.showResults
+    ? getAnswerSheetTestResultStatusMaps(answerSheet)
+    : { slotStatusById: {}, checkboxStatusById: {} };
+  const slotStatusById = resultStatusMaps.slotStatusById;
+  const checkboxStatusById = resultStatusMaps.checkboxStatusById;
+  const hoveredSlotId = testState.draggingTokenId ? String(testState.hoveredSlotId || "") : "";
+  const hoveredTokenId = testState.draggingTokenId ? "" : String(testState.hoveredTokenId || "");
+  const hoveredCheckboxId = testState.draggingTokenId ? "" : String(testState.hoveredCheckboxId || "");
+  const image = answerSheetEditor.image;
+  const hasImage = Boolean(image && image.naturalWidth);
+
+  if (!hasImage) {
+    slots.forEach((slot) => {
+      drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect, {
+        hoverHighlight: hoveredSlotId === slot.id,
+      });
+    });
+    tokens.forEach((token) => {
+      const tokenReusable = reusableTokenIdSet.has(token.id);
+      const targetRect = tokenReusable
+        ? cloneAnswerSheetRect(token.rect)
+        : cloneAnswerSheetRect(testState.tokenRects[token.id]) || cloneAnswerSheetRect(token.rect);
+      if (!targetRect) {
+        return;
+      }
+      const slotIdForToken = tokenReusable ? "" : String(testState.tokenToSlot[token.id] || "");
+      const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slotIdForToken]);
+      drawAnswerSheetTestTokenRectAtImageRect(token, targetRect, answerSheetTextColor, {
+        hoverHighlight: hoveredTokenId === token.id,
+        resultColor,
+      });
+      drawAnswerSheetTestTokenTextAtImageRect(
+        token,
+        targetRect,
+        answerSheetFontFamily,
+        answerSheetFontWeight,
+        answerSheetTextColor,
+        { resultColor }
+      );
+    });
+    slotToTokenEntries.forEach(([slotId, tokenId]) => {
+      if (!reusableTokenIdSet.has(tokenId)) {
+        return;
+      }
+      const slot = getAnswerSheetSlotById(answerSheet, slotId);
+      const token = tokenById.get(tokenId);
+      if (!slot || !token) {
+        return;
+      }
+      const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slot.id]);
+      drawAnswerSheetTestTokenRectAtImageRect(token, slot.rect, answerSheetTextColor, {
+        hoverHighlight: hoveredTokenId === token.id,
+        resultColor,
+      });
+      drawAnswerSheetTestTokenTextAtImageRect(
+        token,
+        slot.rect,
+        answerSheetFontFamily,
+        answerSheetFontWeight,
+        answerSheetTextColor,
+        { resultColor }
+      );
+    });
+    if (testState.draggingTokenId && testState.draggingTokenReusable) {
+      const draggingToken = tokenById.get(testState.draggingTokenId) || null;
+      const dragRect = cloneAnswerSheetRect(testState.dragRect);
+      if (draggingToken && dragRect) {
+        drawAnswerSheetTestTokenRectAtImageRect(draggingToken, dragRect, answerSheetTextColor);
+        drawAnswerSheetTestTokenTextAtImageRect(
+          draggingToken,
+          dragRect,
+          answerSheetFontFamily,
+          answerSheetFontWeight,
+          answerSheetTextColor
+        );
+      }
+    }
+    labels.forEach((label) => {
+      drawAnswerSheetItemTextAtImageRect(
+        label,
+        label.rect,
+        answerSheetFontFamily,
+        answerSheetFontWeight,
+        answerSheetTextColor
+      );
+    });
+    checkboxes.forEach((checkbox, index) => {
+      const resultColor = getAnswerSheetTestResultColorForStatus(checkboxStatusById[checkbox.id]);
+      drawAnswerSheetCheckboxRect(checkbox, index, false, false, checkedCheckboxIdSet.has(checkbox.id), {
+        hoverHighlight: hoveredCheckboxId === checkbox.id,
+        resultColor,
+      });
+    });
+    groupBoxes.forEach((groupBox, index) => {
+      drawAnswerSheetGroupBoxRect(
+        groupBox,
+        index,
+        false,
+        false,
+        false,
+        answerSheetFontFamily,
+        answerSheetFontWeight,
+        answerSheetTextColor,
+        false
+      );
+    });
+    return;
+  }
+
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = "#000";
+  for (const token of tokens) {
+    const sourceRect = normalizeAnswerSheetRect(token.rect);
+    const sourceCanvasRect = answerSheetImageRectToCanvasRect(sourceRect);
+    if (!sourceRect || !sourceCanvasRect) {
+      continue;
+    }
+    answerSheetCtx.fillRect(sourceCanvasRect.x, sourceCanvasRect.y, sourceCanvasRect.width, sourceCanvasRect.height);
+  }
+  answerSheetCtx.restore();
+  slots.forEach((slot) => {
+    drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect, {
+      hoverHighlight: hoveredSlotId === slot.id,
+    });
+  });
+
+  const drawImageTokenAtRect = (token, targetRect, options = {}) => {
+    const sourceRect = normalizeAnswerSheetRect(token.rect);
+    const normalizedTargetRect = normalizeAnswerSheetRect(targetRect);
+    const targetCanvasRect = answerSheetImageRectToCanvasRect(normalizedTargetRect);
+    if (!sourceRect || !normalizedTargetRect || !targetCanvasRect) {
+      return;
+    }
+    answerSheetCtx.drawImage(
+      image,
+      sourceRect.x,
+      sourceRect.y,
+      sourceRect.width,
+      sourceRect.height,
+      targetCanvasRect.x,
+      targetCanvasRect.y,
+      targetCanvasRect.width,
+      targetCanvasRect.height
+    );
+    drawAnswerSheetTestTokenRectAtImageRect(token, normalizedTargetRect, answerSheetTextColor, options);
+    drawAnswerSheetTestTokenTextAtCanvasRect(
+      token,
+      targetCanvasRect,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor,
+      options
+    );
+  };
+
+  for (const token of tokens) {
+    const tokenReusable = reusableTokenIdSet.has(token.id);
+    const targetRect = tokenReusable
+      ? cloneAnswerSheetRect(token.rect)
+      : cloneAnswerSheetRect(testState.tokenRects[token.id]) || cloneAnswerSheetRect(token.rect);
+    const slotIdForToken = tokenReusable ? "" : String(testState.tokenToSlot[token.id] || "");
+    const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slotIdForToken]);
+    drawImageTokenAtRect(token, targetRect, {
+      hoverHighlight: hoveredTokenId === token.id,
+      resultColor,
+    });
+  }
+  slotToTokenEntries.forEach(([slotId, tokenId]) => {
+    if (!reusableTokenIdSet.has(tokenId)) {
+      return;
+    }
+    const token = tokenById.get(tokenId);
+    const slot = getAnswerSheetSlotById(answerSheet, slotId);
+    if (!token || !slot) {
+      return;
+    }
+    const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slot.id]);
+    drawImageTokenAtRect(token, slot.rect, {
+      hoverHighlight: hoveredTokenId === token.id,
+      resultColor,
+    });
+  });
+  if (testState.draggingTokenId && testState.draggingTokenReusable) {
+    const draggingToken = tokenById.get(testState.draggingTokenId) || null;
+    const draggingRect = cloneAnswerSheetRect(testState.dragRect);
+    if (draggingToken && draggingRect) {
+      drawImageTokenAtRect(draggingToken, draggingRect);
+    }
+  }
+  labels.forEach((label) => {
+    drawAnswerSheetItemTextAtImageRect(
+      label,
+      label.rect,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor
+    );
+  });
+  checkboxes.forEach((checkbox, index) => {
+    const resultColor = getAnswerSheetTestResultColorForStatus(checkboxStatusById[checkbox.id]);
+    drawAnswerSheetCheckboxRect(checkbox, index, false, false, checkedCheckboxIdSet.has(checkbox.id), {
+      hoverHighlight: hoveredCheckboxId === checkbox.id,
+      resultColor,
+    });
+  });
+  groupBoxes.forEach((groupBox, index) => {
+    drawAnswerSheetGroupBoxRect(
+      groupBox,
+      index,
+      false,
+      false,
+      false,
+      answerSheetFontFamily,
+      answerSheetFontWeight,
+      answerSheetTextColor,
+      false
+    );
+  });
+}
+
+function toggleAnswerSheetTestMode() {
+  finishAnswerSheetTokenInlineEdit({ commit: true });
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  if (!answerSheet) {
+    return;
+  }
+  if (answerSheetEditor.testMode) {
+    answerSheetEditor.testMode = false;
+    answerSheetEditor.testState = createAnswerSheetEditorTestState();
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    return;
+  }
+
+  answerSheetEditor.drawMode = ANSWER_SHEET_DRAW_MODE_NONE;
+  answerSheetEditor.drawing = false;
+  answerSheetEditor.panning = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.moving = false;
+  answerSheetEditor.resizeTargetType = null;
+  answerSheetEditor.resizeTargetId = null;
+  answerSheetEditor.resizeCorner = null;
+  answerSheetEditor.resizeStartRect = null;
+  answerSheetEditor.resizeDirty = false;
+  answerSheetEditor.moveStartX = 0;
+  answerSheetEditor.moveStartY = 0;
+  answerSheetEditor.moveStartRects = null;
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.moveStartItemType = null;
+  answerSheetEditor.moveStartItemId = "";
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  answerSheetEditor.selectGroupMode = false;
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  answerSheetEditor.showAnswerPairsMode = false;
+  answerSheetEditor.hoveredAnswerPairSlotId = "";
+  answerSheetEditor.testMode = true;
+  resetAnswerSheetTestState(answerSheet);
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+  setAnswerSheetEditorHint();
+}
+
+function getResizedAnswerSheetRect(startRect, corner, imagePoint, itemType = null, item = null) {
+  if (!startRect || !corner || !imagePoint) {
+    return itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE || itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? normalizeAnswerSheetRect(startRect)
+      : normalizeAnswerSheetItemRect(startRect);
+  }
+  const snappedPoint = snapAnswerSheetPointToGrid(imagePoint);
+  if (!snappedPoint) {
+    return itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE || itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? normalizeAnswerSheetRect(startRect)
+      : normalizeAnswerSheetItemRect(startRect);
+  }
+  const normalizedStart =
+    itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE || itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? normalizeAnswerSheetRect(startRect)
+      : normalizeAnswerSheetItemRect(startRect);
+  if (!normalizedStart) {
+    return null;
+  }
+  const leftX = normalizedStart.x;
+  const rightX = normalizedStart.x + normalizedStart.width;
+  const topY = normalizedStart.y;
+  const bottomY = normalizedStart.y + normalizedStart.height;
+  if (itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE) {
+    const sourceWidth = Number(item && item.sourceWidth);
+    const sourceHeight = Number(item && item.sourceHeight);
+    const ratio =
+      Number.isFinite(sourceWidth) &&
+      sourceWidth > 0 &&
+      Number.isFinite(sourceHeight) &&
+      sourceHeight > 0
+        ? sourceHeight / sourceWidth
+        : normalizedStart.height / Math.max(1, normalizedStart.width);
+    const centerY = normalizedStart.y + normalizedStart.height / 2;
+    if (corner === "l") {
+      const nextLeftX = Math.min(snappedPoint.x, rightX - ANSWER_SHEET_GRID_SNAP);
+      const nextWidth = Math.max(ANSWER_SHEET_GRID_SNAP, rightX - nextLeftX);
+      const nextHeight = Math.max(ANSWER_SHEET_GRID_SNAP, Math.round(nextWidth * ratio));
+      return normalizeAnswerSheetRect({
+        x: rightX - nextWidth,
+        y: Math.round(centerY - nextHeight / 2),
+        width: nextWidth,
+        height: nextHeight,
+      });
+    }
+    if (corner === "r") {
+      const nextRightX = Math.max(snappedPoint.x, leftX + ANSWER_SHEET_GRID_SNAP);
+      const nextWidth = Math.max(ANSWER_SHEET_GRID_SNAP, nextRightX - leftX);
+      const nextHeight = Math.max(ANSWER_SHEET_GRID_SNAP, Math.round(nextWidth * ratio));
+      return normalizeAnswerSheetRect({
+        x: leftX,
+        y: Math.round(centerY - nextHeight / 2),
+        width: nextWidth,
+        height: nextHeight,
+      });
+    }
+    return normalizeAnswerSheetRect(normalizedStart);
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+    if (corner === "l") {
+      const nextLeftX = Math.min(snappedPoint.x, rightX - ANSWER_SHEET_GRID_SNAP);
+      return normalizeAnswerSheetRect({
+        x: nextLeftX,
+        y: topY,
+        width: rightX - nextLeftX,
+        height: bottomY - topY,
+      });
+    }
+    if (corner === "r") {
+      const nextRightX = Math.max(snappedPoint.x, leftX + ANSWER_SHEET_GRID_SNAP);
+      return normalizeAnswerSheetRect({
+        x: leftX,
+        y: topY,
+        width: nextRightX - leftX,
+        height: bottomY - topY,
+      });
+    }
+    if (corner === "b") {
+      const nextBottomY = Math.max(snappedPoint.y, topY + ANSWER_SHEET_GRID_SNAP);
+      return normalizeAnswerSheetRect({
+        x: leftX,
+        y: topY,
+        width: rightX - leftX,
+        height: nextBottomY - topY,
+      });
+    }
+    return normalizeAnswerSheetRect(normalizedStart);
+  }
+  if (corner === "l") {
+    const nextLeftX = Math.min(snappedPoint.x, rightX - ANSWER_SHEET_GRID_SNAP);
+    return normalizeAnswerSheetItemRect({
+      x: nextLeftX,
+      y: normalizedStart.y,
+      width: rightX - nextLeftX,
+      height: ANSWER_SHEET_GRID_SNAP,
+    });
+  }
+  if (corner === "r") {
+    const nextRightX = Math.max(snappedPoint.x, leftX + ANSWER_SHEET_GRID_SNAP);
+    return normalizeAnswerSheetItemRect({
+      x: leftX,
+      y: normalizedStart.y,
+      width: nextRightX - leftX,
+      height: ANSWER_SHEET_GRID_SNAP,
+    });
+  }
+  return normalizeAnswerSheetItemRect(normalizedStart);
+}
+
+function doAnswerSheetRectsIntersect(a, b) {
+  const rectA = normalizeAnswerSheetRect(a);
+  const rectB = normalizeAnswerSheetRect(b);
+  if (!rectA || !rectB) {
+    return false;
+  }
+  const aRight = rectA.x + rectA.width;
+  const aBottom = rectA.y + rectA.height;
+  const bRight = rectB.x + rectB.width;
+  const bBottom = rectB.y + rectB.height;
+  return rectA.x <= bRight && aRight >= rectB.x && rectA.y <= bBottom && aBottom >= rectB.y;
+}
+
+function drawAnswerSheetItemText(
+  item,
+  canvasRect,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR
+) {
+  if (!item || typeof item !== "object" || !canvasRect || !answerSheetEditor.viewport) {
+    return;
+  }
+  if (item.id && answerSheetEditor.editingTokenId && item.id === answerSheetEditor.editingTokenId) {
+    return;
+  }
+  const rawText = normalizeAnswerSheetItemText(item.text || "", "").trim();
+  if (!rawText) {
+    return;
+  }
+  const fontFamily = normalizeAnswerSheetFontFamily(answerSheetFontFamily);
+  const fontWeight = normalizeAnswerSheetFontWeight(answerSheetFontWeight);
+  const textColor = normalizeAnswerSheetTextColor(item.textColor || answerSheetTextColor);
+  const textGlowRadius = getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(item));
+  const textGlowOpacity = getEffectiveAnswerSheetTextGlowOpacity(item);
+  const textGlowColor = getAnswerSheetTextGlowCssColor(textColor, textGlowOpacity);
+  const textAlign = normalizeAnswerSheetTextAlign(item.textAlign || ANSWER_SHEET_TEXT_DEFAULT_ALIGN);
+  const useLeftAlign = textAlign === "left";
+  const useRightAlign = textAlign === "right";
+  const lines = rawText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  if (!lines.length) {
+    return;
+  }
+  const metrics = getAnswerSheetTokenTextMetrics(canvasRect, lines.length);
+  const canvasFontSize = metrics.canvasFontSize;
+  const lineHeight = metrics.lineHeight;
+  const totalHeight = lineHeight * lines.length;
+  const centerY = canvasRect.y + canvasRect.height / 2;
+  const verticalOffset = metrics.verticalOffset;
+  const textPaddingX = 5;
+  const x = useLeftAlign
+    ? canvasRect.x + textPaddingX
+    : useRightAlign
+    ? canvasRect.x + canvasRect.width - textPaddingX
+    : canvasRect.x + canvasRect.width / 2;
+  const maxTextWidth =
+    useLeftAlign || useRightAlign ? Math.max(8, canvasRect.width - textPaddingX * 2) : Math.max(8, canvasRect.width - 2);
+
+  answerSheetCtx.save();
+  answerSheetCtx.beginPath();
+  answerSheetCtx.rect(canvasRect.x + 1, canvasRect.y + 1, Math.max(1, canvasRect.width - 2), Math.max(1, canvasRect.height - 2));
+  answerSheetCtx.clip();
+  answerSheetCtx.font = `${fontWeight} ${canvasFontSize}px ${fontFamily}`;
+  answerSheetCtx.fillStyle = textColor;
+  if (textGlowRadius > 0 && textGlowOpacity > 0) {
+    answerSheetCtx.shadowColor = textGlowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+  }
+  answerSheetCtx.textAlign = useLeftAlign ? "left" : useRightAlign ? "right" : "center";
+  answerSheetCtx.textBaseline = "middle";
+  lines.forEach((line, index) => {
+    const y = centerY - totalHeight / 2 + lineHeight * index + lineHeight / 2 - verticalOffset;
+    answerSheetCtx.fillText(line, x, y, maxTextWidth);
+  });
+  answerSheetCtx.restore();
+}
+
+function drawAnswerSheetItemTextAtImageRect(
+  item,
+  imageRect,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR
+) {
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  if (!canvasRect) {
+    return;
+  }
+  drawAnswerSheetItemText(item, canvasRect, answerSheetFontFamily, answerSheetFontWeight, answerSheetTextColor);
+}
+
+function getAnswerSheetTestChamferSizeForRect(rect) {
+  if (!rect) {
+    return 0;
+  }
+  const minSide = Math.min(rect.width, rect.height);
+  if (!Number.isFinite(minSide) || minSide <= 0) {
+    return 0;
+  }
+  const maxChamfer = Math.max(0, minSide / 2 - 0.4);
+  return clamp(minSide * 0.24, 1.4, Math.max(1.4, Math.min(8, maxChamfer)));
+}
+
+function traceAnswerSheetTestChamferedRectPath(rect, chamferSize) {
+  if (!rect) {
+    return false;
+  }
+  const x = rect.x;
+  const y = rect.y;
+  const right = rect.x + rect.width;
+  const bottom = rect.y + rect.height;
+  const maxChamfer = Math.max(0, Math.min(rect.width, rect.height) / 2 - 0.01);
+  const chamfer = clamp(Number(chamferSize) || 0, 0, maxChamfer);
+  answerSheetCtx.beginPath();
+  if (chamfer <= 0.01) {
+    answerSheetCtx.rect(x, y, rect.width, rect.height);
+    return true;
+  }
+  answerSheetCtx.moveTo(x + chamfer, y);
+  answerSheetCtx.lineTo(right - chamfer, y);
+  answerSheetCtx.lineTo(right, y + chamfer);
+  answerSheetCtx.lineTo(right, bottom - chamfer);
+  answerSheetCtx.lineTo(right - chamfer, bottom);
+  answerSheetCtx.lineTo(x + chamfer, bottom);
+  answerSheetCtx.lineTo(x, bottom - chamfer);
+  answerSheetCtx.lineTo(x, y + chamfer);
+  answerSheetCtx.closePath();
+  return true;
+}
+
+function getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect) {
+  if (!canvasRect) {
+    return null;
+  }
+  const maxInset = Math.max(0, canvasRect.height / 2 - 1);
+  const outlineInsetY = clamp(canvasRect.height * 0.06, 0.6, Math.max(0.6, Math.min(4, maxInset)));
+  return {
+    x: canvasRect.x,
+    y: canvasRect.y + outlineInsetY,
+    width: canvasRect.width,
+    height: Math.max(1, canvasRect.height - outlineInsetY * 2),
+  };
+}
+
+function getAnswerSheetTestSlotOutlineColor(
+  slot,
+  fallbackColor = ANSWER_SHEET_TEST_SLOT_OUTLINE_DEFAULT_COLOR
+) {
+  const normalizedFallbackColor = normalizeAnswerSheetTextColor(fallbackColor);
+  if (!slot || typeof slot !== "object") {
+    return normalizedFallbackColor;
+  }
+  const normalizedSlotColor = normalizeAnswerSheetTextColor(slot.textColor);
+  return normalizedSlotColor === ANSWER_SHEET_TEXT_DEFAULT_COLOR ? normalizedFallbackColor : normalizedSlotColor;
+}
+
+function getAnswerSheetTestCheckboxOutlineColor(
+  checkbox,
+  fallbackColor = ANSWER_SHEET_TEST_CHECKBOX_OUTLINE_DEFAULT_COLOR
+) {
+  const normalizedFallbackColor = normalizeAnswerSheetCheckboxOutlineColor(fallbackColor);
+  if (!checkbox || typeof checkbox !== "object") {
+    return normalizedFallbackColor;
+  }
+  return normalizeAnswerSheetCheckboxOutlineColor(checkbox.textColor);
+}
+
+function drawAnswerSheetTestSlotRectAtImageRect(slot, imageRect, options = {}) {
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  if (!canvasRect) {
+    return;
+  }
+  const slotOutlineColorBase = getAnswerSheetTestSlotOutlineColor(slot);
+  const slotOutlineColor =
+    options && options.hoverHighlight
+      ? getAnswerSheetColorWithBoostedHsvValue(
+          slotOutlineColorBase,
+          ANSWER_SHEET_TEST_SLOT_CHECKBOX_HOVER_VALUE_BOOST
+        )
+      : slotOutlineColorBase;
+  const textGlowRadius = getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(slot));
+  const textGlowOpacity = getEffectiveAnswerSheetTextGlowOpacity(slot);
+  const glowColor = getAnswerSheetTextGlowCssColor(slotOutlineColor, textGlowOpacity);
+  const strokeWidth = 1.15;
+  const innerGlowStrokeWidth = strokeWidth + Math.max(0.3, textGlowRadius * 0.15);
+  const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect);
+  if (!outlineRect) {
+    return;
+  }
+  const chamferSize = getAnswerSheetTestChamferSizeForRect(outlineRect);
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = "#000";
+  if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+    answerSheetCtx.fill();
+  }
+  answerSheetCtx.strokeStyle = slotOutlineColor;
+  answerSheetCtx.lineWidth = strokeWidth;
+  if (textGlowRadius > 0 && textGlowOpacity > 0) {
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+  }
+  if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+    answerSheetCtx.stroke();
+  }
+  answerSheetCtx.restore();
+
+  if (textGlowRadius > 0 && textGlowOpacity > 0) {
+    answerSheetCtx.save();
+    if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+      answerSheetCtx.clip();
+    }
+    answerSheetCtx.strokeStyle = slotOutlineColor;
+    answerSheetCtx.lineWidth = innerGlowStrokeWidth;
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+    if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+      answerSheetCtx.stroke();
+    }
+    answerSheetCtx.restore();
+  }
+}
+
+function drawAnswerSheetTestTokenTextAtCanvasRect(
+  token,
+  canvasRect,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  options = {}
+) {
+  if (!canvasRect) {
+    return;
+  }
+  const maxInset = Math.max(0, canvasRect.height / 2 - 1);
+  const textInsetY = clamp(canvasRect.height * 0.07, 0.45, Math.max(0.45, Math.min(3, maxInset)));
+  const compactRect = {
+    x: canvasRect.x,
+    y: canvasRect.y + textInsetY,
+    width: canvasRect.width,
+    height: Math.max(1, canvasRect.height - textInsetY * 2),
+  };
+  const hasResultColor = Boolean(options && typeof options.resultColor === "string" && options.resultColor.trim());
+  const renderToken = hasResultColor
+    ? {
+        ...(token && typeof token === "object" ? token : {}),
+        textColor: normalizeAnswerSheetTextColor(options.resultColor),
+      }
+    : token;
+  drawAnswerSheetItemText(renderToken, compactRect, answerSheetFontFamily, answerSheetFontWeight, answerSheetTextColor);
+}
+
+function drawAnswerSheetTestTokenTextAtImageRect(
+  token,
+  imageRect,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  options = {}
+) {
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  if (!canvasRect) {
+    return;
+  }
+  drawAnswerSheetTestTokenTextAtCanvasRect(
+    token,
+    canvasRect,
+    answerSheetFontFamily,
+    answerSheetFontWeight,
+    answerSheetTextColor,
+    options
+  );
+}
+
+function drawAnswerSheetTestTokenRectAtImageRect(
+  token,
+  imageRect,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  options = {}
+) {
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  if (!canvasRect) {
+    return;
+  }
+  const hasResultColor = Boolean(options && typeof options.resultColor === "string" && options.resultColor.trim());
+  const tokenTextColorBase = hasResultColor
+    ? normalizeAnswerSheetTextColor(options.resultColor)
+    : normalizeAnswerSheetTextColor((token && token.textColor) || answerSheetTextColor);
+  const tokenTextColor =
+    !hasResultColor && options && options.hoverHighlight
+      ? getAnswerSheetColorWithBoostedHsvValue(tokenTextColorBase, ANSWER_SHEET_TEST_TOKEN_HOVER_VALUE_BOOST)
+      : tokenTextColorBase;
+  const textGlowRadius = getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(token));
+  const textGlowOpacity = getEffectiveAnswerSheetTextGlowOpacity(token);
+  const glowColor = getAnswerSheetTextGlowCssColor(tokenTextColor, textGlowOpacity);
+  const fillColor = getAnswerSheetCssColorWithAlpha(tokenTextColor, 0.18);
+  const strokeWidth = 1.15;
+  const innerGlowStrokeWidth = strokeWidth + Math.max(0.3, textGlowRadius * 0.15);
+  const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect);
+  if (!outlineRect) {
+    return;
+  }
+  const chamferSize = getAnswerSheetTestChamferSizeForRect(outlineRect);
+
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = fillColor;
+  if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+    answerSheetCtx.fill();
+  }
+  answerSheetCtx.strokeStyle = tokenTextColor;
+  answerSheetCtx.lineWidth = strokeWidth;
+  if (textGlowRadius > 0 && textGlowOpacity > 0) {
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+  }
+  if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+    answerSheetCtx.stroke();
+  }
+  answerSheetCtx.restore();
+
+  if (textGlowRadius > 0 && textGlowOpacity > 0) {
+    answerSheetCtx.save();
+    if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+      answerSheetCtx.clip();
+    }
+    answerSheetCtx.strokeStyle = tokenTextColor;
+    answerSheetCtx.lineWidth = innerGlowStrokeWidth;
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+    if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+      answerSheetCtx.stroke();
+    }
+    answerSheetCtx.restore();
+  }
+}
+
+function getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect) {
+  const explicitFontSize = Number(groupBox && groupBox.fontSize);
+  if (Number.isFinite(explicitFontSize) && explicitFontSize > 0) {
+    const normalizedFontSize = normalizeAnswerSheetFontSize(explicitFontSize);
+    const viewport = answerSheetEditor.viewport;
+    const zoomScale =
+      viewport &&
+      Number.isFinite(viewport.scale) &&
+      Number.isFinite(viewport.fitScale) &&
+      viewport.fitScale > 0
+        ? viewport.scale / viewport.fitScale
+        : 1;
+    return clamp(Math.round(normalizedFontSize * zoomScale), ANSWER_SHEET_TEXT_MIN_SIZE, 320);
+  }
+  return clamp(Math.round(canvasRect.height * 0.17), 11, 28);
+}
+
+function drawAnswerSheetGroupBoxTitle(
+  groupBox,
+  canvasRect,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR
+) {
+  if (!groupBox || typeof groupBox !== "object" || !canvasRect || !answerSheetEditor.viewport) {
+    return;
+  }
+  if (groupBox.id && answerSheetEditor.editingTokenId && groupBox.id === answerSheetEditor.editingTokenId) {
+    return;
+  }
+  const rawText = normalizeAnswerSheetItemText(groupBox.text || "", "").trim();
+  if (!rawText) {
+    return;
+  }
+  const fontFamily = normalizeAnswerSheetFontFamily(answerSheetFontFamily);
+  const fontWeight = normalizeAnswerSheetFontWeight(answerSheetFontWeight);
+  const textColor = normalizeAnswerSheetTextColor(groupBox.textColor || answerSheetTextColor);
+  const textGlowRadius = getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(groupBox));
+  const textGlowOpacity = getEffectiveAnswerSheetTextGlowOpacity(groupBox);
+  const textGlowColor = getAnswerSheetTextGlowCssColor(textColor, textGlowOpacity);
+  const textAlign = normalizeAnswerSheetTextAlign(groupBox.textAlign || "left");
+  const useLeftAlign = textAlign === "left";
+  const useRightAlign = textAlign === "right";
+  const lines = rawText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+  if (!lines.length) {
+    return;
+  }
+  const canvasFontSize = getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect);
+  const lineHeight = Math.max(canvasFontSize + 1, Math.round(canvasFontSize * 1.08));
+  const totalHeight = lineHeight * lines.length;
+  const textX = useLeftAlign
+    ? canvasRect.x + ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING
+    : useRightAlign
+    ? canvasRect.x + canvasRect.width - 8
+    : canvasRect.x + canvasRect.width / 2;
+  const textCenterY = canvasRect.y;
+  const maxTextWidth = Math.max(12, canvasRect.width - ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING * 2);
+
+  answerSheetCtx.save();
+  answerSheetCtx.beginPath();
+  answerSheetCtx.rect(
+    canvasRect.x + 2,
+    canvasRect.y - lineHeight * 2,
+    Math.max(1, canvasRect.width - 4),
+    Math.max(1, lineHeight * 4)
+  );
+  answerSheetCtx.clip();
+  answerSheetCtx.font = `${fontWeight} ${canvasFontSize}px ${fontFamily}`;
+  answerSheetCtx.fillStyle = textColor;
+  if (textGlowRadius > 0 && textGlowOpacity > 0) {
+    answerSheetCtx.shadowColor = textGlowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+  }
+  answerSheetCtx.textAlign = useLeftAlign ? "left" : useRightAlign ? "right" : "center";
+  answerSheetCtx.textBaseline = "middle";
+  lines.forEach((line, index) => {
+    const y = textCenterY - totalHeight / 2 + lineHeight * index + lineHeight / 2;
+    answerSheetCtx.fillText(line, textX, y, maxTextWidth);
+  });
+  answerSheetCtx.restore();
+}
+
+function getAnswerSheetGroupBoxTopEdgeGapRange(
+  groupBox,
+  canvasRect,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT
+) {
+  if (!groupBox || typeof groupBox !== "object" || !canvasRect || !answerSheetEditor.viewport) {
+    return null;
+  }
+  const rawText = normalizeAnswerSheetItemText(groupBox.text || "", "").trim();
+  if (!rawText) {
+    return null;
+  }
+  const lines = rawText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+  if (!lines.length) {
+    return null;
+  }
+  const fontFamily = normalizeAnswerSheetFontFamily(answerSheetFontFamily);
+  const fontWeight = normalizeAnswerSheetFontWeight(answerSheetFontWeight);
+  const textAlign = normalizeAnswerSheetTextAlign(groupBox.textAlign || "left");
+  const useLeftAlign = textAlign === "left";
+  const useRightAlign = textAlign === "right";
+  const canvasFontSize = getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect);
+  const maxTextWidth = Math.max(12, canvasRect.width - ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING * 2);
+  answerSheetCtx.save();
+  answerSheetCtx.font = `${fontWeight} ${canvasFontSize}px ${fontFamily}`;
+  const measuredTextWidth = lines.reduce(
+    (maxWidth, line) => Math.max(maxWidth, Math.min(maxTextWidth, answerSheetCtx.measureText(line).width)),
+    0
+  );
+  answerSheetCtx.restore();
+  if (!Number.isFinite(measuredTextWidth) || measuredTextWidth <= 0) {
+    return null;
+  }
+  const overhang = clamp(ANSWER_SHEET_GROUPBOX_LABEL_EDGE_GAP_OVERHANG, 2, Math.max(2, canvasRect.width / 5));
+  let textLeft = 0;
+  let textRight = 0;
+  if (useLeftAlign) {
+    textLeft = canvasRect.x + ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING;
+    textRight = textLeft + measuredTextWidth;
+  } else if (useRightAlign) {
+    textRight = canvasRect.x + canvasRect.width - 8;
+    textLeft = textRight - measuredTextWidth;
+  } else {
+    const textCenter = canvasRect.x + canvasRect.width / 2;
+    textLeft = textCenter - measuredTextWidth / 2;
+    textRight = textCenter + measuredTextWidth / 2;
+  }
+  const minGapStart = canvasRect.x + 2;
+  const maxGapEnd = canvasRect.x + canvasRect.width - 2;
+  const gapStart = clamp(textLeft - overhang, minGapStart, maxGapEnd);
+  const gapEnd = clamp(textRight + overhang, minGapStart, maxGapEnd);
+  if (!Number.isFinite(gapStart) || !Number.isFinite(gapEnd) || gapEnd <= gapStart) {
+    return null;
+  }
+  return { start: gapStart, end: gapEnd };
+}
+
+function drawAnswerSheetRectStrokeWithTopGap(canvasRect, gapRange = null) {
+  if (!canvasRect) {
+    return;
+  }
+  const x = canvasRect.x;
+  const y = canvasRect.y;
+  const right = canvasRect.x + canvasRect.width;
+  const bottom = canvasRect.y + canvasRect.height;
+  const hasGap =
+    gapRange &&
+    Number.isFinite(gapRange.start) &&
+    Number.isFinite(gapRange.end) &&
+    gapRange.end > gapRange.start;
+  answerSheetCtx.beginPath();
+  if (hasGap) {
+    const topStart = clamp(gapRange.start, x, right);
+    const topEnd = clamp(gapRange.end, x, right);
+    if (topStart > x) {
+      answerSheetCtx.moveTo(x, y);
+      answerSheetCtx.lineTo(topStart, y);
+    }
+    if (topEnd < right) {
+      answerSheetCtx.moveTo(topEnd, y);
+      answerSheetCtx.lineTo(right, y);
+    }
+  } else {
+    answerSheetCtx.moveTo(x, y);
+    answerSheetCtx.lineTo(right, y);
+  }
+  answerSheetCtx.moveTo(right, y);
+  answerSheetCtx.lineTo(right, bottom);
+  answerSheetCtx.moveTo(right, bottom);
+  answerSheetCtx.lineTo(x, bottom);
+  answerSheetCtx.moveTo(x, bottom);
+  answerSheetCtx.lineTo(x, y);
+  answerSheetCtx.stroke();
+}
+
+function drawAnswerSheetGroupBoxRect(
+  groupBox,
+  groupIndex = 0,
+  selected = false,
+  showHandles = false,
+  showDelete = false,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  showSelectIcon = true
+) {
+  const viewport = answerSheetEditor.viewport;
+  const rect = normalizeAnswerSheetRect(groupBox && groupBox.rect);
+  if (!viewport || !rect) {
+    return;
+  }
+  const canvasRect = answerSheetImageRectToCanvasRect(rect);
+  if (!canvasRect) {
+    return;
+  }
+  const topGapRange = getAnswerSheetGroupBoxTopEdgeGapRange(
+    groupBox,
+    canvasRect,
+    answerSheetFontFamily,
+    answerSheetFontWeight
+  );
+  const inTestMode = answerSheetEditor.testMode === true;
+  const borderColor = inTestMode
+    ? normalizeAnswerSheetTextColor((groupBox && groupBox.textColor) || answerSheetTextColor)
+    : ANSWER_SHEET_GROUPBOX_COLOR;
+  const baseLineWidth = selected ? 3 : 2;
+  const glowRadius = inTestMode ? getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(groupBox)) : 0;
+  const glowOpacity = inTestMode ? getEffectiveAnswerSheetTextGlowOpacity(groupBox) : 0;
+  const hasBorderGlow = inTestMode && glowRadius > 0 && glowOpacity > 0;
+  const glowColor = hasBorderGlow ? getAnswerSheetTextGlowCssColor(borderColor, glowOpacity) : "rgba(0, 0, 0, 0)";
+  const innerGlowStrokeWidth = baseLineWidth + Math.max(0.3, glowRadius * 0.15);
+
+  answerSheetCtx.save();
+  answerSheetCtx.strokeStyle = borderColor;
+  answerSheetCtx.lineWidth = baseLineWidth;
+  if (hasBorderGlow) {
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = glowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+  }
+  drawAnswerSheetRectStrokeWithTopGap(canvasRect, topGapRange);
+  if (selected) {
+    answerSheetCtx.strokeStyle = ANSWER_SHEET_SELECTION_OUTLINE;
+    answerSheetCtx.lineWidth = 1.6;
+    const outlineRect = {
+      x: canvasRect.x - 2,
+      y: canvasRect.y - 2,
+      width: canvasRect.width + 4,
+      height: canvasRect.height + 4,
+    };
+    const outlineGapRange = topGapRange
+      ? {
+          start: topGapRange.start - 2,
+          end: topGapRange.end + 2,
+        }
+      : null;
+    drawAnswerSheetRectStrokeWithTopGap(outlineRect, outlineGapRange);
+  }
+  answerSheetCtx.restore();
+  if (hasBorderGlow) {
+    answerSheetCtx.save();
+    answerSheetCtx.beginPath();
+    answerSheetCtx.rect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+    answerSheetCtx.clip();
+    answerSheetCtx.strokeStyle = borderColor;
+    answerSheetCtx.lineWidth = innerGlowStrokeWidth;
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = glowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+    drawAnswerSheetRectStrokeWithTopGap(canvasRect, topGapRange);
+    answerSheetCtx.restore();
+  }
+  drawAnswerSheetGroupBoxTitle(groupBox, canvasRect, answerSheetFontFamily, answerSheetFontWeight, answerSheetTextColor);
+  if (showSelectIcon) {
+    drawAnswerSheetGroupBoxSelectIcon(groupBox, selected);
+  }
+  if (showHandles) {
+    drawAnswerSheetResizeHandles(canvasRect, borderColor, ANSWER_SHEET_DRAW_MODE_GROUPBOX);
+  }
+  if (showDelete) {
+    drawAnswerSheetDeleteHandle(canvasRect);
+  }
+}
+
+function drawAnswerSheetOverlayRect(
+  imageRect,
+  label,
+  fillColor,
+  strokeColor,
+  selected,
+  showHandles = false,
+  showDelete = false,
+  textItem = null,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  showLabelTag = true
+) {
+  const viewport = answerSheetEditor.viewport;
+  const rect = normalizeAnswerSheetRect(imageRect);
+  if (!viewport || !rect) {
+    return;
+  }
+  const canvasRect = answerSheetImageRectToCanvasRect(rect);
+  if (!canvasRect) {
+    return;
+  }
+
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = fillColor;
+  answerSheetCtx.strokeStyle = strokeColor;
+  answerSheetCtx.lineWidth = selected ? 3 : 2;
+  answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  if (selected) {
+    answerSheetCtx.strokeStyle = ANSWER_SHEET_SELECTION_OUTLINE;
+    answerSheetCtx.lineWidth = 1.6;
+    answerSheetCtx.strokeRect(canvasRect.x - 2, canvasRect.y - 2, canvasRect.width + 4, canvasRect.height + 4);
+  }
+
+  if (showLabelTag && label) {
+    answerSheetCtx.font = '600 10px "IBM Plex Mono", monospace';
+    answerSheetCtx.textBaseline = "top";
+    const tagPaddingX = 4;
+    const tagPaddingY = 2;
+    const tagWidth = answerSheetCtx.measureText(label).width + tagPaddingX * 2;
+    const tagHeight = 14;
+    answerSheetCtx.fillStyle = strokeColor;
+    answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, tagWidth, tagHeight);
+    answerSheetCtx.fillStyle = "#fff";
+    answerSheetCtx.fillText(label, canvasRect.x + tagPaddingX, canvasRect.y + tagPaddingY);
+  }
+  drawAnswerSheetItemText(textItem, canvasRect, answerSheetFontFamily, answerSheetFontWeight, answerSheetTextColor);
+  answerSheetCtx.restore();
+  if (showHandles) {
+    drawAnswerSheetResizeHandles(canvasRect, strokeColor);
+  }
+  if (showDelete) {
+    drawAnswerSheetDeleteHandle(canvasRect);
+  }
+}
+
+function drawAnswerSheetCheckboxRect(
+  checkbox,
+  _checkboxIndex = 0,
+  selected = false,
+  showDelete = false,
+  checked = false,
+  options = {}
+) {
+  const viewport = answerSheetEditor.viewport;
+  const rawRect = normalizeAnswerSheetItemRect(checkbox && checkbox.rect);
+  if (!viewport || !rawRect) {
+    return;
+  }
+  const rect = normalizeAnswerSheetItemRect({
+    x: rawRect.x,
+    y: rawRect.y,
+    width: ANSWER_SHEET_GRID_SNAP,
+    height: ANSWER_SHEET_GRID_SNAP,
+  });
+  const canvasRect = answerSheetImageRectToCanvasRect(rect);
+  if (!canvasRect) {
+    return;
+  }
+  const inTestMode = answerSheetEditor.testMode === true;
+  const outlineColor = inTestMode ? getAnswerSheetTestCheckboxOutlineColor(checkbox) : ANSWER_SHEET_CHECKBOX_COLOR;
+  const hasResultColor = Boolean(options && typeof options.resultColor === "string" && options.resultColor.trim());
+  const resultColor = hasResultColor ? normalizeAnswerSheetTextColor(options.resultColor) : "";
+  const hoverHighlightEnabled = Boolean(options && options.hoverHighlight);
+  const highlightedOutlineColor =
+    inTestMode && hasResultColor
+      ? resultColor
+      : inTestMode && hoverHighlightEnabled
+      ? getAnswerSheetColorWithBoostedHsvValue(
+          outlineColor,
+          ANSWER_SHEET_TEST_SLOT_CHECKBOX_HOVER_VALUE_BOOST
+        )
+      : outlineColor;
+  const outlineLineWidth = selected ? 2.8 : 2;
+  const textGlowRadius = inTestMode ? getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(checkbox)) : 0;
+  const textGlowOpacity = inTestMode ? getEffectiveAnswerSheetTextGlowOpacity(checkbox) : 0;
+  const hasOutlineGlow = inTestMode && textGlowRadius > 0 && textGlowOpacity > 0;
+  const glowColor = hasOutlineGlow
+    ? getAnswerSheetTextGlowCssColor(highlightedOutlineColor, textGlowOpacity)
+    : "rgba(0, 0, 0, 0)";
+  const innerGlowStrokeWidth = outlineLineWidth + Math.max(0.3, textGlowRadius * 0.15);
+
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = ANSWER_SHEET_CHECKBOX_FILL;
+  answerSheetCtx.strokeStyle = highlightedOutlineColor;
+  answerSheetCtx.lineWidth = outlineLineWidth;
+  if (hasOutlineGlow) {
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+  }
+  answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  if (selected) {
+    answerSheetCtx.shadowColor = "rgba(0, 0, 0, 0)";
+    answerSheetCtx.shadowBlur = 0;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+    answerSheetCtx.strokeStyle = ANSWER_SHEET_SELECTION_OUTLINE;
+    answerSheetCtx.lineWidth = 1.6;
+    answerSheetCtx.strokeRect(canvasRect.x - 2, canvasRect.y - 2, canvasRect.width + 4, canvasRect.height + 4);
+  }
+  answerSheetCtx.restore();
+  if (hasOutlineGlow) {
+    answerSheetCtx.save();
+    answerSheetCtx.beginPath();
+    answerSheetCtx.rect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+    answerSheetCtx.clip();
+    answerSheetCtx.strokeStyle = highlightedOutlineColor;
+    answerSheetCtx.lineWidth = innerGlowStrokeWidth;
+    answerSheetCtx.shadowColor = glowColor;
+    answerSheetCtx.shadowBlur = textGlowRadius;
+    answerSheetCtx.shadowOffsetX = 0;
+    answerSheetCtx.shadowOffsetY = 0;
+    answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+    answerSheetCtx.restore();
+  }
+  if (checked) {
+    answerSheetCtx.save();
+    const minSide = Math.min(canvasRect.width, canvasRect.height);
+    const inset = Math.max(1.2, minSide * 0.2);
+    const checkmarkColor = inTestMode ? highlightedOutlineColor : ANSWER_SHEET_CHECKBOX_CHECK_COLOR;
+    answerSheetCtx.strokeStyle = checkmarkColor;
+    answerSheetCtx.lineWidth = Math.max(1.6, minSide * 0.16);
+    answerSheetCtx.lineCap = "round";
+    answerSheetCtx.lineJoin = "round";
+    if (inTestMode && textGlowRadius > 0 && textGlowOpacity > 0) {
+      answerSheetCtx.shadowColor = getAnswerSheetTextGlowCssColor(checkmarkColor, textGlowOpacity);
+      answerSheetCtx.shadowBlur = textGlowRadius;
+      answerSheetCtx.shadowOffsetX = 0;
+      answerSheetCtx.shadowOffsetY = 0;
+    }
+    answerSheetCtx.beginPath();
+    answerSheetCtx.moveTo(canvasRect.x + inset, canvasRect.y + canvasRect.height * 0.56);
+    answerSheetCtx.lineTo(canvasRect.x + canvasRect.width * 0.42, canvasRect.y + canvasRect.height - inset);
+    answerSheetCtx.lineTo(canvasRect.x + canvasRect.width - inset, canvasRect.y + inset);
+    answerSheetCtx.stroke();
+    answerSheetCtx.restore();
+  }
+  if (showDelete) {
+    drawAnswerSheetDeleteHandle(canvasRect);
+  }
+}
+
+function getAnswerSheetGroupBoxSelectIconRect(imageRect) {
+  const rect = normalizeAnswerSheetRect(imageRect);
+  if (!rect) {
+    return null;
+  }
+  const baseIconSize = clamp(
+    Math.min(rect.width, rect.height) * 0.25,
+    ANSWER_SHEET_GRID_SNAP,
+    Math.min(ANSWER_SHEET_GROUPBOX_SELECT_ICON_MAX_UNITS, Math.min(rect.width, rect.height))
+  );
+  const iconSize = Math.max(0.5, baseIconSize * ANSWER_SHEET_GROUPBOX_SELECT_ICON_SCALE);
+  return {
+    x: rect.x + rect.width - iconSize,
+    y: rect.y + rect.height - iconSize,
+    width: iconSize,
+    height: iconSize,
+  };
+}
+
+function isPointOnAnswerSheetGroupBoxSelectIcon(imagePoint, imageRect) {
+  const iconRect = getAnswerSheetGroupBoxSelectIconRect(imageRect);
+  if (
+    !iconRect ||
+    !imagePoint ||
+    !Number.isFinite(iconRect.x) ||
+    !Number.isFinite(iconRect.y) ||
+    !Number.isFinite(iconRect.width) ||
+    !Number.isFinite(iconRect.height)
+  ) {
+    return false;
+  }
+  return (
+    imagePoint.x >= iconRect.x &&
+    imagePoint.x <= iconRect.x + iconRect.width &&
+    imagePoint.y >= iconRect.y &&
+    imagePoint.y <= iconRect.y + iconRect.height
+  );
+}
+
+function drawAnswerSheetGroupBoxSelectIcon(groupBox, selected = false) {
+  if (answerSheetEditor.testMode) {
+    return;
+  }
+  const iconRect = getAnswerSheetGroupBoxSelectIconRect(groupBox && groupBox.rect);
+  const viewport = answerSheetEditor.viewport;
+  if (
+    !viewport ||
+    !iconRect ||
+    !Number.isFinite(iconRect.x) ||
+    !Number.isFinite(iconRect.y) ||
+    !Number.isFinite(iconRect.width) ||
+    !Number.isFinite(iconRect.height)
+  ) {
+    return;
+  }
+  const canvasRect = {
+    x: viewport.drawX + iconRect.x * viewport.scale,
+    y: viewport.drawY + iconRect.y * viewport.scale,
+    width: iconRect.width * viewport.scale,
+    height: iconRect.height * viewport.scale,
+  };
+  const minSide = Math.min(canvasRect.width, canvasRect.height);
+  const glyphPad = Math.max(0.4, minSide * 0.04);
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = selected ? ANSWER_SHEET_GROUPBOX_COLOR : "#ffffff";
+  answerSheetCtx.strokeStyle = ANSWER_SHEET_GROUPBOX_COLOR;
+  answerSheetCtx.lineWidth = 1.6;
+  answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  answerSheetCtx.strokeStyle = selected ? "#ffffff" : ANSWER_SHEET_GROUPBOX_COLOR;
+  answerSheetCtx.lineWidth = Math.max(1, minSide * 0.12);
+  answerSheetCtx.beginPath();
+  answerSheetCtx.moveTo(canvasRect.x + glyphPad, canvasRect.y + glyphPad);
+  answerSheetCtx.lineTo(canvasRect.x + canvasRect.width - glyphPad, canvasRect.y + canvasRect.height - glyphPad);
+  answerSheetCtx.moveTo(canvasRect.x + canvasRect.width - glyphPad, canvasRect.y + glyphPad);
+  answerSheetCtx.lineTo(canvasRect.x + glyphPad, canvasRect.y + canvasRect.height - glyphPad);
+  answerSheetCtx.stroke();
+  answerSheetCtx.restore();
+}
+
+function toAnswerSheetImageSpace(event, options = {}) {
+  const viewport = answerSheetEditor.viewport;
+  if (!viewport) {
+    return null;
+  }
+  const allowOutside = Boolean(options.allowOutside);
+  const point = getCanvasPoint(event, elements.answerSheetCanvas);
+  const isOutsideImage =
+    point.x < viewport.drawX ||
+    point.x > viewport.drawX + viewport.drawWidth ||
+    point.y < viewport.drawY ||
+    point.y > viewport.drawY + viewport.drawHeight;
+  if (!allowOutside && isOutsideImage) {
+    return null;
+  }
+  return {
+    x: clamp((point.x - viewport.drawX) / viewport.scale, 0, viewport.imageWidth),
+    y: clamp((point.y - viewport.drawY) / viewport.scale, 0, viewport.imageHeight),
+  };
+}
+
+function handleAnswerSheetPointerDown(event) {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  if (event.button !== 0 && event.button !== 2) {
+    return;
+  }
+  if (answerSheetEditor.editingTokenId) {
+    finishAnswerSheetTokenInlineEdit({ commit: true });
+  }
+
+  const panRequested = event.button === 2;
+  if (panRequested) {
+    const point = getCanvasPoint(event, elements.answerSheetCanvas);
+    answerSheetEditor.panning = true;
+    answerSheetEditor.moving = false;
+    answerSheetEditor.moveStartX = 0;
+    answerSheetEditor.moveStartY = 0;
+    answerSheetEditor.moveStartRects = null;
+    answerSheetEditor.moveDirty = false;
+    answerSheetEditor.moveStartItemType = null;
+    answerSheetEditor.moveStartItemId = "";
+    answerSheetEditor.drawing = false;
+    answerSheetEditor.draftRect = null;
+    answerSheetEditor.panStartX = point.x;
+    answerSheetEditor.panStartY = point.y;
+    answerSheetEditor.panOriginX = answerSheetEditor.panX;
+    answerSheetEditor.panOriginY = answerSheetEditor.panY;
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    event.preventDefault();
+    return;
+  }
+
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  if (!answerSheet) {
+    return;
+  }
+  const drawMode = answerSheetEditor.drawMode;
+  const canDrawRects =
+    drawMode === ANSWER_SHEET_DRAW_MODE_SLOT ||
+    drawMode === ANSWER_SHEET_DRAW_MODE_TOKEN ||
+    drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX ||
+    drawMode === ANSWER_SHEET_DRAW_MODE_LABEL ||
+    drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX;
+  const canvasPoint = getCanvasPoint(event, elements.answerSheetCanvas);
+  const imagePoint = toAnswerSheetImageSpace(event);
+  if (!imagePoint) {
+    return;
+  }
+  const snappedImagePoint = snapAnswerSheetPointToGrid(imagePoint);
+  if (!snappedImagePoint) {
+    return;
+  }
+
+  if (answerSheetEditor.testMode) {
+    if (event.button === 0 && isPointInsideAnswerSheetTestResultsButton(canvasPoint)) {
+      if (!answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
+        answerSheetEditor.testState = createAnswerSheetEditorTestState();
+      }
+      answerSheetEditor.testState.showResults = !Boolean(answerSheetEditor.testState.showResults);
+      answerSheetEditor.testState.hoveredTokenId = "";
+      answerSheetEditor.testState.hoveredCheckboxId = "";
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      event.preventDefault();
+      return;
+    }
+    const startedTokenDrag = beginAnswerSheetTestTokenDrag(answerSheet, imagePoint);
+    if (!startedTokenDrag) {
+      const checkbox = findAnswerSheetTestCheckboxAtImagePoint(answerSheet, imagePoint);
+      if (checkbox) {
+        toggleAnswerSheetTestCheckbox(answerSheet, checkbox.id);
+      }
+      if (answerSheetEditor.testState && typeof answerSheetEditor.testState === "object") {
+        answerSheetEditor.testState.hoveredTokenId = "";
+        answerSheetEditor.testState.hoveredCheckboxId = checkbox ? checkbox.id : "";
+      }
+    }
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    event.preventDefault();
+    return;
+  }
+
+  if (answerSheetEditor.showAnswerPairsMode) {
+    const clickedItem = findAnswerSheetItemAtImagePoint(answerSheet, imagePoint);
+    if (clickedItem) {
+      const pair = getAnswerSheetCorrectPairForItem(answerSheet, clickedItem.itemType, clickedItem.item.id);
+      answerSheetEditor.hoveredAnswerPairSlotId = pair ? pair.slot.id : "";
+    } else {
+      answerSheetEditor.hoveredAnswerPairSlotId = "";
+    }
+    drawAnswerSheetCanvas();
+    event.preventDefault();
+    return;
+  }
+
+  if (answerSheetEditor.selectGroupMode) {
+    const clickedItem = findAnswerSheetItemAtImagePoint(answerSheet, imagePoint);
+    if (clickedItem) {
+      const group = getAnswerSheetGroupForItem(answerSheet, clickedItem.itemType, clickedItem.item.id);
+      const checkboxGroup = getAnswerSheetCheckboxGroupForItem(answerSheet, clickedItem.itemType, clickedItem.item.id);
+      if (group) {
+        applyAnswerSheetGroupSelection(answerSheet, group.id);
+        answerSheetEditor.hoveredGroupId = group.id;
+        answerSheetEditor.hoveredCheckboxGroupId = "";
+      } else if (checkboxGroup) {
+        applyAnswerSheetCheckboxGroupSelection(answerSheet, checkboxGroup.id);
+        answerSheetEditor.hoveredGroupId = "";
+        answerSheetEditor.hoveredCheckboxGroupId = checkboxGroup.id;
+      } else {
+        answerSheetEditor.hoveredGroupId = "";
+        answerSheetEditor.hoveredCheckboxGroupId = "";
+        answerSheetEditor.selectedGroupId = "";
+        answerSheetEditor.selectedCheckboxGroupId = "";
+      }
+    } else {
+      answerSheetEditor.hoveredGroupId = "";
+      answerSheetEditor.hoveredCheckboxGroupId = "";
+    }
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    event.preventDefault();
+    return;
+  }
+
+  const singleSelection = getSingleAnswerSheetSelectionDescriptor(answerSheet);
+  if (singleSelection) {
+    const deleteRequested = isPointOnAnswerSheetDeleteHandle(canvasPoint, singleSelection.item.rect);
+    if (deleteRequested) {
+      const itemLabel =
+        singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_SLOT
+          ? "answer slot"
+          : singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_TOKEN
+          ? "answer token"
+          : singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX
+          ? "checkbox"
+          : singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_LABEL
+          ? "text label"
+          : singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+          ? "group box"
+          : "overlay image";
+      const accepted = window.confirm(`Delete this ${itemLabel}?`);
+      if (accepted) {
+        const items = getAnswerSheetItemsForMode(answerSheet, singleSelection.itemType);
+        const nextItems = items.filter((item) => item.id !== singleSelection.item.id);
+        if (singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+          answerSheet.slots = nextItems;
+        } else if (singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+          answerSheet.tokens = nextItems;
+        } else if (singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+          answerSheet.checkboxes = nextItems;
+        } else if (singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_LABEL) {
+          answerSheet.labels = nextItems;
+        } else if (singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+          answerSheet.groupBoxes = nextItems;
+        } else if (singleSelection.itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE) {
+          answerSheet.placedImages = nextItems;
+        }
+        setAnswerSheetSingleSelection(singleSelection.itemType, "", { clearOther: false });
+        pruneAnswerSheetLinks(answerSheet);
+        saveState();
+        renderLevelAnswerSheetPanel();
+        renderAnswerSheetEditorPanels();
+        drawAnswerSheetCanvas();
+      }
+      event.preventDefault();
+      return;
+    }
+
+    const corner =
+      singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX
+        ? null
+        : findAnswerSheetResizeHandleAtCanvasPoint(
+            canvasPoint,
+            singleSelection.item.rect,
+            singleSelection.itemType
+          );
+    if (corner) {
+      answerSheetEditor.resizing = true;
+      answerSheetEditor.resizeTargetType = singleSelection.itemType;
+      answerSheetEditor.resizeTargetId = singleSelection.item.id;
+      answerSheetEditor.resizeCorner = corner;
+      answerSheetEditor.resizeStartRect =
+        singleSelection.itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE ||
+        singleSelection.itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+          ? normalizeAnswerSheetRect(singleSelection.item.rect)
+          : normalizeAnswerSheetItemRect(singleSelection.item.rect);
+      answerSheetEditor.resizeDirty = false;
+      answerSheetEditor.moving = false;
+      answerSheetEditor.moveStartX = 0;
+      answerSheetEditor.moveStartY = 0;
+      answerSheetEditor.moveStartRects = null;
+      answerSheetEditor.moveDirty = false;
+      answerSheetEditor.moveStartItemType = null;
+      answerSheetEditor.moveStartItemId = "";
+      answerSheetEditor.drawing = false;
+      answerSheetEditor.draftRect = null;
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      event.preventDefault();
+      return;
+    }
+  }
+
+  const clickedItem = findAnswerSheetItemAtImagePoint(answerSheet, imagePoint, {
+    allowSelectedGroupBoxBody: true,
+  });
+  if (clickedItem) {
+    if (event.shiftKey) {
+      toggleAnswerSheetSelection(clickedItem.itemType, clickedItem.item.id);
+      renderAnswerSheetEditorPanels();
+      drawAnswerSheetCanvas();
+      event.preventDefault();
+      return;
+    }
+
+    const clickedIsSelected =
+      (clickedItem.itemType === ANSWER_SHEET_DRAW_MODE_SLOT &&
+        answerSheetEditor.selectedSlotIds.includes(clickedItem.item.id)) ||
+      (clickedItem.itemType === ANSWER_SHEET_DRAW_MODE_TOKEN &&
+        answerSheetEditor.selectedTokenIds.includes(clickedItem.item.id)) ||
+      (clickedItem.itemType === ANSWER_SHEET_DRAW_MODE_CHECKBOX &&
+        answerSheetEditor.selectedCheckboxIds.includes(clickedItem.item.id)) ||
+      (clickedItem.itemType === ANSWER_SHEET_DRAW_MODE_LABEL &&
+        answerSheetEditor.selectedLabelIds.includes(clickedItem.item.id)) ||
+      (clickedItem.itemType === ANSWER_SHEET_DRAW_MODE_GROUPBOX &&
+        answerSheetEditor.selectedGroupBoxIds.includes(clickedItem.item.id)) ||
+      (clickedItem.itemType === ANSWER_SHEET_ITEM_TYPE_IMAGE &&
+        answerSheetEditor.selectedPlacedImageIds.includes(clickedItem.item.id));
+    if (!clickedIsSelected) {
+      setAnswerSheetSingleSelection(clickedItem.itemType, clickedItem.item.id, { clearOther: true });
+    }
+    answerSheetEditor.moveStartItemType = clickedItem.itemType;
+    answerSheetEditor.moveStartItemId = clickedItem.item.id;
+    const startedMove = beginAnswerSheetSelectionMove(answerSheet, snappedImagePoint);
+    if (startedMove) {
+      renderAnswerSheetEditorPanels();
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      event.preventDefault();
+      return;
+    }
+    answerSheetEditor.moveStartItemType = null;
+    answerSheetEditor.moveStartItemId = "";
+
+    if (!clickedIsSelected) {
+      renderAnswerSheetEditorPanels();
+      drawAnswerSheetCanvas();
+      event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    return;
+  }
+
+  answerSheetEditor.moving = false;
+  answerSheetEditor.moveStartX = 0;
+  answerSheetEditor.moveStartY = 0;
+  answerSheetEditor.moveStartRects = null;
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.moveStartItemType = null;
+  answerSheetEditor.moveStartItemId = "";
+
+  if (!canDrawRects) {
+    answerSheetEditor.groupSelecting = true;
+    answerSheetEditor.groupSelectStartX = snappedImagePoint.x;
+    answerSheetEditor.groupSelectStartY = snappedImagePoint.y;
+    answerSheetEditor.groupSelectAppend = Boolean(event.shiftKey);
+    answerSheetEditor.groupSelectRect = { x: snappedImagePoint.x, y: snappedImagePoint.y, width: 1, height: 1 };
+    answerSheetEditor.drawing = false;
+    answerSheetEditor.resizing = false;
+    answerSheetEditor.resizeTargetType = null;
+    answerSheetEditor.resizeTargetId = null;
+    answerSheetEditor.resizeCorner = null;
+    answerSheetEditor.resizeStartRect = null;
+    answerSheetEditor.resizeDirty = false;
+    answerSheetEditor.draftRect = null;
+    drawAnswerSheetCanvas();
+    event.preventDefault();
+    return;
+  }
+
+  if (event.shiftKey) {
+    answerSheetEditor.groupSelecting = true;
+    answerSheetEditor.groupSelectStartX = snappedImagePoint.x;
+    answerSheetEditor.groupSelectStartY = snappedImagePoint.y;
+    answerSheetEditor.groupSelectAppend = true;
+    answerSheetEditor.groupSelectRect = { x: snappedImagePoint.x, y: snappedImagePoint.y, width: 1, height: 1 };
+    answerSheetEditor.drawing = false;
+    answerSheetEditor.resizing = false;
+    answerSheetEditor.resizeTargetType = null;
+    answerSheetEditor.resizeTargetId = null;
+    answerSheetEditor.resizeCorner = null;
+    answerSheetEditor.resizeStartRect = null;
+    answerSheetEditor.resizeDirty = false;
+    answerSheetEditor.draftRect = null;
+    drawAnswerSheetCanvas();
+    event.preventDefault();
+    return;
+  }
+
+  answerSheetEditor.panning = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.resizeTargetType = null;
+  answerSheetEditor.resizeTargetId = null;
+  answerSheetEditor.resizeCorner = null;
+  answerSheetEditor.resizeStartRect = null;
+  answerSheetEditor.resizeDirty = false;
+  answerSheetEditor.moving = false;
+  answerSheetEditor.moveStartX = 0;
+  answerSheetEditor.moveStartY = 0;
+  answerSheetEditor.moveStartRects = null;
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.moveStartItemType = null;
+  answerSheetEditor.moveStartItemId = "";
+  answerSheetEditor.drawing = true;
+  answerSheetEditor.startX = snappedImagePoint.x;
+  answerSheetEditor.startY = snappedImagePoint.y;
+  answerSheetEditor.draftRect = {
+    x: snappedImagePoint.x,
+    y: snappedImagePoint.y,
+    width: ANSWER_SHEET_GRID_SNAP,
+    height: ANSWER_SHEET_GRID_SNAP,
+  };
+  drawAnswerSheetCanvas();
+  setAnswerSheetEditorHint();
+  event.preventDefault();
+}
+
+function handleAnswerSheetPointerMove(event) {
+  if (answerSheetEditor.panning) {
+    const point = getCanvasPoint(event, elements.answerSheetCanvas);
+    const dx = point.x - answerSheetEditor.panStartX;
+    const dy = point.y - answerSheetEditor.panStartY;
+    answerSheetEditor.panX = answerSheetEditor.panOriginX + dx;
+    answerSheetEditor.panY = answerSheetEditor.panOriginY + dy;
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    event.preventDefault();
+    return;
+  }
+
+  if (answerSheetEditor.testMode) {
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    if (!answerSheet) {
+      return;
+    }
+    syncAnswerSheetTestState(answerSheet);
+    const testState = answerSheetEditor.testState;
+    if (testState.draggingTokenId) {
+      const imagePoint = toAnswerSheetImageSpace(event, { allowOutside: true });
+      if (!imagePoint) {
+        return;
+      }
+      const moved = moveAnswerSheetTestTokenDrag(answerSheet, imagePoint);
+      if (moved) {
+        drawAnswerSheetCanvas();
+        setAnswerSheetEditorHint();
+        event.preventDefault();
+      }
+      return;
+    }
+    const imagePoint = toAnswerSheetImageSpace(event);
+    const hoveredToken = imagePoint ? findAnswerSheetTestTokenAtImagePoint(answerSheet, imagePoint) : null;
+    const hoveredCheckbox = hoveredToken ? null : imagePoint ? findAnswerSheetTestCheckboxAtImagePoint(answerSheet, imagePoint) : null;
+    const nextHoveredTokenId = hoveredToken ? hoveredToken.id : "";
+    const nextHoveredCheckboxId = hoveredCheckbox ? hoveredCheckbox.id : "";
+    if (nextHoveredTokenId !== testState.hoveredTokenId || nextHoveredCheckboxId !== testState.hoveredCheckboxId) {
+      testState.hoveredTokenId = nextHoveredTokenId;
+      testState.hoveredCheckboxId = nextHoveredCheckboxId;
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (answerSheetEditor.moving) {
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    const imagePoint = toAnswerSheetImageSpace(event, { allowOutside: true });
+    if (!answerSheet || !imagePoint) {
+      return;
+    }
+    const moved = moveAnswerSheetSelection(answerSheet, imagePoint);
+    if (moved) {
+      drawAnswerSheetCanvas();
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (answerSheetEditor.groupSelecting) {
+    const imagePoint = toAnswerSheetImageSpace(event, { allowOutside: true });
+    if (!imagePoint) {
+      return;
+    }
+    const snappedPoint = snapAnswerSheetPointToGrid(imagePoint);
+    if (!snappedPoint) {
+      return;
+    }
+    answerSheetEditor.groupSelectRect = normalizeAnswerSheetRect(
+      buildRectFromPoints(
+        answerSheetEditor.groupSelectStartX,
+        answerSheetEditor.groupSelectStartY,
+        snappedPoint.x,
+        snappedPoint.y
+      )
+    );
+    drawAnswerSheetCanvas();
+    event.preventDefault();
+    return;
+  }
+
+  if (answerSheetEditor.resizing) {
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    const imagePoint = toAnswerSheetImageSpace(event, { allowOutside: true });
+    if (!answerSheet || !imagePoint) {
+      return;
+    }
+    const items = getAnswerSheetItemsForMode(answerSheet, answerSheetEditor.resizeTargetType);
+    const target = items.find((item) => item.id === answerSheetEditor.resizeTargetId);
+    if (!target) {
+      return;
+    }
+    const nextRect = getResizedAnswerSheetRect(
+      answerSheetEditor.resizeStartRect,
+      answerSheetEditor.resizeCorner,
+      imagePoint,
+      answerSheetEditor.resizeTargetType,
+      target
+    );
+    const viewport = answerSheetEditor.viewport;
+    const imageWidth = viewport ? viewport.imageWidth : answerSheet.width;
+    const imageHeight = viewport ? viewport.imageHeight : answerSheet.height;
+    const clampedRect = clampAnswerSheetRectToImageBounds(nextRect, imageWidth, imageHeight);
+    if (!clampedRect) {
+      return;
+    }
+    const normalizedItemRect =
+      answerSheetEditor.resizeTargetType === ANSWER_SHEET_ITEM_TYPE_IMAGE ||
+      answerSheetEditor.resizeTargetType === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+        ? normalizeAnswerSheetRect(clampedRect)
+        : normalizeAnswerSheetItemRect(clampedRect);
+    if (!normalizedItemRect) {
+      return;
+    }
+    target.rect = normalizedItemRect;
+    answerSheetEditor.resizeDirty = true;
+    drawAnswerSheetCanvas();
+    event.preventDefault();
+    return;
+  }
+
+  if (answerSheetEditor.showAnswerPairsMode && !answerSheetEditor.drawing) {
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    let nextHoveredPairSlotId = "";
+    if (answerSheet) {
+      const imagePoint = toAnswerSheetImageSpace(event);
+      if (imagePoint) {
+        const hoveredItem = findAnswerSheetItemAtImagePoint(answerSheet, imagePoint);
+        if (hoveredItem) {
+          const pair = getAnswerSheetCorrectPairForItem(answerSheet, hoveredItem.itemType, hoveredItem.item.id);
+          nextHoveredPairSlotId = pair ? pair.slot.id : "";
+        }
+      }
+    }
+    if (nextHoveredPairSlotId !== answerSheetEditor.hoveredAnswerPairSlotId) {
+      answerSheetEditor.hoveredAnswerPairSlotId = nextHoveredPairSlotId;
+      drawAnswerSheetCanvas();
+    }
+    return;
+  }
+
+  if (answerSheetEditor.selectGroupMode && !answerSheetEditor.drawing) {
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    let nextHoveredGroupId = "";
+    let nextHoveredCheckboxGroupId = "";
+    if (answerSheet) {
+      const imagePoint = toAnswerSheetImageSpace(event);
+      if (imagePoint) {
+        const hoveredItem = findAnswerSheetItemAtImagePoint(answerSheet, imagePoint);
+        if (hoveredItem) {
+          const group = getAnswerSheetGroupForItem(answerSheet, hoveredItem.itemType, hoveredItem.item.id);
+          if (group) {
+            nextHoveredGroupId = group.id;
+          } else {
+            const checkboxGroup = getAnswerSheetCheckboxGroupForItem(answerSheet, hoveredItem.itemType, hoveredItem.item.id);
+            nextHoveredCheckboxGroupId = checkboxGroup ? checkboxGroup.id : "";
+          }
+        }
+      }
+    }
+    if (
+      nextHoveredGroupId !== answerSheetEditor.hoveredGroupId ||
+      nextHoveredCheckboxGroupId !== answerSheetEditor.hoveredCheckboxGroupId
+    ) {
+      answerSheetEditor.hoveredGroupId = nextHoveredGroupId;
+      answerSheetEditor.hoveredCheckboxGroupId = nextHoveredCheckboxGroupId;
+      drawAnswerSheetCanvas();
+    }
+    return;
+  }
+
+  if (!answerSheetEditor.drawing) {
+    return;
+  }
+  const imagePoint = toAnswerSheetImageSpace(event, { allowOutside: true });
+  if (!imagePoint) {
+    return;
+  }
+  const snappedPoint = snapAnswerSheetPointToGrid(imagePoint);
+  if (!snappedPoint) {
+    return;
+  }
+  if (
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_SLOT ||
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_TOKEN ||
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX ||
+    answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_LABEL
+  ) {
+    const startX = answerSheetEditor.startX;
+    const startY = answerSheetEditor.startY;
+    const leftX = Math.min(startX, snappedPoint.x);
+    const rightX = Math.max(startX, snappedPoint.x);
+    if (answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+      answerSheetEditor.draftRect = normalizeAnswerSheetItemRect({
+        x: startX,
+        y: startY,
+        width: ANSWER_SHEET_GRID_SNAP,
+        height: ANSWER_SHEET_GRID_SNAP,
+      });
+    } else {
+      answerSheetEditor.draftRect = normalizeAnswerSheetItemRect({
+        x: leftX,
+        y: startY,
+        width: Math.max(ANSWER_SHEET_GRID_SNAP, rightX - leftX),
+        height: ANSWER_SHEET_GRID_SNAP,
+      });
+    }
+  } else {
+    answerSheetEditor.draftRect = normalizeAnswerSheetRect(
+      buildRectFromPoints(
+        answerSheetEditor.startX,
+        answerSheetEditor.startY,
+        snappedPoint.x,
+        snappedPoint.y
+      )
+    );
+  }
+  drawAnswerSheetCanvas();
+  setAnswerSheetEditorHint();
+  event.preventDefault();
+}
+
+function handleAnswerSheetPointerUp(event) {
+  if (event && event.type === "mouseleave") {
+    let shouldRedraw = false;
+    if (
+      answerSheetEditor.selectGroupMode &&
+      (answerSheetEditor.hoveredGroupId || answerSheetEditor.hoveredCheckboxGroupId)
+    ) {
+      answerSheetEditor.hoveredGroupId = "";
+      answerSheetEditor.hoveredCheckboxGroupId = "";
+      shouldRedraw = true;
+    }
+    if (answerSheetEditor.showAnswerPairsMode && answerSheetEditor.hoveredAnswerPairSlotId) {
+      answerSheetEditor.hoveredAnswerPairSlotId = "";
+      shouldRedraw = true;
+    }
+    if (shouldRedraw) {
+      drawAnswerSheetCanvas();
+    }
+  }
+
+  if (answerSheetEditor.testMode) {
+    if (answerSheetEditor.panning) {
+      answerSheetEditor.panning = false;
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      if (event) {
+        event.preventDefault();
+      }
+      return;
+    }
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    const imagePoint = event && event.type !== "mouseleave" ? toAnswerSheetImageSpace(event) : null;
+    if (answerSheet) {
+      endAnswerSheetTestTokenDrag(answerSheet, imagePoint);
+      syncAnswerSheetTestState(answerSheet);
+      const testState = answerSheetEditor.testState;
+      if (event && event.type === "mouseleave") {
+        testState.hoveredTokenId = "";
+        testState.hoveredCheckboxId = "";
+      } else {
+        const hoveredToken = imagePoint ? findAnswerSheetTestTokenAtImagePoint(answerSheet, imagePoint) : null;
+        const hoveredCheckbox = hoveredToken
+          ? null
+          : imagePoint
+          ? findAnswerSheetTestCheckboxAtImagePoint(answerSheet, imagePoint)
+          : null;
+        testState.hoveredTokenId = hoveredToken ? hoveredToken.id : "";
+        testState.hoveredCheckboxId = hoveredCheckbox ? hoveredCheckbox.id : "";
+      }
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+    }
+    if (event) {
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (answerSheetEditor.panning) {
+    answerSheetEditor.panning = false;
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    if (event) {
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (answerSheetEditor.moving) {
+    const moveStartedFromType = answerSheetEditor.moveStartItemType;
+    const moveStartedFromId = answerSheetEditor.moveStartItemId;
+    const movedSelection = answerSheetEditor.moveDirty;
+    answerSheetEditor.moving = false;
+    answerSheetEditor.moveStartX = 0;
+    answerSheetEditor.moveStartY = 0;
+    answerSheetEditor.moveStartRects = null;
+    answerSheetEditor.moveStartItemType = null;
+    answerSheetEditor.moveStartItemId = "";
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    if (movedSelection && answerSheet) {
+      pruneAnswerSheetLinks(answerSheet);
+      saveState();
+      renderLevelAnswerSheetPanel();
+      renderAnswerSheetEditorPanels();
+    }
+    answerSheetEditor.moveDirty = false;
+    const shouldStartTokenInlineEdit =
+      !movedSelection &&
+      moveStartedFromType === ANSWER_SHEET_DRAW_MODE_TOKEN &&
+      moveStartedFromId &&
+      answerSheet &&
+      (!event || event.type !== "mouseleave") &&
+      answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_NONE &&
+      answerSheetEditor.selectedSlotIds.length === 0 &&
+      answerSheetEditor.selectedTokenIds.length === 1 &&
+      answerSheetEditor.selectedCheckboxIds.length === 0 &&
+      answerSheetEditor.selectedLabelIds.length === 0 &&
+      answerSheetEditor.selectedGroupBoxIds.length === 0 &&
+      answerSheetEditor.selectedPlacedImageIds.length === 0 &&
+      answerSheetEditor.selectedTokenIds[0] === moveStartedFromId;
+    const shouldStartLabelInlineEdit =
+      !movedSelection &&
+      moveStartedFromType === ANSWER_SHEET_DRAW_MODE_LABEL &&
+      moveStartedFromId &&
+      answerSheet &&
+      (!event || event.type !== "mouseleave") &&
+      answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_NONE &&
+      answerSheetEditor.selectedSlotIds.length === 0 &&
+      answerSheetEditor.selectedTokenIds.length === 0 &&
+      answerSheetEditor.selectedCheckboxIds.length === 0 &&
+      answerSheetEditor.selectedLabelIds.length === 1 &&
+      answerSheetEditor.selectedGroupBoxIds.length === 0 &&
+      answerSheetEditor.selectedPlacedImageIds.length === 0 &&
+      answerSheetEditor.selectedLabelIds[0] === moveStartedFromId;
+    const shouldStartGroupBoxInlineEdit =
+      !movedSelection &&
+      moveStartedFromType === ANSWER_SHEET_DRAW_MODE_GROUPBOX &&
+      moveStartedFromId &&
+      answerSheet &&
+      (!event || event.type !== "mouseleave") &&
+      answerSheetEditor.drawMode === ANSWER_SHEET_DRAW_MODE_NONE &&
+      answerSheetEditor.selectedSlotIds.length === 0 &&
+      answerSheetEditor.selectedTokenIds.length === 0 &&
+      answerSheetEditor.selectedCheckboxIds.length === 0 &&
+      answerSheetEditor.selectedLabelIds.length === 0 &&
+      answerSheetEditor.selectedGroupBoxIds.length === 1 &&
+      answerSheetEditor.selectedPlacedImageIds.length === 0 &&
+      answerSheetEditor.selectedGroupBoxIds[0] === moveStartedFromId;
+    const shouldStartInlineEdit =
+      shouldStartTokenInlineEdit || shouldStartLabelInlineEdit || shouldStartGroupBoxInlineEdit;
+    if (shouldStartInlineEdit) {
+      const started = beginAnswerSheetTokenInlineEdit(moveStartedFromId, moveStartedFromType);
+      if (started) {
+        if (event) {
+          event.preventDefault();
+        }
+        return;
+      }
+    }
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    if (event) {
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (answerSheetEditor.groupSelecting) {
+    answerSheetEditor.groupSelecting = false;
+    const level = getAnswerSheetEditorLevel();
+    const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+    const selectRect = normalizeAnswerSheetRect(answerSheetEditor.groupSelectRect);
+    answerSheetEditor.groupSelectRect = null;
+    if (answerSheet && selectRect) {
+      const hitSlotIds = answerSheet.slots
+        .filter((slot) => doAnswerSheetRectsIntersect(slot.rect, selectRect))
+        .map((slot) => slot.id);
+      const hitTokenIds = answerSheet.tokens
+        .filter((token) => doAnswerSheetRectsIntersect(token.rect, selectRect))
+        .map((token) => token.id);
+      const hitCheckboxIds = (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [])
+        .filter((checkbox) => doAnswerSheetRectsIntersect(checkbox.rect, selectRect))
+        .map((checkbox) => checkbox.id);
+      const hitLabelIds = (Array.isArray(answerSheet.labels) ? answerSheet.labels : [])
+        .filter((label) => doAnswerSheetRectsIntersect(label.rect, selectRect))
+        .map((label) => label.id);
+        const hitGroupBoxIds = (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [])
+        .filter((groupBox) =>
+          doAnswerSheetRectsIntersect(getAnswerSheetGroupBoxSelectIconRect(groupBox.rect), selectRect)
+        )
+        .map((groupBox) => groupBox.id);
+      const hitPlacedImageIds = (Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [])
+        .filter((placedImage) => doAnswerSheetRectsIntersect(placedImage.rect, selectRect))
+        .map((placedImage) => placedImage.id);
+      if (answerSheetEditor.groupSelectAppend) {
+        answerSheetEditor.selectedSlotIds = normalizeInterfaceImageIdArray([
+          ...answerSheetEditor.selectedSlotIds,
+          ...hitSlotIds,
+        ]);
+        answerSheetEditor.selectedTokenIds = normalizeInterfaceImageIdArray([
+          ...answerSheetEditor.selectedTokenIds,
+          ...hitTokenIds,
+        ]);
+        answerSheetEditor.selectedCheckboxIds = normalizeInterfaceImageIdArray([
+          ...answerSheetEditor.selectedCheckboxIds,
+          ...hitCheckboxIds,
+        ]);
+        answerSheetEditor.selectedLabelIds = normalizeInterfaceImageIdArray([
+          ...answerSheetEditor.selectedLabelIds,
+          ...hitLabelIds,
+        ]);
+        answerSheetEditor.selectedGroupBoxIds = normalizeInterfaceImageIdArray([
+          ...answerSheetEditor.selectedGroupBoxIds,
+          ...hitGroupBoxIds,
+        ]);
+        answerSheetEditor.selectedPlacedImageIds = normalizeInterfaceImageIdArray([
+          ...answerSheetEditor.selectedPlacedImageIds,
+          ...hitPlacedImageIds,
+        ]);
+      } else {
+        answerSheetEditor.selectedSlotIds = hitSlotIds;
+        answerSheetEditor.selectedTokenIds = hitTokenIds;
+        answerSheetEditor.selectedCheckboxIds = hitCheckboxIds;
+        answerSheetEditor.selectedLabelIds = hitLabelIds;
+        answerSheetEditor.selectedGroupBoxIds = hitGroupBoxIds;
+        answerSheetEditor.selectedPlacedImageIds = hitPlacedImageIds;
+      }
+      answerSheetEditor.selectedGroupId = "";
+      answerSheetEditor.selectedCheckboxGroupId = "";
+      answerSheetEditor.groupSelectAppend = false;
+      renderAnswerSheetEditorPanels();
+      drawAnswerSheetCanvas();
+    }
+    answerSheetEditor.groupSelectAppend = false;
+    if (event) {
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (answerSheetEditor.resizing) {
+    answerSheetEditor.resizing = false;
+    answerSheetEditor.resizeTargetType = null;
+    answerSheetEditor.resizeTargetId = null;
+    answerSheetEditor.resizeCorner = null;
+    answerSheetEditor.resizeStartRect = null;
+    if (answerSheetEditor.resizeDirty) {
+      const level = getAnswerSheetEditorLevel();
+      const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+      if (answerSheet) {
+        pruneAnswerSheetLinks(answerSheet);
+        saveState();
+        renderLevelAnswerSheetPanel();
+        renderAnswerSheetEditorPanels();
+      }
+    }
+    answerSheetEditor.resizeDirty = false;
+    drawAnswerSheetCanvas();
+    setAnswerSheetEditorHint();
+    if (event) {
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (!answerSheetEditor.drawing) {
+    return;
+  }
+  answerSheetEditor.drawing = false;
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  const viewport = answerSheetEditor.viewport;
+  const imageWidth = viewport ? viewport.imageWidth : answerSheet ? answerSheet.width : ANSWER_SHEET_DEFAULT_WIDTH;
+  const imageHeight = viewport ? viewport.imageHeight : answerSheet ? answerSheet.height : ANSWER_SHEET_DEFAULT_HEIGHT;
+  const drawMode = answerSheetEditor.drawMode;
+  const normalizedRect =
+    drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX
+      ? normalizeAnswerSheetRect(clampAnswerSheetRectToImageBounds(answerSheetEditor.draftRect, imageWidth, imageHeight))
+      : normalizeAnswerSheetItemRect(clampAnswerSheetRectToImageBounds(answerSheetEditor.draftRect, imageWidth, imageHeight));
+  answerSheetEditor.draftRect = null;
+
+  if (answerSheet && normalizedRect) {
+    const isGroupBoxMode = drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX;
+    const isCheckboxMode = drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX;
+    const shouldUseDefaultSize = isGroupBoxMode
+      ? normalizedRect.width <= ANSWER_SHEET_GRID_SNAP || normalizedRect.height <= ANSWER_SHEET_GRID_SNAP
+      : isCheckboxMode
+      ? true
+      : normalizedRect.width <= ANSWER_SHEET_GRID_SNAP;
+    const baseRect = shouldUseDefaultSize
+      ? createAnswerSheetDefaultRectAtPoint(
+          { x: answerSheetEditor.startX, y: answerSheetEditor.startY },
+          imageWidth,
+          imageHeight,
+          {
+            widthUnits: isGroupBoxMode
+              ? ANSWER_SHEET_GROUPBOX_DEFAULT_WIDTH_UNITS
+              : isCheckboxMode
+              ? ANSWER_SHEET_GRID_SNAP
+              : ANSWER_SHEET_NEW_ITEM_DEFAULT_WIDTH_UNITS,
+            heightUnits: isGroupBoxMode
+              ? ANSWER_SHEET_GROUPBOX_DEFAULT_HEIGHT_UNITS
+              : isCheckboxMode
+              ? ANSWER_SHEET_GRID_SNAP
+              : ANSWER_SHEET_NEW_ITEM_DEFAULT_HEIGHT_UNITS,
+          }
+        )
+      : normalizedRect;
+    const normalizedBaseRect = isGroupBoxMode ? normalizeAnswerSheetRect(baseRect) : normalizeAnswerSheetItemRect(baseRect);
+    if (!normalizedBaseRect) {
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      if (event) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (drawMode === ANSWER_SHEET_DRAW_MODE_SLOT) {
+      const slotId = createId("answer_slot");
+      answerSheet.slots.push({
+        id: slotId,
+        rect: normalizedBaseRect,
+        correctTokenId: "",
+      });
+      setAnswerSheetSingleSelection(ANSWER_SHEET_DRAW_MODE_SLOT, slotId);
+    } else if (drawMode === ANSWER_SHEET_DRAW_MODE_TOKEN) {
+      const tokenId = createId("answer_token");
+      answerSheet.tokens.push({
+        id: tokenId,
+        rect: normalizedBaseRect,
+        text: "",
+      });
+      setAnswerSheetSingleSelection(ANSWER_SHEET_DRAW_MODE_TOKEN, tokenId);
+    } else if (drawMode === ANSWER_SHEET_DRAW_MODE_CHECKBOX) {
+      const checkboxId = createId("answer_checkbox");
+      answerSheet.checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+      answerSheet.checkboxes.push({
+        id: checkboxId,
+        rect: normalizeAnswerSheetItemRect({
+          x: normalizedBaseRect.x,
+          y: normalizedBaseRect.y,
+          width: ANSWER_SHEET_GRID_SNAP,
+          height: ANSWER_SHEET_GRID_SNAP,
+        }),
+      });
+      setAnswerSheetSingleSelection(ANSWER_SHEET_DRAW_MODE_CHECKBOX, checkboxId);
+    } else if (drawMode === ANSWER_SHEET_DRAW_MODE_LABEL) {
+      const labelId = createId("answer_label");
+      answerSheet.labels.push({
+        id: labelId,
+        rect: normalizedBaseRect,
+        text: "Label",
+      });
+      setAnswerSheetSingleSelection(ANSWER_SHEET_DRAW_MODE_LABEL, labelId);
+    } else if (drawMode === ANSWER_SHEET_DRAW_MODE_GROUPBOX) {
+      const groupBoxId = createId("answer_groupbox");
+      answerSheet.groupBoxes = Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+      answerSheet.groupBoxes.push({
+        id: groupBoxId,
+        rect: normalizedBaseRect,
+        text: "Group Box",
+      });
+      setAnswerSheetSingleSelection(ANSWER_SHEET_DRAW_MODE_GROUPBOX, groupBoxId);
+    } else {
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      if (event) {
+        event.preventDefault();
+      }
+      return;
+    }
+    pruneAnswerSheetLinks(answerSheet);
+    saveState();
+    renderLevelAnswerSheetPanel();
+    renderAnswerSheetEditorPanels();
+  }
+
+  drawAnswerSheetCanvas();
+  setAnswerSheetEditorHint();
+  if (event) {
+    event.preventDefault();
+  }
+}
+
+function handleAnswerSlotListClick(event) {
+  const removeButton = event.target.closest("button[data-remove-answer-slot-id]");
+  if (!removeButton) {
+    return;
+  }
+  const slotId = removeButton.dataset.removeAnswerSlotId;
+  const level = getAnswerSheetEditorLevel();
+  if (!slotId || !level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const nextSlots = answerSheet.slots.filter((slot) => slot.id !== slotId);
+  if (nextSlots.length === answerSheet.slots.length) {
+    return;
+  }
+  answerSheet.slots = nextSlots;
+  answerSheetEditor.selectedSlotIds = answerSheetEditor.selectedSlotIds.filter((id) => id !== slotId);
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerSlotListChange(event) {
+  const selectToggle = event.target.closest("input[data-answer-slot-select-id]");
+  if (selectToggle) {
+    const slotId = selectToggle.dataset.answerSlotSelectId;
+    if (!slotId) {
+      return;
+    }
+    if (selectToggle.checked) {
+      if (!answerSheetEditor.selectedSlotIds.includes(slotId)) {
+        answerSheetEditor.selectedSlotIds.push(slotId);
+      }
+    } else {
+      answerSheetEditor.selectedSlotIds = answerSheetEditor.selectedSlotIds.filter((id) => id !== slotId);
+    }
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  if (applyAnswerSheetItemStyleControlChange(event, ANSWER_SHEET_DRAW_MODE_SLOT)) {
+    return;
+  }
+}
+
+function handleAnswerSlotListInput(event) {
+  applyAnswerSheetItemStyleControlChange(event, ANSWER_SHEET_DRAW_MODE_SLOT);
+}
+
+function applyAnswerSheetItemStyleControlChange(event, itemType) {
+  if (!event || !event.target) {
+    return false;
+  }
+  if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+    return false;
+  }
+  const isToken = itemType === ANSWER_SHEET_DRAW_MODE_TOKEN;
+  const isLabel = itemType === ANSWER_SHEET_DRAW_MODE_LABEL;
+  if (!isToken && !isLabel) {
+    return false;
+  }
+  const idPrefix = isToken ? "answerToken" : "answerLabel";
+  const textDatasetKey = `${idPrefix}TextId`;
+  const target = event.target;
+  const itemId = target.dataset[textDatasetKey];
+  if (!itemId) {
+    return false;
+  }
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return false;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const items = isToken
+    ? Array.isArray(answerSheet.tokens)
+      ? answerSheet.tokens
+      : []
+    : Array.isArray(answerSheet.labels)
+    ? answerSheet.labels
+    : [];
+  const item = items.find((entry) => entry.id === itemId);
+  if (!item) {
+    return false;
+  }
+  item.text = normalizeAnswerSheetItemText(target.value || "", "");
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  drawAnswerSheetCanvas();
+  return true;
+}
+
+function handleAnswerTokenListClick(event) {
+  const removeButton = event.target.closest("button[data-remove-answer-token-id]");
+  if (!removeButton) {
+    return;
+  }
+  const tokenId = removeButton.dataset.removeAnswerTokenId;
+  const level = getAnswerSheetEditorLevel();
+  if (!tokenId || !level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const nextTokens = answerSheet.tokens.filter((token) => token.id !== tokenId);
+  if (nextTokens.length === answerSheet.tokens.length) {
+    return;
+  }
+  answerSheet.tokens = nextTokens;
+  answerSheetEditor.selectedTokenIds = answerSheetEditor.selectedTokenIds.filter((id) => id !== tokenId);
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerTokenListChange(event) {
+  const selectToggle = event.target.closest("input[data-answer-token-select-id]");
+  if (selectToggle) {
+    const tokenId = selectToggle.dataset.answerTokenSelectId;
+    if (!tokenId) {
+      return;
+    }
+    if (selectToggle.checked) {
+      if (!answerSheetEditor.selectedTokenIds.includes(tokenId)) {
+        answerSheetEditor.selectedTokenIds.push(tokenId);
+      }
+    } else {
+      answerSheetEditor.selectedTokenIds = answerSheetEditor.selectedTokenIds.filter((id) => id !== tokenId);
+    }
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  if (applyAnswerSheetItemStyleControlChange(event, ANSWER_SHEET_DRAW_MODE_TOKEN)) {
+    return;
+  }
+}
+
+function handleAnswerTokenListInput(event) {
+  applyAnswerSheetItemStyleControlChange(event, ANSWER_SHEET_DRAW_MODE_TOKEN);
+}
+
+function handleAnswerLabelListClick(event) {
+  const removeButton = event.target.closest("button[data-remove-answer-label-id]");
+  if (!removeButton) {
+    return;
+  }
+  const labelId = removeButton.dataset.removeAnswerLabelId;
+  const level = getAnswerSheetEditorLevel();
+  if (!labelId || !level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const currentLabels = Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
+  const nextLabels = currentLabels.filter((label) => label.id !== labelId);
+  if (nextLabels.length === currentLabels.length) {
+    return;
+  }
+  answerSheet.labels = nextLabels;
+  answerSheetEditor.selectedLabelIds = answerSheetEditor.selectedLabelIds.filter((id) => id !== labelId);
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerLabelListChange(event) {
+  const selectToggle = event.target.closest("input[data-answer-label-select-id]");
+  if (selectToggle) {
+    const labelId = selectToggle.dataset.answerLabelSelectId;
+    if (!labelId) {
+      return;
+    }
+    if (selectToggle.checked) {
+      if (!answerSheetEditor.selectedLabelIds.includes(labelId)) {
+        answerSheetEditor.selectedLabelIds.push(labelId);
+      }
+    } else {
+      answerSheetEditor.selectedLabelIds = answerSheetEditor.selectedLabelIds.filter((id) => id !== labelId);
+    }
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  if (applyAnswerSheetItemStyleControlChange(event, ANSWER_SHEET_DRAW_MODE_LABEL)) {
+    return;
+  }
+}
+
+function handleAnswerLabelListInput(event) {
+  applyAnswerSheetItemStyleControlChange(event, ANSWER_SHEET_DRAW_MODE_LABEL);
+}
+
+function createAnswerSheetGroupFromCurrentSelection(answerSheet) {
+  const tokenIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedTokenIds).filter((tokenId) =>
+    answerSheet.tokens.some((token) => token.id === tokenId)
+  );
+  const slotIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedSlotIds).filter((slotId) =>
+    answerSheet.slots.some((slot) => slot.id === slotId)
+  );
+  if (!tokenIds.length || !slotIds.length) {
+    return false;
+  }
+
+  const groupName = `Group ${answerSheet.groups.length + 1}`;
+  const groupId = createId("answer_group");
+  answerSheet.groups.push({
+    id: groupId,
+    name: groupName,
+    tokenIds,
+    slotIds,
+    allowTokenReuse: false,
+  });
+  pruneAnswerSheetLinks(answerSheet);
+  applyAnswerSheetGroupSelection(answerSheet, groupId);
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  return true;
+}
+
+function createAnswerSheetCheckboxGroupFromCurrentSelection(answerSheet) {
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  const checkboxIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedCheckboxIds).filter((checkboxId) =>
+    checkboxes.some((checkbox) => checkbox.id === checkboxId)
+  );
+  if (!checkboxIds.length) {
+    return false;
+  }
+  answerSheet.checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  const groupName = `Checkbox Group ${answerSheet.checkboxGroups.length + 1}`;
+  answerSheet.checkboxGroups.push({
+    id: createId("answer_checkbox_group"),
+    name: groupName,
+    checkboxIds,
+    correctCheckboxId: "",
+  });
+  pruneAnswerSheetLinks(answerSheet);
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  return true;
+}
+
+function toggleAnswerSheetGroupSelectionMode() {
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  if (!answerSheet) {
+    return;
+  }
+  answerSheetEditor.selectGroupMode = !answerSheetEditor.selectGroupMode;
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  answerSheetEditor.drawing = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.panning = false;
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  if (answerSheetEditor.selectGroupMode) {
+    answerSheetEditor.showAnswerPairsMode = false;
+    answerSheetEditor.hoveredAnswerPairSlotId = "";
+  } else {
+    answerSheetEditor.hoveredGroupId = "";
+    answerSheetEditor.hoveredCheckboxGroupId = "";
+  }
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function deleteSelectedAnswerSheetGroup() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedGroup = getAnswerSheetGroupById(answerSheet, answerSheetEditor.selectedGroupId);
+  if (!selectedGroup) {
+    window.alert("Select a group first.");
+    return;
+  }
+  const groupLabel = selectedGroup.name || "this group";
+  const accepted = window.confirm(`Delete ${groupLabel}?`);
+  if (!accepted) {
+    return;
+  }
+  answerSheet.groups = answerSheet.groups.filter((group) => group.id !== selectedGroup.id);
+  answerSheetEditor.selectedGroupId = "";
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.selectedCheckboxGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  answerSheetEditor.selectedSlotIds = [];
+  answerSheetEditor.selectedTokenIds = [];
+  answerSheetEditor.selectedCheckboxIds = [];
+  answerSheetEditor.selectedLabelIds = [];
+  answerSheetEditor.selectedGroupBoxIds = [];
+  answerSheetEditor.selectedPlacedImageIds = [];
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function showAnswerSheetAnswerPairs() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  pruneAnswerSheetLinks(answerSheet);
+  const answerPairs = getAnswerSheetCorrectAnswerPairs(answerSheet);
+  if (!answerPairs.length) {
+    answerSheetEditor.showAnswerPairsMode = false;
+    answerSheetEditor.hoveredAnswerPairSlotId = "";
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+  answerSheetEditor.showAnswerPairsMode = !answerSheetEditor.showAnswerPairsMode;
+  if (answerSheetEditor.showAnswerPairsMode) {
+    answerSheetEditor.selectGroupMode = false;
+    answerSheetEditor.hoveredGroupId = "";
+    answerSheetEditor.hoveredCheckboxGroupId = "";
+  }
+  if (!answerSheetEditor.showAnswerPairsMode) {
+    answerSheetEditor.hoveredAnswerPairSlotId = "";
+  }
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  answerSheetEditor.drawing = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.panning = false;
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function setAnswerSheetCorrectAnswerFromSelection() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedSlotIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedSlotIds).filter((slotId) =>
+    answerSheet.slots.some((slot) => slot.id === slotId)
+  );
+  const selectedTokenIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedTokenIds).filter((tokenId) =>
+    answerSheet.tokens.some((token) => token.id === tokenId)
+  );
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  const selectedCheckboxIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedCheckboxIds).filter((checkboxId) =>
+    checkboxes.some((checkbox) => checkbox.id === checkboxId)
+  );
+  const labels = Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
+  const selectedLabelIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedLabelIds).filter((labelId) =>
+    labels.some((label) => label.id === labelId)
+  );
+  const groupBoxes = Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+  const selectedGroupBoxIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedGroupBoxIds).filter((groupBoxId) =>
+    groupBoxes.some((groupBox) => groupBox.id === groupBoxId)
+  );
+  const placedImages = Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [];
+  const selectedPlacedImageIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedPlacedImageIds).filter(
+    (placedImageId) => placedImages.some((placedImage) => placedImage.id === placedImageId)
+  );
+  if (
+    selectedSlotIds.length !== 1 ||
+    selectedTokenIds.length !== 1 ||
+    selectedCheckboxIds.length > 0 ||
+    selectedLabelIds.length > 0 ||
+    selectedGroupBoxIds.length > 0 ||
+    selectedPlacedImageIds.length > 0
+  ) {
+    window.alert("Select exactly one answer slot and one answer token before setting the correct answer.");
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const slot = answerSheet.slots.find((entry) => entry.id === selectedSlotIds[0]);
+  const token = answerSheet.tokens.find((entry) => entry.id === selectedTokenIds[0]);
+  if (!slot || !token) {
+    window.alert("Could not find the selected slot/token. Please reselect and try again.");
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const selectedPairReusable = isAnswerSheetSlotTokenPairReusable(answerSheet, slot.id, token.id);
+  const conflictingSlot = selectedPairReusable
+    ? null
+    : answerSheet.slots.find((entry) => entry.id !== slot.id && entry.correctTokenId === token.id);
+  if (conflictingSlot) {
+    const tokenLabel = getAnswerSheetTokenLabel(answerSheet, token.id);
+    const slotLabel = getAnswerSheetSlotLabel(answerSheet, conflictingSlot.id);
+    window.alert(`${tokenLabel} is already assigned to ${slotLabel}. Each token can only be the correct answer for one slot.`);
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  slot.correctTokenId = token.id;
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function setAnswerSheetCorrectCheckboxFromSelection() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedSlotIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedSlotIds).filter((slotId) =>
+    answerSheet.slots.some((slot) => slot.id === slotId)
+  );
+  const selectedTokenIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedTokenIds).filter((tokenId) =>
+    answerSheet.tokens.some((token) => token.id === tokenId)
+  );
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  const selectedCheckboxIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedCheckboxIds).filter((checkboxId) =>
+    checkboxes.some((checkbox) => checkbox.id === checkboxId)
+  );
+  const labels = Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
+  const selectedLabelIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedLabelIds).filter((labelId) =>
+    labels.some((label) => label.id === labelId)
+  );
+  const groupBoxes = Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+  const selectedGroupBoxIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedGroupBoxIds).filter((groupBoxId) =>
+    groupBoxes.some((groupBox) => groupBox.id === groupBoxId)
+  );
+  const placedImages = Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [];
+  const selectedPlacedImageIds = normalizeInterfaceImageIdArray(answerSheetEditor.selectedPlacedImageIds).filter(
+    (placedImageId) => placedImages.some((placedImage) => placedImage.id === placedImageId)
+  );
+  if (
+    selectedCheckboxIds.length !== 1 ||
+    selectedSlotIds.length > 0 ||
+    selectedTokenIds.length > 0 ||
+    selectedLabelIds.length > 0 ||
+    selectedGroupBoxIds.length > 0 ||
+    selectedPlacedImageIds.length > 0
+  ) {
+    window.alert("Select exactly one checkbox before setting the correct checkbox.");
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const checkboxId = selectedCheckboxIds[0];
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  const owningGroups = checkboxGroups.filter((group) =>
+    normalizeInterfaceImageIdArray(group.checkboxIds).includes(checkboxId)
+  );
+  if (!owningGroups.length) {
+    window.alert("The selected checkbox is not in a checkbox group. Create a checkbox group first.");
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+  if (owningGroups.length > 1) {
+    window.alert(
+      "The selected checkbox belongs to multiple checkbox groups. Keep it in only one group, then set the correct checkbox."
+    );
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const owningGroup = owningGroups[0];
+  owningGroup.correctCheckboxId = checkboxId;
+  answerSheetEditor.selectedCheckboxGroupId = owningGroup.id;
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function setAnswerSheetSelectedGroupTokenReuse(allowTokenReuse, options = {}) {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return false;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedGroup = getAnswerSheetGroupById(answerSheet, answerSheetEditor.selectedGroupId);
+  if (!selectedGroup) {
+    if (options.showAlertOnMissingGroup !== false) {
+      window.alert("Select a slot/token group first, then set its multi-slot token mode.");
+    }
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return false;
+  }
+  selectedGroup.allowTokenReuse = allowTokenReuse === true;
+  pruneAnswerSheetLinks(answerSheet);
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+  return true;
+}
+
+function toggleAnswerSheetSelectedGroupTokenReuse() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const selectedGroup = getAnswerSheetGroupById(answerSheet, answerSheetEditor.selectedGroupId);
+  if (!selectedGroup) {
+    window.alert("Select a slot/token group first, then toggle its multi-slot token mode.");
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+  setAnswerSheetSelectedGroupTokenReuse(selectedGroup.allowTokenReuse !== true, { showAlertOnMissingGroup: false });
+}
+
+function handleAnswerSheetGroupMultiSlotChange(event) {
+  const nextChecked = Boolean(event && event.target && event.target.checked);
+  setAnswerSheetSelectedGroupTokenReuse(nextChecked, { showAlertOnMissingGroup: true });
+}
+
+function createAnswerSheetGroupRuleFromSelection() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const created = createAnswerSheetGroupFromCurrentSelection(answerSheet);
+  if (!created) {
+    window.alert("Select at least one answer slot and one answer token before creating the group.");
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function createAnswerSheetCheckboxGroupRuleFromSelection() {
+  const level = getAnswerSheetEditorLevel();
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const created = createAnswerSheetCheckboxGroupFromCurrentSelection(answerSheet);
+  if (!created) {
+    window.alert("Select one or more checkboxes before creating a checkbox group.");
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+  saveState();
+  renderLevelAnswerSheetPanel();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function handleAnswerGroupListClick(event) {
+  const removeButton = event.target.closest("button[data-remove-answer-group-id]");
+  if (removeButton) {
+    const groupId = removeButton.dataset.removeAnswerGroupId;
+    const level = getAnswerSheetEditorLevel();
+    if (!groupId || !level) {
+      return;
+    }
+    const answerSheet = getAnswerSheetForLevel(level);
+    const nextGroups = answerSheet.groups.filter((group) => group.id !== groupId);
+    if (nextGroups.length === answerSheet.groups.length) {
+      return;
+    }
+    answerSheet.groups = nextGroups;
+    saveState();
+    renderLevelAnswerSheetPanel();
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const toggleTokenReuseButton = event.target.closest("button[data-toggle-answer-group-token-reuse-id]");
+  if (toggleTokenReuseButton) {
+    const groupId = toggleTokenReuseButton.dataset.toggleAnswerGroupTokenReuseId;
+    const level = getAnswerSheetEditorLevel();
+    if (!groupId || !level) {
+      return;
+    }
+    const answerSheet = getAnswerSheetForLevel(level);
+    const group = answerSheet.groups.find((entry) => entry.id === groupId);
+    if (!group) {
+      return;
+    }
+    group.allowTokenReuse = group.allowTokenReuse !== true;
+    pruneAnswerSheetLinks(answerSheet);
+    saveState();
+    renderLevelAnswerSheetPanel();
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const removeCheckboxGroupButton = event.target.closest("button[data-remove-answer-checkbox-group-id]");
+  if (removeCheckboxGroupButton) {
+    const checkboxGroupId = removeCheckboxGroupButton.dataset.removeAnswerCheckboxGroupId;
+    const level = getAnswerSheetEditorLevel();
+    if (!checkboxGroupId || !level) {
+      return;
+    }
+    const answerSheet = getAnswerSheetForLevel(level);
+    const nextCheckboxGroups = (Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : []).filter(
+      (group) => group.id !== checkboxGroupId
+    );
+    if (nextCheckboxGroups.length === (Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0)) {
+      return;
+    }
+    answerSheet.checkboxGroups = nextCheckboxGroups;
+    saveState();
+    renderLevelAnswerSheetPanel();
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const useSelectionButton = event.target.closest("button[data-use-answer-group-id]");
+  if (useSelectionButton) {
+    const groupId = useSelectionButton.dataset.useAnswerGroupId;
+    const level = getAnswerSheetEditorLevel();
+    if (!groupId || !level) {
+      return;
+    }
+    const answerSheet = getAnswerSheetForLevel(level);
+    const group = answerSheet.groups.find((entry) => entry.id === groupId);
+    if (!group) {
+      return;
+    }
+    applyAnswerSheetGroupSelection(answerSheet, group.id);
+    answerSheetEditor.hoveredGroupId = group.id;
+    answerSheetEditor.hoveredCheckboxGroupId = "";
+    renderAnswerSheetEditorPanels();
+    drawAnswerSheetCanvas();
+    return;
+  }
+
+  const useCheckboxGroupSelectionButton = event.target.closest("button[data-use-answer-checkbox-group-id]");
+  if (!useCheckboxGroupSelectionButton) {
+    return;
+  }
+  const checkboxGroupId = useCheckboxGroupSelectionButton.dataset.useAnswerCheckboxGroupId;
+  const level = getAnswerSheetEditorLevel();
+  if (!checkboxGroupId || !level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const checkboxGroup = (Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : []).find(
+    (entry) => entry.id === checkboxGroupId
+  );
+  if (!checkboxGroup) {
+    return;
+  }
+  applyAnswerSheetCheckboxGroupSelection(answerSheet, checkboxGroup.id);
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = checkboxGroup.id;
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function pruneAnswerSheetLinks(answerSheet) {
+  if (!answerSheet || typeof answerSheet !== "object") {
+    return;
+  }
+  answerSheet.tokens = ensureUniqueIds(
+    (Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [])
+      .map(normalizeAnswerSheetToken)
+      .filter(Boolean),
+    "answer_token"
+  );
+  answerSheet.slots = ensureUniqueIds(
+    (Array.isArray(answerSheet.slots) ? answerSheet.slots : [])
+      .map(normalizeAnswerSheetSlot)
+      .filter(Boolean),
+    "answer_slot"
+  );
+  answerSheet.labels = ensureUniqueIds(
+    (Array.isArray(answerSheet.labels) ? answerSheet.labels : [])
+      .map(normalizeAnswerSheetLabel)
+      .filter(Boolean),
+    "answer_label"
+  );
+  answerSheet.checkboxes = ensureUniqueIds(
+    (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [])
+      .map(normalizeAnswerSheetCheckbox)
+      .filter(Boolean),
+    "answer_checkbox"
+  );
+  answerSheet.groupBoxes = ensureUniqueIds(
+    (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [])
+      .map(normalizeAnswerSheetGroupBox)
+      .filter(Boolean),
+    "answer_groupbox"
+  );
+  answerSheet.placedImages = ensureUniqueIds(
+    (Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [])
+      .map(normalizeAnswerSheetPlacedImage)
+      .filter(Boolean),
+    "answer_sheet_image"
+  );
+  const tokenIdSet = new Set(answerSheet.tokens.map((token) => token.id));
+  const slotIdSet = new Set(answerSheet.slots.map((slot) => slot.id));
+  const labelIdSet = new Set(answerSheet.labels.map((label) => label.id));
+  const checkboxIdSet = new Set(answerSheet.checkboxes.map((checkbox) => checkbox.id));
+  const groupBoxIdSet = new Set(answerSheet.groupBoxes.map((groupBox) => groupBox.id));
+  const placedImageIdSet = new Set(answerSheet.placedImages.map((placedImage) => placedImage.id));
+  const claimedCorrectTokenIds = new Set();
+  for (const slot of answerSheet.slots) {
+    if (!tokenIdSet.has(slot.correctTokenId)) {
+      slot.correctTokenId = "";
+      continue;
+    }
+    if (!slot.correctTokenId) {
+      continue;
+    }
+    const reusablePair = isAnswerSheetSlotTokenPairReusable(answerSheet, slot.id, slot.correctTokenId);
+    if (reusablePair) {
+      continue;
+    }
+    if (claimedCorrectTokenIds.has(slot.correctTokenId)) {
+      slot.correctTokenId = "";
+      continue;
+    }
+    claimedCorrectTokenIds.add(slot.correctTokenId);
+  }
+  answerSheet.groups = ensureUniqueIds(
+    (Array.isArray(answerSheet.groups) ? answerSheet.groups : [])
+      .map(normalizeAnswerSheetGroup)
+      .filter(Boolean),
+    "answer_group"
+  )
+    .map((group) => ({
+      ...group,
+      tokenIds: normalizeInterfaceImageIdArray(group.tokenIds).filter((id) => tokenIdSet.has(id)),
+      slotIds: normalizeInterfaceImageIdArray(group.slotIds).filter((id) => slotIdSet.has(id)),
+      allowTokenReuse: group.allowTokenReuse === true,
+    }))
+    .filter((group) => group.tokenIds.length && group.slotIds.length);
+  answerSheet.checkboxGroups = ensureUniqueIds(
+    (Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [])
+      .map(normalizeAnswerSheetCheckboxGroup)
+      .filter(Boolean),
+    "answer_checkbox_group"
+  )
+    .map((group) => {
+      const checkboxIds = normalizeInterfaceImageIdArray(group.checkboxIds).filter((id) => checkboxIdSet.has(id));
+      const correctCheckboxId = String(group.correctCheckboxId || "");
+      return {
+        ...group,
+        checkboxIds,
+        correctCheckboxId: checkboxIds.includes(correctCheckboxId) ? correctCheckboxId : "",
+      };
+    })
+    .filter((group) => group.checkboxIds.length);
+  const groupIdSet = new Set(answerSheet.groups.map((group) => group.id));
+  const checkboxGroupIdSet = new Set(answerSheet.checkboxGroups.map((group) => group.id));
+  answerSheetEditor.selectedTokenIds = answerSheetEditor.selectedTokenIds.filter((id) => tokenIdSet.has(id));
+  answerSheetEditor.selectedSlotIds = answerSheetEditor.selectedSlotIds.filter((id) => slotIdSet.has(id));
+  answerSheetEditor.selectedLabelIds = answerSheetEditor.selectedLabelIds.filter((id) => labelIdSet.has(id));
+  answerSheetEditor.selectedCheckboxIds = answerSheetEditor.selectedCheckboxIds.filter((id) => checkboxIdSet.has(id));
+  answerSheetEditor.selectedGroupBoxIds = answerSheetEditor.selectedGroupBoxIds.filter((id) => groupBoxIdSet.has(id));
+  answerSheetEditor.selectedPlacedImageIds = answerSheetEditor.selectedPlacedImageIds.filter((id) => placedImageIdSet.has(id));
+  if (answerSheetEditor.placedImageCache instanceof Map) {
+    for (const cacheId of [...answerSheetEditor.placedImageCache.keys()]) {
+      if (!placedImageIdSet.has(cacheId)) {
+        answerSheetEditor.placedImageCache.delete(cacheId);
+      }
+    }
+  }
+  if (!groupIdSet.has(answerSheetEditor.selectedGroupId)) {
+    answerSheetEditor.selectedGroupId = "";
+  }
+  if (!groupIdSet.has(answerSheetEditor.hoveredGroupId)) {
+    answerSheetEditor.hoveredGroupId = "";
+  }
+  if (!checkboxGroupIdSet.has(answerSheetEditor.selectedCheckboxGroupId)) {
+    answerSheetEditor.selectedCheckboxGroupId = "";
+  }
+  if (!checkboxGroupIdSet.has(answerSheetEditor.hoveredCheckboxGroupId)) {
+    answerSheetEditor.hoveredCheckboxGroupId = "";
+  }
+  if (answerSheetEditor.hoveredAnswerPairSlotId) {
+    const hoveredPairSlot = answerSheet.slots.find((slot) => slot.id === answerSheetEditor.hoveredAnswerPairSlotId);
+    if (!hoveredPairSlot || !hoveredPairSlot.correctTokenId || !tokenIdSet.has(hoveredPairSlot.correctTokenId)) {
+      answerSheetEditor.hoveredAnswerPairSlotId = "";
+    }
+  }
+  if (answerSheetEditor.testState && typeof answerSheetEditor.testState === "object") {
+    answerSheetEditor.testState.checkedCheckboxIds = normalizeInterfaceImageIdArray(
+      answerSheetEditor.testState.checkedCheckboxIds
+    ).filter((id) => checkboxIdSet.has(id));
+  }
+}
+
+function renderLevelAnswerSheetPanel() {
+  const level = getSelectedLevel();
+  const hasLevel = Boolean(level);
+  const answerSheet = hasLevel ? getAnswerSheetForLevel(level) : createEmptyAnswerSheet();
+  const hasImage = Boolean(answerSheet.image);
+  const hasGroupMaskImage = Boolean(answerSheet.groupMaskImage);
+  const slotCount = answerSheet.slots.length;
+  const tokenCount = answerSheet.tokens.length;
+  const checkboxCount = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes.length : 0;
+  const labelCount = answerSheet.labels.length;
+  const groupBoxCount = Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes.length : 0;
+  const placedImageCount = Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages.length : 0;
+  const groupCount = answerSheet.groups.length;
+  const checkboxGroupCount = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0;
+
+  elements.answerSheetUploadInput.disabled = !hasLevel;
+  elements.answerSheetGroupMaskUploadInput.disabled = !hasLevel;
+  elements.editAnswerSheetBtn.disabled = !hasLevel;
+  elements.removeAnswerSheetBtn.disabled =
+    !hasLevel ||
+    (!hasImage &&
+      !hasGroupMaskImage &&
+      !slotCount &&
+      !tokenCount &&
+      !checkboxCount &&
+      !labelCount &&
+      !groupBoxCount &&
+      !placedImageCount &&
+      !checkboxGroupCount);
+
+  if (!hasLevel) {
+    elements.answerSheetSummary.textContent = "No level selected.";
+    elements.answerSheetGroupMaskSummary.textContent = "No level selected.";
+    return;
+  }
+  if (!hasImage) {
+    const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
+    if (slotCount || tokenCount || checkboxCount || labelCount || groupBoxCount || placedImageCount) {
+      elements.answerSheetSummary.textContent =
+        `Manual sheet (${sheetDimensions.width}x${sheetDimensions.height}) | ${slotCount} slot(s), ${tokenCount} token(s), ${checkboxCount} checkbox(es), ${labelCount} label(s), ${groupBoxCount} group box(es), ${placedImageCount} image overlay(s), ${groupCount} color group(s), ${checkboxGroupCount} checkbox group(s)`;
+    } else {
+      elements.answerSheetSummary.textContent =
+        `No answer sheet image yet. Blank sheet ready (${sheetDimensions.width}x${sheetDimensions.height}).`;
+    }
+  } else {
+    const fileName = answerSheet.fileName || "Answer sheet image";
+    elements.answerSheetSummary.textContent =
+      `${fileName} | ${slotCount} slot(s), ${tokenCount} token(s), ${checkboxCount} checkbox(es), ${labelCount} label(s), ${groupBoxCount} group box(es), ${placedImageCount} image overlay(s), ${groupCount} color group(s), ${checkboxGroupCount} checkbox group(s)`;
+  }
+
+  if (!hasGroupMaskImage) {
+    elements.answerSheetGroupMaskSummary.textContent = "No group mask PNG on this level yet.";
+    return;
+  }
+
+  const maskName = answerSheet.groupMaskFileName || "Group mask PNG";
+  elements.answerSheetGroupMaskSummary.textContent =
+    `${maskName} | ${slotCount} slot(s), ${tokenCount} token(s), ${checkboxCount} checkbox(es), ${labelCount} label(s), ${groupBoxCount} group box(es), ${placedImageCount} image overlay(s), ${groupCount} color group(s), ${checkboxGroupCount} checkbox group(s)`;
+}
+
+function getAnswerSheetTokenLabel(answerSheet, tokenId) {
+  const index = answerSheet.tokens.findIndex((token) => token.id === tokenId);
+  return index >= 0 ? `Token ${index + 1}` : "Unlinked Token";
+}
+
+function getAnswerSheetSlotLabel(answerSheet, slotId) {
+  const index = answerSheet.slots.findIndex((slot) => slot.id === slotId);
+  return index >= 0 ? `Slot ${index + 1}` : "Unlinked Slot";
+}
+
+function getAnswerSheetCheckboxLabel(answerSheet, checkboxId) {
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  const index = checkboxes.findIndex((checkbox) => checkbox.id === checkboxId);
+  return index >= 0 ? `Checkbox ${index + 1}` : "Unlinked Checkbox";
+}
+
+function buildAnswerSheetSelectOptions(options, selectedValue) {
+  return options
+    .map((option) => {
+      const value = typeof option === "string" ? option : option.value;
+      const label = typeof option === "string" ? option : option.label;
+      return `<option value="${escapeHtml(value)}" ${value === selectedValue ? "selected" : ""}>${escapeHtml(label)}</option>`;
+    })
+    .join("");
+}
+
+function buildAnswerSheetItemTextStyleControls(item, itemType) {
+  if (itemType === ANSWER_SHEET_DRAW_MODE_SLOT) {
+    return '<span class="answer-sheet-item-meta">Slot labels are hidden (no slot text).</span>';
+  }
+  if (itemType !== ANSWER_SHEET_DRAW_MODE_TOKEN && itemType !== ANSWER_SHEET_DRAW_MODE_LABEL) {
+    return "";
+  }
+  const isToken = itemType === ANSWER_SHEET_DRAW_MODE_TOKEN;
+  const id = isToken ? "token" : "label";
+  const textLabel = isToken ? "Token Text" : "Label Text";
+  const itemId = escapeHtml(item.id);
+  const text = escapeHtml(normalizeAnswerSheetItemText(item.text, ""));
+  return `<label class="answer-sheet-item-field">${textLabel}<input type="text" maxlength="${ANSWER_SHEET_TOKEN_TEXT_MAX_LENGTH}" data-answer-${id}-text-id="${itemId}" value="${text}" placeholder="Enter text..."></label>`;
+}
+
+function renderAnswerSheetEditorPanels() {
+  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : createEmptyAnswerSheet();
+  const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
+  answerSheet.width = sheetDimensions.width;
+  answerSheet.height = sheetDimensions.height;
+  pruneAnswerSheetLinks(answerSheet);
+  const labels = Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  const answerPairs = getAnswerSheetCorrectAnswerPairs(answerSheet);
+  if (!answerSheet.groups.length && !checkboxGroups.length && answerSheetEditor.selectGroupMode) {
+    answerSheetEditor.selectGroupMode = false;
+    answerSheetEditor.hoveredGroupId = "";
+    answerSheetEditor.hoveredCheckboxGroupId = "";
+  }
+  if (!answerPairs.length && answerSheetEditor.showAnswerPairsMode) {
+    answerSheetEditor.showAnswerPairsMode = false;
+    answerSheetEditor.hoveredAnswerPairSlotId = "";
+  }
+  const selectedGroup = getAnswerSheetGroupById(answerSheet, answerSheetEditor.selectedGroupId);
+  const hasSelectedGroup = Boolean(selectedGroup);
+  if (!hasSelectedGroup) {
+    answerSheetEditor.selectedGroupId = "";
+  }
+  const selectedCheckboxGroup = getAnswerSheetCheckboxGroupById(answerSheet, answerSheetEditor.selectedCheckboxGroupId);
+  const hasSelectedCheckboxGroup = Boolean(selectedCheckboxGroup);
+  if (!hasSelectedCheckboxGroup) {
+    answerSheetEditor.selectedCheckboxGroupId = "";
+  }
+  const selectedSlotCount = answerSheetEditor.selectedSlotIds.length;
+  const selectedTokenCount = answerSheetEditor.selectedTokenIds.length;
+  const selectedCheckboxCount = answerSheetEditor.selectedCheckboxIds.length;
+  const selectedLabelCount = answerSheetEditor.selectedLabelIds.length;
+  const selectedGroupBoxCount = answerSheetEditor.selectedGroupBoxIds.length;
+  const selectedPlacedImageCount = answerSheetEditor.selectedPlacedImageIds.length;
+  const selectedSlots = getSelectedAnswerSheetSlots(answerSheet);
+  const selectedCheckboxes = getSelectedAnswerSheetCheckboxes(answerSheet);
+  const selectedTokens = getSelectedAnswerSheetTokens(answerSheet);
+  const selectedLabels = getSelectedAnswerSheetLabels(answerSheet);
+  const selectedGroupBoxes = getSelectedAnswerSheetGroupBoxes(answerSheet);
+  const selectedTextItems = getSelectedAnswerSheetTextItems(answerSheet);
+  const hasSelectedTextItems = selectedTextItems.length > 0;
+  const hasSelectedLabels = selectedLabels.length > 0;
+  const hasSelectedGroupBoxes = selectedGroupBoxes.length > 0;
+  const canCreateGroupFromSelection = selectedTokenCount > 0 && selectedSlotCount > 0;
+  const canCreateCheckboxGroupFromSelection = selectedCheckboxCount > 0;
+  const hasSingleCorrectAnswerSelection =
+    selectedSlotCount === 1 &&
+    selectedTokenCount === 1 &&
+    selectedCheckboxCount === 0 &&
+    selectedLabelCount === 0 &&
+    selectedGroupBoxCount === 0 &&
+    selectedPlacedImageCount === 0;
+  let tokenAlreadyAssignedToDifferentSlot = false;
+  if (hasSingleCorrectAnswerSelection) {
+    const selectedSlotId = answerSheetEditor.selectedSlotIds[0];
+    const selectedTokenId = answerSheetEditor.selectedTokenIds[0];
+    const selectedPairReusable = isAnswerSheetSlotTokenPairReusable(answerSheet, selectedSlotId, selectedTokenId);
+    tokenAlreadyAssignedToDifferentSlot = selectedPairReusable
+      ? false
+      : answerSheet.slots.some((slot) => slot.id !== selectedSlotId && slot.correctTokenId === selectedTokenId);
+  }
+  const canSetCorrectAnswer = hasSingleCorrectAnswerSelection && !tokenAlreadyAssignedToDifferentSlot;
+  const hasSingleCorrectCheckboxSelection =
+    selectedCheckboxCount === 1 &&
+    selectedSlotCount === 0 &&
+    selectedTokenCount === 0 &&
+    selectedLabelCount === 0 &&
+    selectedGroupBoxCount === 0 &&
+    selectedPlacedImageCount === 0;
+  let selectedCheckboxGroupCount = 0;
+  if (hasSingleCorrectCheckboxSelection) {
+    selectedCheckboxGroupCount = getAnswerSheetCheckboxGroupIdsForCheckbox(answerSheet, answerSheetEditor.selectedCheckboxIds[0]).length;
+  }
+  const canSetCorrectCheckbox = hasSingleCorrectCheckboxSelection && selectedCheckboxGroupCount === 1;
+  elements.createAnswerGroupBtn.textContent = "Create Group From Selection";
+  elements.createAnswerGroupBtn.classList.remove("active");
+  elements.createAnswerGroupBtn.title = canCreateGroupFromSelection
+    ? "Create a color group from the currently selected tokens and slots."
+    : "Select at least one token and one slot, then create a group.";
+  const selectedGroupTokenReuseEnabled = hasSelectedGroup && selectedGroup.allowTokenReuse === true;
+  elements.answerSheetGroupMultiSlotInput.checked = selectedGroupTokenReuseEnabled;
+  elements.answerSheetGroupMultiSlotInput.title = hasSelectedGroup
+    ? selectedGroupTokenReuseEnabled
+      ? "Selected group allows each token to map to multiple slots in test mode."
+      : "Selected group uses one slot per token in test mode."
+    : "Select a slot/token group, then toggle multi-slot token mode.";
+  elements.createAnswerCheckboxGroupBtn.textContent = "Create Checkbox Group";
+  elements.createAnswerCheckboxGroupBtn.classList.remove("active");
+  elements.createAnswerCheckboxGroupBtn.title = canCreateCheckboxGroupFromSelection
+    ? "Create a checkbox group from the currently selected checkboxes."
+    : "Select one or more checkboxes, then create a checkbox group.";
+  elements.setCorrectCheckboxBtn.textContent = "Set Correct Checkbox";
+  elements.setCorrectCheckboxBtn.classList.remove("active");
+  if (!hasSingleCorrectCheckboxSelection) {
+    elements.setCorrectCheckboxBtn.title = "Select exactly one checkbox before setting the correct checkbox.";
+  } else if (selectedCheckboxGroupCount === 0) {
+    elements.setCorrectCheckboxBtn.title = "The selected checkbox must belong to a checkbox group.";
+  } else if (selectedCheckboxGroupCount > 1) {
+    elements.setCorrectCheckboxBtn.title =
+      "The selected checkbox is in multiple checkbox groups. Keep it in one group first.";
+  } else {
+    elements.setCorrectCheckboxBtn.title = "Set the selected checkbox as the correct checkbox for its group.";
+  }
+  elements.selectAnswerGroupBtn.classList.toggle("active", answerSheetEditor.selectGroupMode);
+  elements.showAnswerPairsBtn.classList.toggle("active", answerSheetEditor.showAnswerPairsMode);
+  elements.testAnswerSheetBtn.classList.toggle("active", answerSheetEditor.testMode);
+  elements.testAnswerSheetBtn.classList.toggle("btn-solid", answerSheetEditor.testMode);
+  elements.answerSheetGridThemeToggleBtn.classList.toggle("active", answerSheetEditor.darkGridTheme);
+  elements.answerSheetGridThemeToggleBtn.classList.toggle("btn-solid", answerSheetEditor.darkGridTheme);
+  elements.answerSheetGridThemeToggleBtn.textContent = answerSheetEditor.darkGridTheme
+    ? "White BG / Dark Grid"
+    : "Black BG / Light Grid";
+  elements.answerSheetGridThemeToggleBtn.title = answerSheetEditor.darkGridTheme
+    ? "Switch to white background with dark grid."
+    : "Switch to black background with light grid.";
+  elements.answerSheetFontFamilySelect.value = normalizeAnswerSheetFontFamily(answerSheet.fontFamily);
+  elements.answerSheetFontFamilySelect.disabled = !level;
+  elements.answerSheetFontFamilySelect.title = "Applies to all token/label/group box text on this answer sheet.";
+  elements.answerSheetFontWeightSelect.value = normalizeAnswerSheetFontWeight(answerSheet.fontWeight);
+  elements.answerSheetFontWeightSelect.disabled = !level;
+  elements.answerSheetFontWeightSelect.title = "Applies to all token/label/group box text on this answer sheet.";
+  const firstSelectedTextItem = hasSelectedTextItems ? selectedTextItems[0] : null;
+  const firstSelectedTextItemIsSlot = Boolean(
+    firstSelectedTextItem && selectedSlots.some((slot) => slot.id === firstSelectedTextItem.id)
+  );
+  const firstSelectedTextItemIsCheckbox = Boolean(
+    firstSelectedTextItem && selectedCheckboxes.some((checkbox) => checkbox.id === firstSelectedTextItem.id)
+  );
+  elements.answerSheetTextColorInput.value = normalizeAnswerSheetTextColor(
+    hasSelectedTextItems
+      ? firstSelectedTextItemIsSlot
+        ? getAnswerSheetTestSlotOutlineColor(firstSelectedTextItem)
+        : firstSelectedTextItemIsCheckbox
+        ? getAnswerSheetTestCheckboxOutlineColor(firstSelectedTextItem)
+        : firstSelectedTextItem.textColor || answerSheet.textColor
+      : answerSheet.textColor
+  );
+  elements.answerSheetTextColorInput.disabled = !level || !hasSelectedTextItems;
+  elements.answerSheetTextColorInput.title = hasSelectedTextItems
+    ? "Applies to selected token/slot/checkbox/label/group box styling (slot and checkbox outlines in test mode)."
+    : "Select at least one token, slot, checkbox, label, or group box to edit text color.";
+  elements.answerSheetTextGlowRadiusInput.value = String(
+    hasSelectedTextItems
+      ? getEffectiveAnswerSheetTextGlowRadius(selectedTextItems[0])
+      : ANSWER_SHEET_TEXT_GLOW_RADIUS_DEFAULT
+  );
+  elements.answerSheetTextGlowRadiusInput.disabled = !level || !hasSelectedTextItems;
+  elements.answerSheetTextGlowRadiusInput.title = hasSelectedTextItems
+    ? "Applies glow radius to selected token/slot/checkbox/label/group box styling (slot and checkbox outlines in test mode)."
+    : "Select at least one token, slot, checkbox, label, or group box to edit glow radius.";
+  elements.answerSheetTextGlowOpacityInput.value = String(
+    hasSelectedTextItems
+      ? getEffectiveAnswerSheetTextGlowOpacity(selectedTextItems[0])
+      : ANSWER_SHEET_TEXT_GLOW_OPACITY_DEFAULT
+  );
+  elements.answerSheetTextGlowOpacityInput.disabled = !level || !hasSelectedTextItems;
+  elements.answerSheetTextGlowOpacityInput.title = hasSelectedTextItems
+    ? "Applies glow opacity to selected token/slot/checkbox/label/group box styling (slot and checkbox outlines in test mode)."
+    : "Select at least one token, slot, checkbox, label, or group box to edit glow opacity.";
+  elements.answerSheetGroupBoxFontSizeInput.value = String(
+    hasSelectedGroupBoxes
+      ? normalizeAnswerSheetFontSize(
+          Number.isFinite(Number(selectedGroupBoxes[0].fontSize))
+            ? Number(selectedGroupBoxes[0].fontSize)
+            : ANSWER_SHEET_TEXT_DEFAULT_SIZE
+        )
+      : ANSWER_SHEET_TEXT_DEFAULT_SIZE
+  );
+  elements.answerSheetGroupBoxFontSizeInput.disabled = !level || !hasSelectedGroupBoxes;
+  elements.answerSheetGroupBoxFontSizeInput.title = hasSelectedGroupBoxes
+    ? "Applies to selected group box labels."
+    : "Select one or more group boxes to set label text size.";
+  elements.answerSheetLabelAlignSelect.value =
+    hasSelectedLabels && selectedLabels[0].textAlign === "left" ? "left" : "center";
+  elements.answerSheetLabelAlignSelect.disabled = !level || !hasSelectedLabels;
+  elements.answerSheetLabelAlignSelect.title = hasSelectedLabels
+    ? "Applies to selected text labels."
+    : "Select one or more text labels to set alignment.";
+  elements.duplicateAnswerTokenBtn.disabled = !level || selectedTokens.length === 0;
+  elements.duplicateAnswerTokenBtn.title =
+    selectedTokens.length > 0 ? "Duplicate selected token(s)." : "Select one or more tokens to duplicate.";
+  elements.answerSheetWidthInput.value = String(sheetDimensions.width);
+  elements.answerSheetHeightInput.value = String(sheetDimensions.height);
+  elements.answerSheetWidthInput.disabled = !level || Boolean(answerSheet.image);
+  elements.answerSheetHeightInput.disabled = !level || Boolean(answerSheet.image);
+  elements.answerSheetWidthInput.title = answerSheet.image
+    ? "Sheet size comes from the uploaded answer-sheet image."
+    : "Set the blank answer-sheet width in design units.";
+  elements.answerSheetHeightInput.title = answerSheet.image
+    ? "Sheet size comes from the uploaded answer-sheet image."
+    : "Set the blank answer-sheet height in design units.";
+  elements.addAnswerSheetOverlayBtn.title = "Upload an image from disk and place it on this answer sheet.";
+
+  if (!level) {
+    elements.createAnswerGroupBtn.disabled = true;
+    elements.answerSheetGroupMultiSlotInput.disabled = true;
+    elements.answerSheetGroupMultiSlotInput.checked = false;
+    elements.createAnswerCheckboxGroupBtn.disabled = true;
+    elements.selectAnswerGroupBtn.disabled = true;
+    elements.deleteAnswerGroupBtn.disabled = true;
+    elements.setCorrectAnswerBtn.disabled = true;
+    elements.setCorrectCheckboxBtn.disabled = true;
+    elements.showAnswerPairsBtn.disabled = true;
+    elements.answerSheetModeSlotBtn.disabled = true;
+    elements.answerSheetModeTokenBtn.disabled = true;
+    elements.answerSheetModeCheckboxBtn.disabled = true;
+    elements.duplicateAnswerTokenBtn.disabled = true;
+    elements.answerSheetModeLabelBtn.disabled = true;
+    elements.answerSheetModeGroupBoxBtn.disabled = true;
+    elements.addAnswerSheetOverlayBtn.disabled = true;
+    elements.answerSheetGridThemeToggleBtn.disabled = true;
+    elements.testAnswerSheetBtn.disabled = true;
+    elements.answerSheetGroupBoxFontSizeInput.disabled = true;
+    elements.answerSheetLabelAlignSelect.disabled = true;
+    elements.answerSheetTextColorInput.disabled = true;
+    elements.answerSheetTextGlowRadiusInput.disabled = true;
+    elements.answerSheetTextGlowOpacityInput.disabled = true;
+    elements.answerSlotList.innerHTML = '<p class="list-empty">No answer sheet loaded.</p>';
+    elements.answerTokenList.innerHTML = '<p class="list-empty">No answer sheet loaded.</p>';
+    elements.answerLabelList.innerHTML = '<p class="list-empty">No answer sheet loaded.</p>';
+    elements.answerGroupList.innerHTML = '<p class="list-empty">No groups yet.</p>';
+    elements.answerPairList.innerHTML = '<p class="list-empty">No answer pairs yet.</p>';
+    return;
+  }
+  elements.createAnswerGroupBtn.disabled = !canCreateGroupFromSelection;
+  elements.answerSheetGroupMultiSlotInput.disabled = !hasSelectedGroup;
+  elements.createAnswerCheckboxGroupBtn.disabled = !canCreateCheckboxGroupFromSelection;
+  elements.selectAnswerGroupBtn.disabled = !answerSheet.groups.length && !checkboxGroups.length;
+  elements.deleteAnswerGroupBtn.disabled = true;
+  elements.setCorrectAnswerBtn.disabled = !canSetCorrectAnswer;
+  elements.setCorrectCheckboxBtn.disabled = !canSetCorrectCheckbox;
+  elements.showAnswerPairsBtn.disabled = !answerPairs.length;
+  elements.answerSheetModeSlotBtn.disabled = false;
+  elements.answerSheetModeTokenBtn.disabled = false;
+  elements.answerSheetModeCheckboxBtn.disabled = false;
+  elements.duplicateAnswerTokenBtn.disabled = selectedTokens.length === 0;
+  elements.answerSheetModeLabelBtn.disabled = false;
+  elements.answerSheetModeGroupBoxBtn.disabled = false;
+  elements.addAnswerSheetOverlayBtn.disabled = false;
+  elements.answerSheetGridThemeToggleBtn.disabled = false;
+  elements.testAnswerSheetBtn.disabled = false;
+  if (answerSheetEditor.testMode) {
+    elements.createAnswerGroupBtn.disabled = true;
+    elements.answerSheetGroupMultiSlotInput.disabled = true;
+    elements.createAnswerCheckboxGroupBtn.disabled = true;
+    elements.selectAnswerGroupBtn.disabled = true;
+    elements.deleteAnswerGroupBtn.disabled = true;
+    elements.setCorrectAnswerBtn.disabled = true;
+    elements.setCorrectCheckboxBtn.disabled = true;
+    elements.showAnswerPairsBtn.disabled = true;
+    elements.answerSheetModeSlotBtn.disabled = true;
+    elements.answerSheetModeTokenBtn.disabled = true;
+    elements.answerSheetModeCheckboxBtn.disabled = true;
+    elements.duplicateAnswerTokenBtn.disabled = true;
+    elements.answerSheetModeLabelBtn.disabled = true;
+    elements.answerSheetModeGroupBoxBtn.disabled = true;
+    elements.addAnswerSheetOverlayBtn.disabled = true;
+    elements.answerSheetGridThemeToggleBtn.disabled = true;
+    elements.answerSheetGroupBoxFontSizeInput.disabled = true;
+    elements.answerSheetLabelAlignSelect.disabled = true;
+    elements.answerSheetTextColorInput.disabled = true;
+    elements.answerSheetTextGlowRadiusInput.disabled = true;
+    elements.answerSheetTextGlowOpacityInput.disabled = true;
+  }
+
+  if (!answerSheet.slots.length) {
+    elements.answerSlotList.innerHTML =
+      '<p class="list-empty">No answer slots yet. Click Draw Answer Slot (default new size: 5x1 grid units), then drag to place/resize.</p>';
+  } else {
+    elements.answerSlotList.innerHTML = answerSheet.slots
+      .map((slot, index) => {
+        const selected = answerSheetEditor.selectedSlotIds.includes(slot.id);
+        const rect = normalizeAnswerSheetRect(slot.rect);
+        const linkedGroupCount = answerSheet.groups.filter((group) => group.slotIds.includes(slot.id)).length;
+        return (
+          `<div class="answer-sheet-item ${selected ? "selected" : ""}">` +
+          '<div class="answer-sheet-item-head">' +
+          `<label class="answer-sheet-select-toggle"><input type="checkbox" data-answer-slot-select-id="${escapeHtml(slot.id)}" ${
+            selected ? "checked" : ""
+          }><span>${escapeHtml(`Slot ${index + 1}`)}</span></label>` +
+          `<button type="button" class="btn btn-danger" data-remove-answer-slot-id="${escapeHtml(slot.id)}">Remove</button>` +
+          "</div>" +
+          `<span class="answer-sheet-item-meta">x:${Math.round(rect ? rect.x : 0)}, y:${Math.round(
+            rect ? rect.y : 0
+          )}, w:${Math.round(rect ? rect.width : 0)}, h:${Math.round(rect ? rect.height : 0)}</span>` +
+          `<span class="answer-sheet-item-meta">${linkedGroupCount} color group(s)</span>` +
+          buildAnswerSheetItemTextStyleControls(slot, ANSWER_SHEET_DRAW_MODE_SLOT) +
+          "</div>"
+        );
+      })
+      .join("");
+  }
+
+  if (!answerSheet.tokens.length) {
+    elements.answerTokenList.innerHTML =
+      '<p class="list-empty">No answer tokens yet. Click Draw Answer Token (default new size: 5x1 grid units), then drag to place/resize.</p>';
+  } else {
+    elements.answerTokenList.innerHTML = answerSheet.tokens
+      .map((token, index) => {
+        const selected = answerSheetEditor.selectedTokenIds.includes(token.id);
+        const rect = normalizeAnswerSheetRect(token.rect);
+        const linkedGroupCount = answerSheet.groups.filter((group) => group.tokenIds.includes(token.id)).length;
+        return (
+          `<div class="answer-sheet-item ${selected ? "selected" : ""}">` +
+          '<div class="answer-sheet-item-head">' +
+          `<label class="answer-sheet-select-toggle"><input type="checkbox" data-answer-token-select-id="${escapeHtml(
+            token.id
+          )}" ${selected ? "checked" : ""}><span>${escapeHtml(`Token ${index + 1}`)}</span></label>` +
+          `<button type="button" class="btn btn-danger" data-remove-answer-token-id="${escapeHtml(token.id)}">Remove</button>` +
+          "</div>" +
+          `<span class="answer-sheet-item-meta">x:${Math.round(rect ? rect.x : 0)}, y:${Math.round(
+            rect ? rect.y : 0
+          )}, w:${Math.round(rect ? rect.width : 0)}, h:${Math.round(rect ? rect.height : 0)}</span>` +
+          `<span class="answer-sheet-item-meta">${linkedGroupCount} color group(s)</span>` +
+          buildAnswerSheetItemTextStyleControls(token, ANSWER_SHEET_DRAW_MODE_TOKEN) +
+          "</div>"
+        );
+      })
+      .join("");
+  }
+
+  if (!labels.length) {
+    elements.answerLabelList.innerHTML =
+      '<p class="list-empty">No text labels yet. Click Draw Text Label (default new size: 5x1 grid units), then drag to place/resize.</p>';
+  } else {
+    elements.answerLabelList.innerHTML = labels
+      .map((label, index) => {
+        const selected = answerSheetEditor.selectedLabelIds.includes(label.id);
+        const rect = normalizeAnswerSheetRect(label.rect);
+        return (
+          `<div class="answer-sheet-item ${selected ? "selected" : ""}">` +
+          '<div class="answer-sheet-item-head">' +
+          `<label class="answer-sheet-select-toggle"><input type="checkbox" data-answer-label-select-id="${escapeHtml(
+            label.id
+          )}" ${selected ? "checked" : ""}><span>${escapeHtml(`Label ${index + 1}`)}</span></label>` +
+          `<button type="button" class="btn btn-danger" data-remove-answer-label-id="${escapeHtml(label.id)}">Remove</button>` +
+          "</div>" +
+          `<span class="answer-sheet-item-meta">x:${Math.round(rect ? rect.x : 0)}, y:${Math.round(
+            rect ? rect.y : 0
+          )}, w:${Math.round(rect ? rect.width : 0)}, h:${Math.round(rect ? rect.height : 0)}</span>` +
+          buildAnswerSheetItemTextStyleControls(label, ANSWER_SHEET_DRAW_MODE_LABEL) +
+          "</div>"
+        );
+      })
+      .join("");
+  }
+
+  if (!answerSheet.groups.length && !checkboxGroups.length) {
+    elements.answerGroupList.innerHTML = '<p class="list-empty">No groups detected yet.</p>';
+  } else {
+    const colorGroupHtml = answerSheet.groups
+      .map((group, index) => {
+        const tokenLabels = group.tokenIds.map((tokenId) => getAnswerSheetTokenLabel(answerSheet, tokenId)).join(", ");
+        const slotLabels = group.slotIds.map((slotId) => getAnswerSheetSlotLabel(answerSheet, slotId)).join(", ");
+        return (
+          '<div class="answer-group-item">' +
+          '<div class="answer-group-main">' +
+          `<span class="answer-group-name">${escapeHtml(group.name || `Group ${index + 1}`)}</span>` +
+          `<span class="answer-group-meta">Tokens: ${escapeHtml(tokenLabels || "None")}</span>` +
+          `<span class="answer-group-meta">Slots: ${escapeHtml(slotLabels || "None")}</span>` +
+          `<span class="answer-group-meta">Token Multi-Slot: ${group.allowTokenReuse === true ? "On" : "Off"}</span>` +
+          "</div>" +
+          '<div class="answer-group-actions">' +
+          `<button type="button" class="btn" data-use-answer-group-id="${escapeHtml(group.id)}">Use Selection</button>` +
+          `<button type="button" class="btn" data-toggle-answer-group-token-reuse-id="${escapeHtml(group.id)}">${
+            group.allowTokenReuse === true ? "Multi-Slot: On" : "Multi-Slot: Off"
+          }</button>` +
+          `<button type="button" class="btn btn-danger" data-remove-answer-group-id="${escapeHtml(group.id)}">Remove</button>` +
+          "</div>" +
+          "</div>"
+        );
+      })
+      .join("");
+    const checkboxGroupHtml = checkboxGroups
+      .map((group, index) => {
+        const checkboxLabels = normalizeInterfaceImageIdArray(group.checkboxIds)
+          .map((checkboxId) => getAnswerSheetCheckboxLabel(answerSheet, checkboxId))
+          .join(", ");
+        const correctCheckboxLabel = group.correctCheckboxId
+          ? getAnswerSheetCheckboxLabel(answerSheet, group.correctCheckboxId)
+          : "None";
+        return (
+          '<div class="answer-group-item">' +
+          '<div class="answer-group-main">' +
+          `<span class="answer-group-name">${escapeHtml(group.name || `Checkbox Group ${index + 1}`)}</span>` +
+          `<span class="answer-group-meta">Checkboxes: ${escapeHtml(checkboxLabels || "None")}</span>` +
+          `<span class="answer-group-meta">Correct Checkbox: ${escapeHtml(correctCheckboxLabel)}</span>` +
+          "</div>" +
+          '<div class="answer-group-actions">' +
+          `<button type="button" class="btn" data-use-answer-checkbox-group-id="${escapeHtml(group.id)}">Use Selection</button>` +
+          `<button type="button" class="btn btn-danger" data-remove-answer-checkbox-group-id="${escapeHtml(
+            group.id
+          )}">Remove</button>` +
+          "</div>" +
+          "</div>"
+        );
+      })
+      .join("");
+    elements.answerGroupList.innerHTML = `${colorGroupHtml}${checkboxGroupHtml}`;
+  }
+
+  if (!answerPairs.length) {
+    elements.answerPairList.innerHTML = '<p class="list-empty">No correct answer pairs set yet.</p>';
+    return;
+  }
+
+  elements.answerPairList.innerHTML = answerPairs
+    .map(({ slot, slotIndex }) => {
+      const tokenLabel = getAnswerSheetTokenLabel(answerSheet, slot.correctTokenId);
+      return (
+        '<div class="answer-group-item answer-pair-item">' +
+        '<div class="answer-group-main">' +
+        `<span class="answer-group-name">${escapeHtml(`Slot ${slotIndex + 1}`)}</span>` +
+        `<span class="answer-group-meta">Correct Token: ${escapeHtml(tokenLabel)}</span>` +
+        "</div>" +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+async function uploadDialogImage(event) {
+  const hotspot = getSelectedHotspot();
+  const file = event.target.files && event.target.files[0];
+  if (!hotspot || !file || hotspot.type !== HOTSPOT_TYPE_CLOSEUP) {
+    event.target.value = "";
+    return;
+  }
+  try {
+    const source = await readFileAsDataUrl(file);
+    setActiveBackgroundForHotspot(hotspot, source, file.name);
+    saveState();
+    renderHotspotPanel();
+    drawCanvas();
+  } catch (error) {
+    console.error("Dialog image upload failed:", error);
+    window.alert(`Could not load "${file.name}" as a dialog image.`);
+  }
+  event.target.value = "";
+}
+
+function removeDialogImage() {
+  const hotspot = getSelectedHotspot();
+  if (!hotspot || hotspot.type !== HOTSPOT_TYPE_CLOSEUP) {
+    return;
+  }
+  clearActiveBackgroundForHotspot(hotspot);
+  saveState();
+  renderHotspotPanel();
+  drawCanvas();
+}
+
+function exportLevelsJson() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    levels: state.levels,
+    inventoryImageLibrary: state.inventoryImageLibrary,
+    interfaceImageLibrary: state.interfaceImageLibrary,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `deduction-levels-${timestamp}.json`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function triggerImportJsonPicker() {
+  if (!elements.importJsonInput) {
+    return;
+  }
+  elements.importJsonInput.click();
+}
+
+function openHotspotEditorModal() {
+  const hotspot = getSelectedHotspot();
+  if (!hotspot) {
+    return;
+  }
+  renderHotspotPanel();
+  elements.hotspotEditorModal.classList.remove("hidden");
+}
+
+function closeHotspotEditorModal() {
+  elements.hotspotEditorModal.classList.add("hidden");
+  closeComputerInterfaceRectModal();
+}
+
+async function importLevelsJson(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) {
+    return;
+  }
+
+  try {
+    const content = await readFileAsText(file);
+    const parsed = JSON.parse(content);
+    const importedPayload = Array.isArray(parsed) ? { levels: parsed } : parsed;
+    if (!importedPayload || !Array.isArray(importedPayload.levels)) {
+      throw new Error("JSON must include a top-level levels array.");
+    }
+    const normalizedState = normalizeLoadedState(
+      {
+        levels: importedPayload.levels,
+        inventoryImageLibrary: Array.isArray(importedPayload.inventoryImageLibrary)
+          ? importedPayload.inventoryImageLibrary
+          : [],
+        interfaceImageLibrary: Array.isArray(importedPayload.interfaceImageLibrary)
+          ? importedPayload.interfaceImageLibrary
+          : [],
+        selectedLevelId: null,
+        selectedEvidenceId: null,
+        selectedHotspotId: null,
+        previewMode: false,
+      },
+      buildDefaultState()
+    );
+    if (!normalizedState.levels.length) {
+      throw new Error("No valid levels found in the file.");
+    }
+
+    imageCache.clear();
+    state = normalizedState;
+    state.previewMode = false;
+    closeLevelPreviewModal();
+    closeDialogModal();
+    ensureSelections();
+    saveState();
+    renderAll();
+  } catch (error) {
+    console.error("Import failed:", error);
+    window.alert(`Import failed: ${error.message}`);
+  }
+  event.target.value = "";
+}
+
+function resetAllData() {
+  const accepted = window.confirm("Reset all levels, evidence photos, hotspots, and answer-sheet mappings?");
+  if (!accepted) {
+    return;
+  }
+  imageCache.clear();
+  state = buildDefaultState();
+  closeLevelPreviewModal();
+  closeDialogModal();
+  closeAnswerSheetEditorModal();
+  saveState();
+  renderAll();
+}
+
+function switchSidebarTab(tabId) {
+  if (tabId !== "levels" && tabId !== "computer_use" && tabId !== "inventory_images") {
+    return;
+  }
+  activeSidebarTab = tabId;
+  renderSidebarTabs();
+}
+
+function renderSidebarTabs() {
+  const showLevels = activeSidebarTab === "levels";
+  const showComputerUse = activeSidebarTab === "computer_use";
+  const showInventoryImages = activeSidebarTab === "inventory_images";
+  elements.sidebarTabLevelsBtn.classList.toggle("active", showLevels);
+  elements.sidebarTabComputerUseBtn.classList.toggle("active", showComputerUse);
+  elements.sidebarTabInventoryImagesBtn.classList.toggle("active", showInventoryImages);
+  elements.sidebarTabLevelsBtn.setAttribute("aria-selected", showLevels ? "true" : "false");
+  elements.sidebarTabComputerUseBtn.setAttribute("aria-selected", showComputerUse ? "true" : "false");
+  elements.sidebarTabInventoryImagesBtn.setAttribute("aria-selected", showInventoryImages ? "true" : "false");
+  elements.sidebarPaneLevels.hidden = !showLevels;
+  elements.sidebarPaneComputerUse.hidden = !showComputerUse;
+  elements.sidebarPaneInventoryImages.hidden = !showInventoryImages;
+}
+
+function renderAll() {
+  ensureSelections();
+  renderSidebarTabs();
+  renderLevelList();
+  renderLevelAnswerSheetPanel();
+  renderEvidenceList();
+  renderInventoryImageLibraryPanel();
+  renderInterfaceImageLibraryPanel();
+  renderToolbar();
+  renderLevelPreviewModal();
+  renderHotspotPanel();
+  renderMetaInputs();
+  drawCanvas();
+  renderAnswerSheetEditorPanels();
+  drawAnswerSheetCanvas();
+}
+
+function renderLevelList() {
+  if (!state.levels.length) {
+    elements.levelList.innerHTML = '<p class="list-empty">No levels yet.</p>';
+    return;
+  }
+  elements.levelList.innerHTML = state.levels
+    .map((level, index) => {
+      const isActive = level.id === state.selectedLevelId ? "active" : "";
+      return (
+        `<button type="button" class="${isActive}" data-level-id="${escapeHtml(level.id)}" draggable="true">` +
+        `${escapeHtml(level.name || `Level ${index + 1}`)}` +
+        `<span class="meta-line">${level.evidence.length} evidence photo(s)</span>` +
+        "</button>"
+      );
+    })
+    .join("");
+}
+
+function renderEvidenceList() {
+  const level = getSelectedLevel();
+  if (!level || !level.evidence.length) {
+    elements.evidenceList.innerHTML = '<p class="list-empty">No evidence photos in this level.</p>';
+    return;
+  }
+  elements.evidenceList.innerHTML = level.evidence
+    .map((evidence) => {
+      const isActive = evidence.id === state.selectedEvidenceId ? "active" : "";
+      return `<button type="button" class="${isActive}" data-evidence-id="${escapeHtml(evidence.id)}" draggable="true">${escapeHtml(
+        evidence.name
+      )}</button>`;
+    })
+    .join("");
+}
+
+function renderInventoryImageLibraryPanel() {
+  const inventoryLibrary = getInventoryImageLibrary();
+  if (!inventoryLibrary.length) {
+    elements.inventoryLibraryList.innerHTML = '<p class="list-empty">No inventory images loaded yet.</p>';
+    return;
+  }
+
+  elements.inventoryLibraryList.innerHTML = inventoryLibrary
+    .map((entry, index) => {
+      const label = entry.fileName || `Inventory Image ${index + 1}`;
+      return (
+        '<div class="inventory-library-image">' +
+        `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(label)}">` +
+        '<div class="inventory-library-image-main">' +
+        `<span class="inventory-library-image-name">${escapeHtml(label)}</span>` +
+        "</div>" +
+        '<div class="inventory-library-image-actions">' +
+        `<button type="button" class="btn" data-replace-inventory-library-id="${escapeHtml(entry.id)}">Replace</button>` +
+        `<button type="button" class="btn btn-danger" data-remove-inventory-library-id="${escapeHtml(entry.id)}">Remove</button>` +
+        "</div>" +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+function renderInterfaceImageLibraryPanel() {
+  const interfaceLibrary = getInterfaceImageLibrary();
+  if (!interfaceLibrary.length) {
+    elements.interfaceLibraryList.innerHTML = '<p class="list-empty">No computer use images loaded yet.</p>';
+    return;
+  }
+
+  elements.interfaceLibraryList.innerHTML = interfaceLibrary
+    .map((entry, index) => {
+      const label = entry.fileName || `Computer Use Image ${index + 1}`;
+      const triggerRect = normalizeInterfaceTriggerRect(entry.triggerRect);
+      return (
+        '<div class="computer-interface-image">' +
+        `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(label)}">` +
+        '<div class="computer-interface-image-main">' +
+        `<span class="computer-interface-image-name">${escapeHtml(label)}</span>` +
+        "</div>" +
+        '<div class="computer-interface-image-actions">' +
+        `<button type="button" class="btn" data-edit-library-interface-id="${escapeHtml(entry.id)}">${
+          triggerRect ? "Edit Rectangle" : "Set Rectangle"
+        }</button>` +
+        `<button type="button" class="btn" data-replace-library-interface-id="${escapeHtml(entry.id)}">Replace</button>` +
+        `<button type="button" class="btn btn-danger" data-remove-library-interface-id="${escapeHtml(entry.id)}">Remove</button>` +
+        "</div>" +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+function renderToolbar() {
+  elements.previewToggleBtn.classList.toggle("active", state.previewMode);
+  elements.previewToggleBtn.textContent = state.previewMode ? "Preview On" : "Preview Clicks";
+  elements.canvas.classList.toggle("preview-mode", state.previewMode);
+  const level = getSelectedLevel();
+  elements.previewLevelBtn.disabled = !level;
+  if (state.previewMode) {
+    resetCanvasCursorState();
+  }
+}
+
+function renderHotspotPanel() {
+  const evidence = getSelectedEvidence();
+  const hotspot = getSelectedHotspot();
+  const hasEvidence = Boolean(evidence);
+  const hasHotspot = Boolean(hotspot);
+  const hotspotType = hasHotspot ? normalizeHotspotType(hotspot.type) : HOTSPOT_TYPE_CLOSEUP;
+  const isCloseupType = hasHotspot && hotspotType === HOTSPOT_TYPE_CLOSEUP;
+  const isInventoryType = hasHotspot && hotspotType === HOTSPOT_TYPE_INVENTORY;
+  const isComputerType = hasHotspot && hotspotType === HOTSPOT_TYPE_COMPUTER;
+  const canEditDialogBackground = hasHotspot && isCloseupType;
+  const activeBackground = canEditDialogBackground
+    ? getActiveBackgroundForHotspot(hotspot)
+    : { image: "", fileName: "", type: hotspotType };
+
+  elements.hotspotTypeSelect.disabled = !hasHotspot;
+  elements.dialogImageInput.disabled = !canEditDialogBackground;
+  elements.removeDialogImageBtn.disabled = !canEditDialogBackground || !activeBackground.image;
+  elements.inventoryLibrarySelect.disabled = !isInventoryType;
+  elements.assignInventoryItemBtn.disabled = !isInventoryType;
+  elements.computerInterfaceLibrarySelect.disabled = !isComputerType;
+  elements.assignComputerInterfaceBtn.disabled = !isComputerType;
+  elements.dialogImageLabel.style.display = canEditDialogBackground ? "" : "none";
+  elements.dialogImageInput.style.display = canEditDialogBackground ? "" : "none";
+  elements.dialogPreviewShell.style.display = canEditDialogBackground ? "" : "none";
+  elements.removeDialogImageBtn.style.display = canEditDialogBackground ? "" : "none";
+
+  if (!hasEvidence) {
+    closeHotspotEditorModal();
+    elements.hotspotTypeSelect.value = HOTSPOT_TYPE_CLOSEUP;
+    elements.hotspotTypeHint.textContent = HOTSPOT_TYPE_HINTS[HOTSPOT_TYPE_CLOSEUP];
+    elements.dialogImageLabel.textContent = HOTSPOT_BACKGROUND_FIELDS[HOTSPOT_TYPE_CLOSEUP].label;
+    elements.inventoryItemsSection.style.display = "none";
+    elements.inventoryLibrarySelect.innerHTML = '<option value="">No saved inventory images yet</option>';
+    elements.inventoryItemList.innerHTML = "";
+    elements.computerInterfaceImagesSection.style.display = "none";
+    elements.computerInterfaceLibrarySelect.innerHTML = '<option value="">No saved interface images yet</option>';
+    elements.computerInterfaceImageList.innerHTML = "";
+    elements.dialogPreviewImage.style.display = "none";
+    elements.dialogPreviewEmpty.style.display = "block";
+    elements.dialogPreviewEmpty.textContent = "No background image assigned.";
+    return;
+  }
+
+  if (!hasHotspot) {
+    closeHotspotEditorModal();
+    elements.hotspotTypeSelect.value = HOTSPOT_TYPE_CLOSEUP;
+    elements.hotspotTypeHint.textContent = HOTSPOT_TYPE_HINTS[HOTSPOT_TYPE_CLOSEUP];
+    elements.dialogImageLabel.textContent = HOTSPOT_BACKGROUND_FIELDS[HOTSPOT_TYPE_CLOSEUP].label;
+    elements.inventoryItemsSection.style.display = "none";
+    elements.inventoryLibrarySelect.innerHTML = '<option value="">No saved inventory images yet</option>';
+    elements.inventoryItemList.innerHTML = "";
+    elements.computerInterfaceImagesSection.style.display = "none";
+    elements.computerInterfaceLibrarySelect.innerHTML = '<option value="">No saved interface images yet</option>';
+    elements.computerInterfaceImageList.innerHTML = "";
+    elements.dialogPreviewImage.style.display = "none";
+    elements.dialogPreviewEmpty.style.display = "block";
+    elements.dialogPreviewEmpty.textContent = "No background image assigned.";
+    return;
+  }
+
+  hotspot.type = hotspotType;
+  syncLegacyDialogFieldsFromType(hotspot);
+  elements.hotspotTypeSelect.value = hotspotType;
+  elements.hotspotTypeHint.textContent = HOTSPOT_TYPE_HINTS[hotspotType];
+  elements.dialogImageLabel.textContent = HOTSPOT_BACKGROUND_FIELDS[hotspotType].label;
+  elements.inventoryItemsSection.style.display = isInventoryType ? "block" : "none";
+  elements.computerInterfaceImagesSection.style.display = isComputerType ? "block" : "none";
+
+  if (isInventoryType) {
+    renderInventoryLibrarySelect(hotspot);
+    renderInventoryItemList(hotspot);
+    elements.computerInterfaceLibrarySelect.innerHTML = '<option value="">Select saved interface image...</option>';
+    elements.computerInterfaceImageList.innerHTML = "";
+    elements.dialogPreviewImage.src = "";
+    elements.dialogPreviewImage.style.display = "none";
+    elements.dialogPreviewEmpty.style.display = "block";
+    elements.dialogPreviewEmpty.textContent =
+      "Inventory hotspots use item images. Mark any item as a computer interface and assign saved computer use images.";
+    return;
+  }
+
+  if (isComputerType) {
+    renderComputerInterfaceLibrarySelect(hotspot);
+    renderComputerInterfaceImageList(hotspot);
+    elements.inventoryItemList.innerHTML = "";
+    elements.dialogPreviewImage.src = "";
+    elements.dialogPreviewImage.style.display = "none";
+    elements.dialogPreviewEmpty.style.display = "block";
+    const count = Array.isArray(hotspot.computerInterfaceImageIds) ? hotspot.computerInterfaceImageIds.length : 0;
+    elements.dialogPreviewEmpty.textContent = count
+      ? `${count} computer interface image(s) assigned to this hotspot.`
+      : "No computer interface images assigned yet.";
+    return;
+  }
+
+  elements.inventoryItemList.innerHTML = "";
+  elements.inventoryLibrarySelect.innerHTML = '<option value="">Select saved inventory image...</option>';
+  elements.computerInterfaceLibrarySelect.innerHTML = '<option value="">Select saved interface image...</option>';
+  elements.computerInterfaceImageList.innerHTML = "";
+  const currentBackground = getActiveBackgroundForHotspot(hotspot);
+
+  if (currentBackground.image) {
+    elements.dialogPreviewImage.src = currentBackground.image;
+    elements.dialogPreviewImage.style.display = "block";
+    elements.dialogPreviewEmpty.style.display = "none";
+    elements.dialogPreviewEmpty.textContent = currentBackground.fileName
+      ? `Assigned image: ${currentBackground.fileName}`
+      : "Background image assigned.";
+  } else {
+    elements.dialogPreviewImage.src = "";
+    elements.dialogPreviewImage.style.display = "none";
+    elements.dialogPreviewEmpty.style.display = "block";
+    elements.dialogPreviewEmpty.textContent = "No background image assigned.";
+  }
+}
+
+function renderInventoryItemList(hotspot) {
+  const items = Array.isArray(hotspot.inventoryItems) ? hotspot.inventoryItems : [];
+  if (!items.length) {
+    elements.inventoryItemList.innerHTML = '<p class="list-empty">No inventory item images added yet.</p>';
+    return;
+  }
+
+  elements.inventoryItemList.innerHTML = items
+    .map((item, index) => {
+      const label = item.fileName || `Item ${index + 1}`;
+      const itemId = escapeHtml(item.id);
+      const isComputerInterface = Boolean(item.isComputerInterface);
+      const interfaceImageIds = Array.isArray(item.computerInterfaceImageIds) ? item.computerInterfaceImageIds : [];
+      const interfaceImages = getAssignedInterfaceImagesByIds(interfaceImageIds);
+      const checkedAttribute = isComputerInterface ? " checked" : "";
+      const interfacePanelDisplay = isComputerInterface ? "" : ' style="display: none"';
+      const assignableInterfaceImages = getAssignableInterfaceLibraryEntries(interfaceImageIds);
+      const assignButtonDisabled = assignableInterfaceImages.length ? "" : " disabled";
+      return (
+        '<div class="inventory-item">' +
+        `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(label)}">` +
+        '<div class="inventory-item-main">' +
+        `<span class="inventory-item-name">${escapeHtml(label)}</span>` +
+        '<label class="inventory-item-toggle">' +
+        `<input type="checkbox" data-toggle-interface-item-id="${itemId}"${checkedAttribute}>` +
+        "<span>Computer interface item</span>" +
+        "</label>" +
+        `<p class="inventory-item-meta">${interfaceImages.length} interface image(s)</p>` +
+        `<div class="inventory-interface-panel"${interfacePanelDisplay}>` +
+        '<div class="inventory-interface-assign-row">' +
+        `<select data-interface-library-select-item-id="${itemId}">${buildInterfaceLibrarySelectOptions(interfaceImageIds)}</select>` +
+        `<button type="button" class="btn" data-assign-interface-item-id="${itemId}"${assignButtonDisabled}>Assign Saved</button>` +
+        "</div>" +
+        `<div class="inventory-interface-list">${renderInventoryInterfaceImageList(item, item.id)}</div>` +
+        "</div>" +
+        "</div>" +
+        `<button type="button" class="btn btn-danger" data-remove-item-id="${itemId}">Remove</button>` +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+function renderInventoryLibrarySelect(hotspot) {
+  const assignedIds = Array.isArray(hotspot.inventoryItems)
+    ? hotspot.inventoryItems
+        .map((item) => String((item && item.sourceInventoryImageId) || ""))
+        .filter((id) => Boolean(id))
+    : [];
+  const assignableEntries = getAssignableInventoryLibraryEntries(assignedIds);
+  elements.inventoryLibrarySelect.innerHTML = buildInventoryLibrarySelectOptions(assignedIds);
+  const disabled = !assignableEntries.length;
+  elements.inventoryLibrarySelect.disabled = disabled;
+  elements.assignInventoryItemBtn.disabled = disabled;
+}
+
+function renderInventoryInterfaceImageList(item, itemId) {
+  const interfaceImageIds = Array.isArray(item.computerInterfaceImageIds) ? item.computerInterfaceImageIds : [];
+  const interfaceImages = getAssignedInterfaceImagesByIds(interfaceImageIds);
+  if (!interfaceImages.length) {
+    return '<p class="list-empty">No computer interface images added yet.</p>';
+  }
+
+  return interfaceImages
+    .map((interfaceImage, index) => {
+      const label = interfaceImage.fileName || `Interface ${index + 1}`;
+      const triggerRect = normalizeInterfaceTriggerRect(interfaceImage.triggerRect);
+      const rectSummary = triggerRect
+        ? `Rect x:${Math.round(triggerRect.x)} y:${Math.round(triggerRect.y)} w:${Math.round(
+            triggerRect.width
+          )} h:${Math.round(triggerRect.height)}`
+        : "No trigger rectangle set yet.";
+      return (
+        '<div class="inventory-interface-image">' +
+        `<img src="${escapeHtml(interfaceImage.image)}" alt="${escapeHtml(label)}">` +
+        '<div class="inventory-interface-image-main">' +
+        `<span class="inventory-interface-image-name">${escapeHtml(label)}</span>` +
+        `<span class="inventory-interface-image-meta">${escapeHtml(rectSummary)}</span>` +
+        "</div>" +
+        `<button type="button" class="btn btn-danger" data-interface-item-id="${escapeHtml(
+          itemId
+        )}" data-remove-interface-image-id="${escapeHtml(interfaceImage.id)}">Unassign</button>` +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+function renderComputerInterfaceLibrarySelect(hotspot) {
+  const assignedIds = Array.isArray(hotspot.computerInterfaceImageIds) ? hotspot.computerInterfaceImageIds : [];
+  const assignableEntries = getAssignableInterfaceLibraryEntries(assignedIds);
+  elements.computerInterfaceLibrarySelect.innerHTML = buildInterfaceLibrarySelectOptions(assignedIds);
+  const disabled = !assignableEntries.length;
+  elements.computerInterfaceLibrarySelect.disabled = disabled;
+  elements.assignComputerInterfaceBtn.disabled = disabled;
+}
+
+function renderComputerInterfaceImageList(hotspot) {
+  const imageIds = Array.isArray(hotspot.computerInterfaceImageIds) ? hotspot.computerInterfaceImageIds : [];
+  const images = getAssignedInterfaceImagesByIds(imageIds);
+  if (!images.length) {
+    elements.computerInterfaceImageList.innerHTML = '<p class="list-empty">No computer interface images added yet.</p>';
+    return;
+  }
+
+  elements.computerInterfaceImageList.innerHTML = images
+    .map((entry, index) => {
+      const label = entry.fileName || `Computer Interface ${index + 1}`;
+      const triggerRect = normalizeInterfaceTriggerRect(entry.triggerRect);
+      const hasTriggerRect = Boolean(triggerRect);
+      const triggerSummary = hasTriggerRect
+        ? `Rect x:${Math.round(triggerRect.x)} y:${Math.round(triggerRect.y)} w:${Math.round(triggerRect.width)} h:${Math.round(
+            triggerRect.height
+          )}`
+        : "No trigger rectangle set yet.";
+      return (
+        '<div class="computer-interface-image">' +
+        `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(label)}">` +
+        '<div class="computer-interface-image-main">' +
+        `<span class="computer-interface-image-name">${escapeHtml(label)}</span>` +
+        `<span class="computer-interface-image-meta">${escapeHtml(triggerSummary)}</span>` +
+        "</div>" +
+        '<div class="computer-interface-image-actions">' +
+        `<button type="button" class="btn btn-danger" data-remove-computer-interface-image-id="${escapeHtml(entry.id)}">Unassign</button>` +
+        "</div>" +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+function getAssignableInterfaceLibraryEntries(excludedIds = []) {
+  const excludeSet = new Set(normalizeInterfaceImageIdArray(excludedIds));
+  return getInterfaceImageLibrary().filter((entry) => !excludeSet.has(entry.id));
+}
+
+function getAssignableInventoryLibraryEntries(excludedIds = []) {
+  const excludeSet = new Set(normalizeInterfaceImageIdArray(excludedIds));
+  return getInventoryImageLibrary().filter((entry) => !excludeSet.has(entry.id));
+}
+
+function buildInventoryLibrarySelectOptions(excludedIds = []) {
+  const assignableEntries = getAssignableInventoryLibraryEntries(excludedIds);
+  if (!assignableEntries.length) {
+    return '<option value="">No saved inventory images available</option>';
+  }
+  const optionsMarkup = assignableEntries
+    .map(
+      (entry, index) =>
+        `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.fileName || `Inventory Image ${index + 1}`)}</option>`
+    )
+    .join("");
+  return `<option value="">Select saved inventory image...</option>${optionsMarkup}`;
+}
+
+function buildInterfaceLibrarySelectOptions(excludedIds = []) {
+  const assignableEntries = getAssignableInterfaceLibraryEntries(excludedIds);
+  if (!assignableEntries.length) {
+    return '<option value="">No saved interface images available</option>';
+  }
+  const optionsMarkup = assignableEntries
+    .map(
+      (entry, index) =>
+        `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.fileName || `Interface ${index + 1}`)}</option>`
+    )
+    .join("");
+  return `<option value="">Select saved interface image...</option>${optionsMarkup}`;
+}
+
+function renderMetaInputs() {
+  const level = getSelectedLevel();
+  const evidence = getSelectedEvidence();
+
+  elements.levelNameInput.value = level ? level.name : "";
+  elements.evidenceNameInput.value = evidence ? evidence.name : "";
+  elements.levelNameInput.disabled = !level;
+  elements.evidenceNameInput.disabled = !evidence;
+  elements.removeEvidenceBtn.disabled = !evidence;
+  elements.replaceEvidenceBtn.disabled = !evidence;
+
+  if (!evidence) {
+    elements.canvasTip.textContent = "Upload and select an evidence photo to start placing hotspots.";
+  } else if (state.previewMode) {
+    elements.canvasTip.textContent = "Preview mode: click any hotspot circle to open its type-specific background image.";
+  } else {
+    elements.canvasTip.textContent = "";
+  }
+}
+
+function syncCanvasResolution() {
+  const rect = elements.canvas.getBoundingClientRect();
+  const cssWidth = Math.max(1, Math.round(rect.width || elements.canvas.clientWidth || 960));
+  const cssHeight = Math.max(1, Math.round(rect.height || elements.canvas.clientHeight || 580));
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+
+  const pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+  const pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+  if (elements.canvas.width !== pixelWidth || elements.canvas.height !== pixelHeight) {
+    elements.canvas.width = pixelWidth;
+    elements.canvas.height = pixelHeight;
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  return { width: cssWidth, height: cssHeight };
+}
+
+function drawCanvas() {
+  const evidence = getSelectedEvidence();
+  const { width, height } = syncCanvasResolution();
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height);
+  canvasViewport = null;
+
+  if (!evidence) {
+    drawEmptyCanvasState("No evidence selected.", width, height);
+    return;
+  }
+
+  const image = getImageForEvidence(evidence);
+  if (!image.complete || !image.naturalWidth) {
+    drawEmptyCanvasState("Loading evidence photo...", width, height);
+    return;
+  }
+
+  const padding = 20;
+  const availableWidth = width - padding * 2;
+  const availableHeight = height - padding * 2;
+  const scale = Math.min(availableWidth / image.naturalWidth, availableHeight / image.naturalHeight);
+  const drawWidth = image.naturalWidth * scale;
+  const drawHeight = image.naturalHeight * scale;
+  const drawX = (width - drawWidth) / 2;
+  const drawY = (height - drawHeight) / 2;
+
+  canvasViewport = {
+    drawX,
+    drawY,
+    drawWidth,
+    drawHeight,
+    scale,
+    imageWidth: image.naturalWidth,
+    imageHeight: image.naturalHeight,
+  };
+
+  ctx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  drawOverlayGrid(drawX, drawY, drawWidth, drawHeight);
+  drawHotspots(evidence.hotspots);
+}
+
+function drawEmptyCanvasState(message, width, height) {
+  ctx.fillStyle = "#f4efe4";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#5f6970";
+  ctx.font = '600 22px "Space Grotesk", sans-serif';
+  ctx.textAlign = "center";
+  ctx.fillText(message, width / 2, height / 2);
+}
+
+function drawOverlayGrid(x, y, w, h) {
+  ctx.save();
+  ctx.strokeStyle = "rgba(19, 56, 62, 0.10)";
+  ctx.lineWidth = 1;
+  const segments = 8;
+  for (let i = 1; i < segments; i += 1) {
+    const px = x + (w / segments) * i;
+    const py = y + (h / segments) * i;
+    ctx.beginPath();
+    ctx.moveTo(px, y);
+    ctx.lineTo(px, y + h);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, py);
+    ctx.lineTo(x + w, py);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHotspots(hotspots) {
+  if (!canvasViewport) {
+    return;
+  }
+
+  hotspots.forEach((hotspot, index) => {
+    const geometry = getHotspotCanvasGeometry(hotspot);
+    if (!geometry) {
+      return;
+    }
+    const { cx, cy, radiusPx } = geometry;
+    const isSelected = hotspot.id === state.selectedHotspotId;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+
+    if (state.previewMode) {
+      ctx.fillStyle = "rgba(30, 107, 117, 0.24)";
+      ctx.strokeStyle = "rgba(17, 75, 83, 0.85)";
+      ctx.lineWidth = 2.2;
+    } else if (isSelected) {
+      ctx.fillStyle = "rgba(197, 75, 45, 0.30)";
+      ctx.strokeStyle = "rgba(135, 45, 22, 0.95)";
+      ctx.lineWidth = 3;
+    } else {
+      ctx.fillStyle = "rgba(33, 109, 121, 0.20)";
+      ctx.strokeStyle = "rgba(12, 72, 81, 0.86)";
+      ctx.lineWidth = 2;
+    }
+
+    ctx.fill();
+    ctx.stroke();
+
+    if (!state.previewMode) {
+      ctx.fillStyle = isSelected ? "#5e1f12" : "#123b42";
+      ctx.font = 'bold 14px "IBM Plex Mono", monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(index + 1), cx, cy);
+      drawEditHandle(hotspot);
+      if (isSelected) {
+        drawDeleteHandle(hotspot);
+        drawResizeHandle(hotspot);
+      }
+    }
+    ctx.restore();
+  });
+}
+
+function drawDeleteHandle(hotspot) {
+  const handle = getDeleteHandleCanvasPoint(hotspot);
+  if (!handle) {
+    return;
+  }
+  ctx.save();
+  ctx.fillStyle = "#9f2713";
+  ctx.strokeStyle = "#fff6f1";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(handle.x, handle.y, DELETE_HANDLE_SIZE, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = 'bold 14px "IBM Plex Mono", monospace';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("x", handle.x, handle.y + 0.5);
+  ctx.restore();
+}
+
+function drawEditHandle(hotspot) {
+  const handle = getEditHandleCanvasPoint(hotspot);
+  if (!handle) {
+    return;
+  }
+  ctx.save();
+  ctx.fillStyle = "#1f6b75";
+  ctx.strokeStyle = "#f4fbfc";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(handle.x, handle.y, EDIT_HANDLE_SIZE, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = 'bold 13px "IBM Plex Mono", monospace';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("e", handle.x, handle.y + 0.5);
+  ctx.restore();
+}
+
+function drawResizeHandle(hotspot) {
+  const handle = getResizeHandleCanvasPoint(hotspot);
+  if (!handle) {
+    return;
+  }
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#5e1f12";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(handle.x, handle.y, RESIZE_HANDLE_SIZE, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getCanvasPoint(event, canvasElement = elements.canvas) {
+  const rect = canvasElement.getBoundingClientRect();
+  return {
+    x: event.clientX - rect.left,
+    y: event.clientY - rect.top,
+  };
+}
+
+function toImageSpace(event, options = {}) {
+  if (!canvasViewport) {
+    return null;
+  }
+  const allowOutside = Boolean(options.allowOutside);
+
+  const point = getCanvasPoint(event);
+  const x = point.x;
+  const y = point.y;
+  const isOutsideImage =
+    x < canvasViewport.drawX ||
+    x > canvasViewport.drawX + canvasViewport.drawWidth ||
+    y < canvasViewport.drawY ||
+    y > canvasViewport.drawY + canvasViewport.drawHeight;
+
+  if (!allowOutside && isOutsideImage) {
+    return null;
+  }
+
+  return {
+    x: clamp((x - canvasViewport.drawX) / canvasViewport.scale, 0, canvasViewport.imageWidth),
+    y: clamp((y - canvasViewport.drawY) / canvasViewport.scale, 0, canvasViewport.imageHeight),
+  };
+}
+
+function getHotspotCanvasGeometry(hotspot) {
+  if (!canvasViewport || !hotspot) {
+    return null;
+  }
+  const cx = canvasViewport.drawX + hotspot.x * canvasViewport.scale;
+  const cy = canvasViewport.drawY + hotspot.y * canvasViewport.scale;
+  const radiusPx = Math.max(4, hotspot.radius * canvasViewport.scale);
+  return { cx, cy, radiusPx };
+}
+
+function getResizeHandleCanvasPoint(hotspot) {
+  const geometry = getHotspotCanvasGeometry(hotspot);
+  if (!geometry) {
+    return null;
+  }
+  return {
+    x: geometry.cx + geometry.radiusPx,
+    y: geometry.cy,
+  };
+}
+
+function getDeleteHandleCanvasPoint(hotspot) {
+  const geometry = getHotspotCanvasGeometry(hotspot);
+  if (!geometry) {
+    return null;
+  }
+  const angle = (-3 * Math.PI) / 4;
+  return {
+    x: geometry.cx + Math.cos(angle) * geometry.radiusPx,
+    y: geometry.cy + Math.sin(angle) * geometry.radiusPx,
+  };
+}
+
+function getEditHandleCanvasPoint(hotspot) {
+  const geometry = getHotspotCanvasGeometry(hotspot);
+  if (!geometry) {
+    return null;
+  }
+  const angle = -Math.PI / 4;
+  return {
+    x: geometry.cx + Math.cos(angle) * geometry.radiusPx,
+    y: geometry.cy + Math.sin(angle) * geometry.radiusPx,
+  };
+}
+
+function isPointOnDeleteHandle(canvasPoint, hotspot) {
+  const handle = getDeleteHandleCanvasPoint(hotspot);
+  if (!handle) {
+    return false;
+  }
+  return Math.hypot(canvasPoint.x - handle.x, canvasPoint.y - handle.y) <= DELETE_HANDLE_SIZE + 4;
+}
+
+function isPointOnEditHandle(canvasPoint, hotspot) {
+  const handle = getEditHandleCanvasPoint(hotspot);
+  if (!handle) {
+    return false;
+  }
+  return Math.hypot(canvasPoint.x - handle.x, canvasPoint.y - handle.y) <= EDIT_HANDLE_SIZE + 4;
+}
+
+function isPointOnResizeHandle(canvasPoint, hotspot) {
+  const handle = getResizeHandleCanvasPoint(hotspot);
+  if (!handle) {
+    return false;
+  }
+  return Math.hypot(canvasPoint.x - handle.x, canvasPoint.y - handle.y) <= RESIZE_HANDLE_SIZE + 4;
+}
+
+function findHotspotByHandle(canvasPoint, hotspots, matcher) {
+  let match = null;
+  for (const hotspot of hotspots) {
+    if (matcher(canvasPoint, hotspot)) {
+      match = hotspot;
+    }
+  }
+  return match;
+}
+
+function findHotspotAt(x, y, hotspots) {
+  let winner = null;
+  let closestDistance = Infinity;
+  for (const hotspot of hotspots) {
+    const distance = Math.hypot(x - hotspot.x, y - hotspot.y);
+    if (distance <= hotspot.radius && distance < closestDistance) {
+      winner = hotspot;
+      closestDistance = distance;
+    }
+  }
+  return winner;
+}
+
+function getLevelPreviewLevel() {
+  if (!levelPreviewState.levelId) {
+    return null;
+  }
+  return state.levels.find((level) => level && level.id === levelPreviewState.levelId) || null;
+}
+
+function getLevelPreviewEvidence(level = getLevelPreviewLevel()) {
+  if (!level || !Array.isArray(level.evidence) || !levelPreviewState.evidenceId) {
+    return null;
+  }
+  return level.evidence.find((entry) => entry && entry.id === levelPreviewState.evidenceId) || null;
+}
+
+function openLevelPreviewModal() {
+  closeHotspotEditorModal();
+  closeDialogModal();
+  closeComputerInterfaceRectModal();
+  const level = getSelectedLevel();
+  if (!level) {
+    window.alert("Select a level to preview.");
+    return;
+  }
+  const evidence = Array.isArray(level.evidence) ? level.evidence : [];
+  const hasSelectedEvidence = evidence.some((entry) => entry && entry.id === state.selectedEvidenceId);
+  const fallbackEvidence = evidence.find((entry) => Boolean(entry));
+  levelPreviewState.levelId = level.id;
+  levelPreviewState.evidenceId = hasSelectedEvidence
+    ? state.selectedEvidenceId
+    : fallbackEvidence
+      ? fallbackEvidence.id
+      : null;
+  levelPreviewState.isViewerOpen = false;
+  elements.levelPreviewModal.classList.remove("hidden");
+  renderLevelPreviewModal();
+}
+
+function closeLevelPreviewModal() {
+  elements.levelPreviewModal.classList.add("hidden");
+  levelPreviewState.levelId = null;
+  levelPreviewState.evidenceId = null;
+  levelPreviewState.isViewerOpen = false;
+}
+
+function closeLevelPreviewViewer() {
+  levelPreviewState.isViewerOpen = false;
+  renderLevelPreviewModal();
+}
+
+function renderLevelPreviewModal() {
+  if (elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  const level = getLevelPreviewLevel();
+  if (!level) {
+    closeLevelPreviewModal();
+    return;
+  }
+
+  const allEvidence = Array.isArray(level.evidence) ? level.evidence.filter((entry) => Boolean(entry)) : [];
+  if (levelPreviewState.evidenceId && !allEvidence.some((entry) => entry.id === levelPreviewState.evidenceId)) {
+    levelPreviewState.evidenceId = allEvidence.length ? allEvidence[0].id : null;
+  }
+  if (!levelPreviewState.evidenceId && allEvidence.length) {
+    levelPreviewState.evidenceId = allEvidence[0].id;
+  }
+  const selectedEvidence = getLevelPreviewEvidence(level);
+  const totalHotspots = allEvidence.reduce(
+    (sum, entry) => sum + (Array.isArray(entry.hotspots) ? entry.hotspots.length : 0),
+    0
+  );
+  elements.levelPreviewSummary.textContent =
+    `${level.name || "Untitled Level"} - ` +
+    `${allEvidence.length} evidence photo(s), ${totalHotspots} hotspot(s)`;
+
+  if (!allEvidence.length) {
+    elements.levelPreviewEvidenceList.innerHTML = '<p class="list-empty">No evidence photos in this level yet.</p>';
+    levelPreviewState.isViewerOpen = false;
+  } else {
+    elements.levelPreviewEvidenceList.innerHTML = allEvidence
+      .map((entry, index) => {
+        const isActive = entry.id === levelPreviewState.evidenceId;
+        const activeClass = isActive ? " active" : "";
+        const label = entry.name || `Evidence ${index + 1}`;
+        return (
+          `<button type="button" class="level-preview-thumb-btn${activeClass}" aria-pressed="${
+            isActive ? "true" : "false"
+          }" data-level-preview-evidence-id="${escapeHtml(entry.id)}">` +
+          `<span class="level-preview-thumb-image-shell"><img src="${escapeHtml(entry.sourceImage)}" alt="${escapeHtml(
+            label
+          )}"></span>` +
+          `<span class="level-preview-thumb-name">${escapeHtml(label)}</span>` +
+          "</button>"
+        );
+      })
+      .join("");
+  }
+
+  if (!levelPreviewState.isViewerOpen || !selectedEvidence || !selectedEvidence.sourceImage) {
+    elements.levelPreviewViewer.classList.add("hidden");
+    elements.levelPreviewImage.src = "";
+    elements.levelPreviewImage.style.display = "none";
+    elements.levelPreviewHotspotLayer.innerHTML = "";
+    return;
+  }
+
+  elements.levelPreviewViewer.classList.remove("hidden");
+  const evidenceWidth = Number(selectedEvidence.width) > 0 ? Number(selectedEvidence.width) : 1;
+  const evidenceHeight = Number(selectedEvidence.height) > 0 ? Number(selectedEvidence.height) : 1;
+  const hotspots = Array.isArray(selectedEvidence.hotspots) ? selectedEvidence.hotspots.filter((entry) => Boolean(entry)) : [];
+  const hotspotMarkup = hotspots
+    .map((hotspot, index) => {
+      const cx = Number(hotspot.x);
+      const cy = Number(hotspot.y);
+      const radius = Number(hotspot.radius);
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(radius)) {
+        return "";
+      }
+      const centerXPercent = clamp((cx / evidenceWidth) * 100, 0, 100);
+      const centerYPercent = clamp((cy / evidenceHeight) * 100, 0, 100);
+      const widthPercent = clamp(((radius * 2) / evidenceWidth) * 100, 1, 100);
+      const heightPercent = clamp(((radius * 2) / evidenceHeight) * 100, 1, 100);
+      const hotspotType = normalizeHotspotType(hotspot.type);
+      const hotspotTypeLabel = HOTSPOT_TYPE_LABELS[hotspotType] || "Hotspot";
+      const label = `${hotspotTypeLabel} hotspot ${index + 1}`;
+      return (
+        `<button type="button" class="level-preview-hotspot" data-level-preview-hotspot-id="${escapeHtml(hotspot.id)}" ` +
+        `style="left:${centerXPercent}%;top:${centerYPercent}%;width:${widthPercent}%;height:${heightPercent}%;" ` +
+        `aria-label="${escapeHtml(label)}"></button>`
+      );
+    })
+    .join("");
+
+  elements.levelPreviewImage.src = selectedEvidence.sourceImage;
+  elements.levelPreviewImage.style.display = "block";
+  elements.levelPreviewHotspotLayer.innerHTML = hotspotMarkup;
+}
+
+function handleLevelPreviewEvidenceListClick(event) {
+  const button = event.target.closest("button[data-level-preview-evidence-id]");
+  if (!button) {
+    return;
+  }
+  const evidenceId = String(button.dataset.levelPreviewEvidenceId || "");
+  if (!evidenceId) {
+    return;
+  }
+  levelPreviewState.evidenceId = evidenceId;
+  levelPreviewState.isViewerOpen = true;
+  renderLevelPreviewModal();
+}
+
+function handleLevelPreviewHotspotLayerClick(event) {
+  const button = event.target.closest("button[data-level-preview-hotspot-id]");
+  if (!button) {
+    return;
+  }
+  const hotspotId = String(button.dataset.levelPreviewHotspotId || "");
+  if (!hotspotId) {
+    return;
+  }
+  const level = getLevelPreviewLevel();
+  const evidence = getLevelPreviewEvidence(level);
+  if (!evidence || !Array.isArray(evidence.hotspots)) {
+    return;
+  }
+  const hotspot = evidence.hotspots.find((entry) => entry && entry.id === hotspotId);
+  if (!hotspot) {
+    return;
+  }
+  openDialogModal(hotspot, { evidenceId: evidence.id });
+}
+
+function openLevelPreviewAnswerSheet() {
+  const level = getLevelPreviewLevel();
+  if (!level) {
+    return;
+  }
+  state.selectedLevelId = level.id;
+  const evidence = getLevelPreviewEvidence(level);
+  if (evidence) {
+    state.selectedEvidenceId = evidence.id;
+  }
+  ensureSelections();
+  renderAll();
+  openAnswerSheetEditorModalForSelectedLevel();
+  if (!answerSheetEditor.testMode) {
+    toggleAnswerSheetTestMode();
+  }
+}
+
+function getImageForEvidence(evidence) {
+  const cached = imageCache.get(evidence.id);
+  if (cached) {
+    return cached;
+  }
+  const image = new Image();
+  image.onload = () => {
+    drawCanvas();
+  };
+  image.src = evidence.sourceImage;
+  imageCache.set(evidence.id, image);
+  return image;
+}
+
+function getDialogModalHotspot() {
+  if (!dialogModalState.hotspotId) {
+    return null;
+  }
+  const level = getSelectedLevel();
+  if (!level || !Array.isArray(level.evidence)) {
+    return null;
+  }
+  const evidence =
+    level.evidence.find((entry) => entry && entry.id === dialogModalState.evidenceId) ||
+    getSelectedEvidence();
+  if (!evidence || !Array.isArray(evidence.hotspots)) {
+    return null;
+  }
+  return evidence.hotspots.find((entry) => entry.id === dialogModalState.hotspotId) || null;
+}
+
+function getDialogModalSelectedInventoryItem(hotspot) {
+  if (!hotspot || !Array.isArray(hotspot.inventoryItems) || !dialogModalState.inventoryItemId) {
+    return null;
+  }
+  return hotspot.inventoryItems.find((item) => item && item.id === dialogModalState.inventoryItemId) || null;
+}
+
+function getDialogModalActiveInterfaceImages(hotspot) {
+  if (!hotspot) {
+    return [];
+  }
+  const hotspotType = normalizeHotspotType(hotspot.type);
+  if (hotspotType === HOTSPOT_TYPE_COMPUTER) {
+    return getAssignedInterfaceImagesByIds(hotspot.computerInterfaceImageIds);
+  }
+  if (hotspotType !== HOTSPOT_TYPE_INVENTORY) {
+    return [];
+  }
+  const selectedItem = getDialogModalSelectedInventoryItem(hotspot);
+  if (!selectedItem || !selectedItem.isComputerInterface) {
+    return [];
+  }
+  return getAssignedInterfaceImagesByIds(selectedItem.computerInterfaceImageIds);
+}
+
+function renderDialogModalInventoryItems(hotspot) {
+  const items = Array.isArray(hotspot.inventoryItems) ? hotspot.inventoryItems : [];
+  if (!items.length) {
+    elements.dialogModalInventoryList.innerHTML = '<p class="list-empty">No inventory items assigned yet.</p>';
+    return;
+  }
+  elements.dialogModalInventoryList.innerHTML = items
+    .map((item, index) => {
+      if (!item || !item.image) {
+        return "";
+      }
+      const label = item.fileName || `Inventory Item ${index + 1}`;
+      const isComputerItem = Boolean(item.isComputerInterface);
+      const isSelected = dialogModalState.inventoryItemId === item.id;
+      const selectedClass = isSelected ? " active" : "";
+      const badgeMarkup = isComputerItem
+        ? '<span class="dialog-modal-inventory-item-badge">Computer Use</span>'
+        : '<span class="dialog-modal-inventory-item-badge muted">Inventory Item</span>';
+      return (
+        `<button type="button" class="dialog-modal-inventory-item${selectedClass}" data-preview-inventory-item-id="${escapeHtml(
+          item.id
+        )}" data-preview-computer-item="${isComputerItem ? "true" : "false"}">` +
+        `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(label)}">` +
+        '<span class="dialog-modal-inventory-item-main">' +
+        `<span class="dialog-modal-inventory-item-name">${escapeHtml(label)}</span>` +
+        `${badgeMarkup}` +
+        "</span>" +
+        "</button>"
+      );
+    })
+    .join("");
+}
+
+function previewInventoryItemInDialog(hotspot, item) {
+  if (!hotspot || !item) {
+    return;
+  }
+  dialogModalState.inventoryItemId = item.id;
+  renderDialogModalInventoryItems(hotspot);
+
+  const interfaceImages = item.isComputerInterface ? getAssignedInterfaceImagesByIds(item.computerInterfaceImageIds) : [];
+  const hasTriggerRects = interfaceImages.some((entry) => Boolean(normalizeInterfaceTriggerRect(entry.triggerRect)));
+  if (interfaceImages.length) {
+    const firstInterface = interfaceImages[0];
+    dialogModalState.computerImageId = firstInterface.id;
+    elements.dialogModalImage.src = firstInterface.image;
+    elements.dialogModalImage.style.display = "block";
+    elements.dialogModalImage.style.cursor = hasTriggerRects ? "pointer" : "";
+    elements.dialogModalMessage.textContent = "";
+    elements.dialogModalMessage.style.display = "none";
+    return;
+  }
+
+  dialogModalState.computerImageId = null;
+  elements.dialogModalImage.src = item.image;
+  elements.dialogModalImage.style.display = "block";
+  elements.dialogModalImage.style.cursor = "";
+  elements.dialogModalMessage.style.display = "block";
+  if (item.isComputerInterface) {
+    elements.dialogModalMessage.textContent = `${item.fileName || "Inventory item"} has no computer use images assigned yet.`;
+    return;
+  }
+  elements.dialogModalMessage.textContent = `${item.fileName || "Inventory item"} selected.`;
+}
+
+function openDialogModal(hotspot, options = {}) {
+  const activeBackground = getActiveBackgroundForHotspot(hotspot);
+  const type = activeBackground.type;
+  const typeLabel = HOTSPOT_TYPE_LABELS[type];
+  const inventoryCount = Array.isArray(hotspot.inventoryItems) ? hotspot.inventoryItems.length : 0;
+  const computerInterfaceItemCount = Array.isArray(hotspot.inventoryItems)
+    ? hotspot.inventoryItems.filter((item) => Boolean(item.isComputerInterface)).length
+    : 0;
+  const computerInterfaceImageCount = Array.isArray(hotspot.inventoryItems)
+    ? hotspot.inventoryItems.reduce((sum, item) => {
+        const count = Array.isArray(item.computerInterfaceImageIds) ? item.computerInterfaceImageIds.length : 0;
+        return sum + count;
+      }, 0)
+    : 0;
+  const inventoryComputerMessage =
+    `${inventoryCount} inventory item image(s) assigned.` +
+    ` ${computerInterfaceItemCount} computer interface item(s).` +
+    ` ${computerInterfaceImageCount} computer interface image(s).`;
+  const computerInterfaces = getAssignedInterfaceImagesByIds(hotspot.computerInterfaceImageIds);
+  const computerTriggerRectCount = computerInterfaces.filter((entry) =>
+    Boolean(normalizeInterfaceTriggerRect(entry.triggerRect))
+  ).length;
+
+  dialogModalState.hotspotId = hotspot.id;
+  dialogModalState.evidenceId = options && options.evidenceId ? String(options.evidenceId) : state.selectedEvidenceId;
+  dialogModalState.computerImageId = null;
+  dialogModalState.inventoryItemId = null;
+  elements.dialogModal.classList.remove("hidden");
+  elements.dialogModalImage.style.cursor = "";
+  elements.dialogModalInventoryPanel.hidden = true;
+  elements.dialogModalInventoryHint.textContent = "";
+  elements.dialogModalInventoryList.innerHTML = "";
+  elements.dialogModalMessage.style.display = "block";
+
+  if (type === HOTSPOT_TYPE_INVENTORY) {
+    elements.dialogModalInventoryPanel.hidden = false;
+    renderDialogModalInventoryItems(hotspot);
+    elements.dialogModalImage.src = "";
+    elements.dialogModalImage.style.display = "none";
+    elements.dialogModalImage.style.cursor = "";
+    elements.dialogModalInventoryHint.textContent =
+      "Select an inventory item. Computer use items will preview their computer use image.";
+    if (inventoryCount > 0) {
+      elements.dialogModalMessage.textContent = inventoryComputerMessage;
+    } else {
+      elements.dialogModalMessage.textContent = `${typeLabel} hotspot with no inventory items assigned yet.`;
+    }
+    return;
+  }
+
+  if (type === HOTSPOT_TYPE_COMPUTER) {
+    const firstComputerHotspotInterface = computerInterfaces.length ? computerInterfaces[0] : null;
+    if (firstComputerHotspotInterface) {
+      dialogModalState.computerImageId = firstComputerHotspotInterface.id;
+      elements.dialogModalImage.src = firstComputerHotspotInterface.image;
+      elements.dialogModalImage.style.display = "block";
+      if (computerTriggerRectCount > 0) {
+        elements.dialogModalImage.style.cursor = "pointer";
+      }
+      elements.dialogModalMessage.textContent = "";
+      elements.dialogModalMessage.style.display = "none";
+    } else {
+      elements.dialogModalImage.src = "";
+      elements.dialogModalImage.style.display = "none";
+      elements.dialogModalMessage.style.display = "block";
+      elements.dialogModalMessage.textContent = `${typeLabel} hotspot with no computer interface images assigned yet.`;
+    }
+    return;
+  }
+
+  const previewImage = activeBackground.image;
+  const previewImageFileName = activeBackground.fileName;
+  if (previewImage) {
+    elements.dialogModalImage.src = previewImage;
+    elements.dialogModalImage.style.display = "block";
+    const baseMessage = previewImageFileName
+      ? `${typeLabel}: ${previewImageFileName}`
+      : `${typeLabel}: background image assigned.`;
+    elements.dialogModalMessage.textContent = baseMessage;
+  } else {
+    elements.dialogModalImage.src = "";
+    elements.dialogModalImage.style.display = "none";
+    elements.dialogModalMessage.textContent = `${typeLabel} hotspot has no background image yet.`;
+  }
+}
+
+function handleDialogModalInventoryListClick(event) {
+  if (elements.dialogModal.classList.contains("hidden")) {
+    return;
+  }
+  const itemButton = event.target.closest("button[data-preview-inventory-item-id]");
+  if (!itemButton) {
+    return;
+  }
+  const hotspot = getDialogModalHotspot();
+  if (!hotspot || normalizeHotspotType(hotspot.type) !== HOTSPOT_TYPE_INVENTORY || !Array.isArray(hotspot.inventoryItems)) {
+    return;
+  }
+  const itemId = String(itemButton.dataset.previewInventoryItemId || "");
+  if (!itemId) {
+    return;
+  }
+  const item = hotspot.inventoryItems.find((entry) => entry && entry.id === itemId);
+  if (!item) {
+    return;
+  }
+  previewInventoryItemInDialog(hotspot, item);
+}
+
+function handleDialogModalImageClick(event) {
+  if (elements.dialogModal.classList.contains("hidden")) {
+    return;
+  }
+  const hotspot = getDialogModalHotspot();
+  if (!hotspot) {
+    return;
+  }
+  const computerInterfaces = getDialogModalActiveInterfaceImages(hotspot);
+  if (!computerInterfaces.length) {
+    return;
+  }
+  const bounds = elements.dialogModalImage.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) {
+    return;
+  }
+  const naturalWidth = elements.dialogModalImage.naturalWidth || bounds.width;
+  const naturalHeight = elements.dialogModalImage.naturalHeight || bounds.height;
+  const x = ((event.clientX - bounds.left) / bounds.width) * naturalWidth;
+  const y = ((event.clientY - bounds.top) / bounds.height) * naturalHeight;
+  const matchingInterface = computerInterfaces.find((entry) => {
+    const rect = normalizeInterfaceTriggerRect(entry.triggerRect);
+    return rect && x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
+  });
+  if (!matchingInterface) {
+    return;
+  }
+
+  dialogModalState.computerImageId = matchingInterface.id;
+  elements.dialogModalImage.src = matchingInterface.image;
+  elements.dialogModalMessage.textContent = "";
+  elements.dialogModalMessage.style.display = "none";
+}
+
+function closeDialogModal() {
+  elements.dialogModal.classList.add("hidden");
+  elements.dialogModalImage.style.cursor = "";
+  elements.dialogModalInventoryPanel.hidden = true;
+  elements.dialogModalInventoryHint.textContent = "";
+  elements.dialogModalInventoryList.innerHTML = "";
+  dialogModalState.hotspotId = null;
+  dialogModalState.evidenceId = null;
+  dialogModalState.computerImageId = null;
+  dialogModalState.inventoryItemId = null;
+}
+
+function createLevel(number) {
+  return {
+    id: createId("level"),
+    name: `Level ${number}`,
+    evidence: [],
+    answerSheet: createEmptyAnswerSheet(),
+  };
+}
+
+function defaultRadiusForEvidence(evidence) {
+  const minEdge = Math.max(1, Math.min(evidence.width || 1, evidence.height || 1));
+  return clamp(Math.round(minEdge * DEFAULT_RADIUS_FACTOR), MIN_RADIUS, MAX_RADIUS);
+}
+
+function cleanName(rawName, fallback) {
+  const trimmed = String(rawName || "").trim();
+  return trimmed ? trimmed : fallback;
+}
+
+function createId(prefix) {
+  if (window.crypto && typeof window.crypto.randomUUID === "function") {
+    return `${prefix}_${window.crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function removeFileExtension(fileName) {
+  return fileName.replace(/\.[^.]+$/, "");
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("File read failed."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("File read failed."));
+    reader.readAsText(file);
+  });
+}
+
+function getImageDimensions(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      resolve({
+        width: image.naturalWidth || image.width,
+        height: image.naturalHeight || image.height,
+      });
+    };
+    image.onerror = () => reject(new Error("Could not decode image."));
+    image.src = source;
+  });
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderEditorStateToText() {
+  const level = getSelectedLevel();
+  const evidence = getSelectedEvidence();
+  const hotspot = getSelectedHotspot();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : createEmptyAnswerSheet();
+  const background = hotspot ? getActiveBackgroundForHotspot(hotspot) : { image: "", fileName: "", type: null };
+  const payload = {
+    mode: state.previewMode ? "preview" : "edit",
+    coordinateSystem: {
+      origin: "top-left of evidence image",
+      xAxis: "increases to the right",
+      yAxis: "increases downward",
+      units: "pixels relative to the evidence image's native resolution",
+    },
+    totals: {
+      levels: state.levels.length,
+      evidenceInSelectedLevel: level ? level.evidence.length : 0,
+      hotspotsInSelectedEvidence: evidence ? evidence.hotspots.length : 0,
+      answerSlotsInSelectedLevel: answerSheet.slots.length,
+      answerTokensInSelectedLevel: answerSheet.tokens.length,
+      answerCheckboxesInSelectedLevel: Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes.length : 0,
+      answerLabelsInSelectedLevel: answerSheet.labels.length,
+      answerGroupBoxesInSelectedLevel: Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes.length : 0,
+      answerImageOverlaysInSelectedLevel: Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages.length : 0,
+      answerGroupsInSelectedLevel: answerSheet.groups.length,
+      answerCheckboxGroupsInSelectedLevel: Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0,
+    },
+    selection: {
+      levelId: state.selectedLevelId,
+      levelName: level ? level.name : null,
+      levelHasAnswerSheetImage: Boolean(answerSheet.image),
+      answerSheetFileName: answerSheet.fileName || null,
+      levelHasAnswerSheetGroupMask: Boolean(answerSheet.groupMaskImage),
+      answerSheetGroupMaskFileName: answerSheet.groupMaskFileName || null,
+      evidenceId: state.selectedEvidenceId,
+      evidenceName: evidence ? evidence.name : null,
+      hotspotId: state.selectedHotspotId,
+      hotspotType: hotspot ? normalizeHotspotType(hotspot.type) : null,
+      hotspotHasBackgroundImage: Boolean(background.image),
+      inventoryItemsOnHotspot:
+        hotspot && Array.isArray(hotspot.inventoryItems) ? hotspot.inventoryItems.length : 0,
+      computerInterfaceItemsOnHotspot:
+        hotspot && Array.isArray(hotspot.inventoryItems)
+          ? hotspot.inventoryItems.filter((item) => Boolean(item.isComputerInterface)).length
+          : 0,
+      computerInterfaceImagesOnHotspot:
+        hotspot && Array.isArray(hotspot.inventoryItems)
+          ? hotspot.inventoryItems.reduce((sum, item) => {
+              const count = Array.isArray(item.computerInterfaceImageIds) ? item.computerInterfaceImageIds.length : 0;
+              return sum + count;
+            }, 0)
+          : 0,
+      inventoryImageLibraryCount: Array.isArray(state.inventoryImageLibrary) ? state.inventoryImageLibrary.length : 0,
+      interfaceImageLibraryCount: Array.isArray(state.interfaceImageLibrary) ? state.interfaceImageLibrary.length : 0,
+      computerHotspotInterfaceImagesOnHotspot:
+        hotspot && Array.isArray(hotspot.computerInterfaceImageIds) ? hotspot.computerInterfaceImageIds.length : 0,
+      computerHotspotInterfaceRectsOnHotspot:
+        hotspot
+          ? getAssignedInterfaceImagesByIds(hotspot.computerInterfaceImageIds).filter((entry) =>
+              Boolean(normalizeInterfaceTriggerRect(entry.triggerRect))
+            ).length
+          : 0,
+    },
+  };
+  return JSON.stringify(payload);
+}
+
+window.render_game_to_text = renderEditorStateToText;
+window.get_editor_state_snapshot = () => buildStateSnapshot();
+window.advanceTime = () => {
+  drawCanvas();
+  drawAnswerSheetCanvas();
+  return renderEditorStateToText();
+};

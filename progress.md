@@ -1,0 +1,491 @@
+Original prompt: i want an editor for a deduction game.  the editor must run in a browser.  there will be several levels for the game.  so i need to be able to add, edit and remove levels.    every level will have a number of evidence photos.  the user must be able to upload evidence photos from the hard drive.  the user must be able to set hotspots in an evidence photo.  some evidence photos dont have any hotspots. some have several.  the hotspots are just circles.  the user can set the radius of each hotspot. when a player clicks a hotspot in the game a dialog will open showing an image.  the user can set in the editor which image is shown in that dialog.
+
+## Progress
+- Scaffolded a browser-based single-page app with dedicated panels for levels, evidence, hotspot editing, and data export/import.
+- Implemented persistent state in `localStorage` for levels, uploaded images, hotspot circles, and each hotspot's dialog image.
+- Added canvas-based hotspot placement and editing:
+  - Add hotspot by clicking the evidence photo.
+  - Select hotspot and adjust radius with slider/number input.
+  - Assign/remove a dialog image per hotspot.
+- Added preview mode so clicking hotspot circles opens a modal showing the configured dialog image, matching intended in-game behavior.
+- Added JSON export/import and full reset controls for project data portability.
+- Added `window.render_game_to_text` and `window.advanceTime` hooks for deterministic browser test automation compatibility.
+- Added guarded persistence (`saveState`) so storage quota failures do not break editing; user receives a clear export fallback warning.
+- Added IndexedDB-backed auto-save (`deduction_editor_db`) as persistent fallback/primary path when `localStorage` fills up.
+- Updated auto-save behavior:
+  - saves are queued to IndexedDB every edit
+  - `localStorage` save failures no longer block persistence
+  - local warning now clarifies IndexedDB fallback is active
+- Added hotspot type support:
+  - `closeup` (close-up view)
+  - `inventory` (character inventory)
+  - `computer` (computer interface)
+- Added inventory item image management for inventory hotspots:
+  - upload one or more inventory item images from disk
+  - remove individual inventory items
+  - inventory item count reflected in preview/state output
+- Added independent per-type dialog background images for each hotspot:
+  - close-up background image
+  - inventory background image
+  - computer interface background image
+  - switching hotspot type now preserves previously assigned backgrounds per type.
+- Refactored computer-interface image ownership to a shared global library:
+  - interface images now live once at `state.interfaceImageLibrary`
+  - inventory items and computer hotspots store assigned interface-image IDs, not duplicate blobs
+  - legacy per-item/per-hotspot embedded interface-image data is migrated automatically on load/import
+  - duplicate uploads (same image data URL) now reuse the existing shared image entry + rectangle
+- Added assign-from-library UI flows:
+  - inventory computer-interface items can assign existing saved interface images
+  - computer hotspots can assign existing saved interface images
+  - unassign now removes only the owner reference; shared image + rectangle remain reusable
+- Updated rectangle editing behavior to target shared library entries:
+  - rectangle is set once per interface image and immediately reused across all owners (phones/desktops)
+  - rectangle editing is centralized in the global Computer Use Images panel only
+- Added a dedicated global Computer Use Images panel:
+  - upload computer-use images from disk in one place (similar to evidence upload/list)
+  - set/edit/remove trigger-rectangle definitions in that panel
+  - hotspot/inventory UI now focuses on assignment only
+- Moved Levels and Computer Use Images into a single tab container:
+  - each now lives in its own tab pane
+  - sidebar tab buttons switch between panes without affecting editor state
+- Added per-level answer sheet authoring workflow:
+  - each level now stores an `answerSheet` object (`image`, `slots`, `tokens`, `groups`)
+  - upload/remove answer sheet image directly from the Levels pane
+  - open dedicated Answer Sheet Mapping modal from the level controls
+- Added answer-sheet rectangle authoring in modal:
+  - drag rectangles in `Draw Answer Slot` mode to create slot regions
+  - drag rectangles in `Draw Answer Token` mode to create token regions
+  - slot/token overlays are rendered on top of the answer sheet image with labels
+- Added answer-mapping assignment tools:
+  - multi-select token(s) + slot(s) and create named group rules
+  - assign a `correctTokenId` for each slot from existing tokens
+  - remove slot/token/group entries with automatic cleanup of dangling references
+- Added answer-sheet viewport controls in the mapping modal:
+  - mouse-wheel zoom on the answer sheet canvas (with percent indicator + zoom in/out buttons)
+  - `Pan View` mode for drag-to-pan navigation
+  - `Reset View` button to return to fit-to-canvas (100%) and centered pan
+  - pan interaction does not create rectangles; slot/token drawing remains in dedicated draw modes
+- Added answer-sheet rectangle adjustment after creation:
+  - selected slot/token rectangles now render corner resize handles directly on canvas
+  - dragging a corner handle resizes the rectangle and persists updated coordinates
+  - clicking a rectangle in draw mode selects it for handle-based adjustment
+- Updated answer-sheet interaction polish:
+  - right mouse button drag now pans (instead of middle mouse)
+  - slot draw button text is forced dark for readability in active style
+  - removed “release mouse” hint text while drawing/panning
+- Simplified answer-sheet mapping UI:
+  - answer slot and answer token list panels are now hidden from the modal
+  - selection is canvas-first (click rectangle, Shift+click multi-select)
+  - selected counts are shown in the group section summary line
+  - selected-slot correct-token assignment moved to a dedicated dropdown in the group section
+- Added delete-by-rim control for answer rectangles:
+  - selected slot/token now shows a red `X` delete control on the rectangle rim
+  - clicking this `X` opens a confirmation dialog before deleting
+  - deletion updates links and persisted state after confirmation
+- Forced dark text for selected `Draw Answer Token` button state.
+- Removed answer-sheet toolbar buttons for `Pan View`, `Zoom In`, `Zoom Out`, and `Reset View` from the modal UI.
+- Updated group-authoring interaction to a drag-select workflow:
+  - click `Create Group Rule` once to arm group selection mode
+  - drag-select on canvas to capture all intersecting answer slots and answer tokens together
+  - if selection includes at least one slot and one token, a group is created immediately
+  - button returns to normal `Create Group Rule` state after creation (or can cancel arming by clicking again)
+- Further UX copy/layout cleanup:
+  - removed group-section text lines:
+    - `Token to Slot Groups`
+    - `Select slots/tokens on the canvas (Shift+click for multi-select), then create a group rule.`
+    - `Selected: ...`
+  - renamed action button label from `Create Group Rule` to `Create Group`
+  - moved `Create Group` button into the top mode button row next to `Draw Answer Token`
+- Updated group creation mode behavior:
+  - while group mode is armed, `Draw Answer Slot` and `Draw Answer Token` buttons are disabled
+  - drag-select in armed mode no longer auto-creates; it updates the pending selection
+  - `Shift + drag-select` now appends additional slots/tokens to the pending selection
+  - clicking `Create Group` again finalizes the group from the accumulated selection
+- Removed manual group naming field:
+  - deleted `Group name (optional)` input from the answer-sheet modal
+  - groups now auto-name as `Group N` on creation
+- Updated armed-group button label text:
+  - when group mode is armed, `Create Group` button now shows `Finish Creating Group`
+- Improved disabled button appearance:
+  - disabled buttons now visibly dim and use `not-allowed` cursor
+  - disabled solid buttons no longer look active while unavailable
+- Added answer-sheet normalization + migration safety on load/import:
+  - old levels without answer-sheet data are auto-filled with defaults
+  - invalid/duplicate IDs are normalized and orphaned references are pruned
+- Extended `render_game_to_text` summary with selected-level answer sheet totals and image presence.
+
+## Validation
+- `node --check app.js` passed.
+- Ran Playwright skill client (`web_game_playwright_client`) against `index.html` and produced:
+  - `output/web-game/shot-0.png`
+  - `output/web-game/shot-1.png`
+  - `output/web-game/state-0.json`
+  - `output/web-game/state-1.json`
+- Re-ran the same Playwright skill client after persistence guard changes; no runtime errors observed.
+- Ran `node smoke-test.mjs` to validate full user flow:
+  - upload evidence image
+  - add hotspot circle
+  - set hotspot radius
+  - set hotspot type to inventory
+  - upload inventory item image
+  - assign dialog image
+  - preview mode click opens dialog image modal
+- Updated smoke flow to verify per-type backgrounds persist correctly:
+  - assign close-up background
+  - assign inventory background + inventory item image
+  - assign computer background
+  - switch back to inventory and confirm inventory background is shown in preview modal
+- Smoke test artifacts:
+  - `output/smoke/editor-smoke.png`
+  - `output/smoke/state.json`
+  - `output/smoke/console-errors.json` (empty array)
+- Re-ran validation after shared-library refactor:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - smoke flow now explicitly validates:
+    - assigning saved interface images to computer hotspots via library selector
+    - setting rectangle once and seeing that rectangle metadata on inventory-assigned reuse
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 2 --pause-ms 200` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - latest Playwright skill artifacts refreshed:
+    - `output/web-game/shot-0.png`
+    - `output/web-game/shot-1.png`
+    - `output/web-game/state-0.json`
+    - `output/web-game/state-1.json`
+- Re-ran validation after introducing the dedicated Computer Use Images panel:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - smoke flow now validates:
+    - upload to `#interface-library-upload-input`
+    - rectangle editing from `#interface-library-list` controls
+    - assignment to inventory/computer hotspots from saved-image selectors only
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Re-ran validation after sidebar tab-container refactor (Levels + Computer Use Images tabs):
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Re-ran validation after answer-sheet workflow implementation:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - additional targeted Playwright smoke script (inline) passed for answer-sheet flow:
+    - upload answer sheet image
+    - draw 1 slot rectangle + 1 token rectangle
+    - create 1 token-to-slot group rule
+    - set slot correct token
+    - verify persisted state has expected slot/token/group/correct-token references
+  - generated visual artifact:
+    - `output/answer-sheet-smoke.png`
+- Re-ran validation after adding answer-sheet zoom + pan controls:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - targeted Playwright smoke script (inline) passed for zoom/pan behavior:
+    - wheel zoom increases zoom label value
+    - pan-mode drag does not create slot rectangles
+    - slot draw mode still creates rectangles after panning
+    - reset view returns zoom label to `100%`
+  - generated visual artifact:
+    - `output/answer-sheet-pan-zoom-smoke.png`
+- Re-ran validation after adding corner-handle rectangle resizing:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - targeted Playwright smoke script (inline) passed for handle-resize behavior:
+    - draw a slot rectangle
+    - drag top-left corner handle
+    - verify persisted rectangle coordinates/size changed as expected
+  - generated visual artifact:
+    - `output/answer-sheet-resize-handles-smoke.png`
+- Re-ran validation after canvas-only list removal + delete-X confirmation flow:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - targeted Playwright smoke script (inline) passed for:
+    - hidden slot/token list panels
+    - dark selected token-mode button text
+    - delete token via rim `X` + confirmation dialog
+    - token removal persisted in state after dialog acceptance
+  - generated visual artifact:
+    - `output/answer-sheet-delete-x-smoke.png`
+- Re-ran validation after removing pan/zoom/reset buttons and adding drag-select group creation:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - targeted Playwright smoke script (inline) passed for:
+    - pan/zoom/reset controls removed from modal DOM
+    - draw slot + draw token
+    - click `Create Group Rule` then drag-select both rectangles
+    - group created with both slot and token references
+  - generated visual artifact:
+    - `output/answer-sheet-drag-group-smoke.png`
+- Re-ran validation after group copy removal + button move/rename:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - targeted Playwright inline checks passed for:
+    - removed group text lines are no longer present
+    - mode row button order/text is now `Draw Answer Slot`, `Draw Answer Token`, `Create Group`
+    - `Create Group` drag-select flow still creates a group successfully
+- Re-ran validation after disabling draw buttons in group mode + Shift+drag additive selection:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - targeted Playwright inline check passed for:
+    - draw buttons disabled while group mode active
+    - first drag-select chooses initial set
+    - Shift+drag-select adds more items
+    - second `Create Group` click creates the group with accumulated selection
+    - draw buttons re-enable after group creation
+  - generated visual artifact:
+    - `output/answer-sheet-shift-drag-group-smoke.png`
+- Re-ran validation after removing group name field + finish-label + inactive draw-style updates:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - targeted Playwright inline check passed for:
+    - no `answer-group-name-input` in modal
+    - armed group button text equals `Finish Creating Group`
+    - draw buttons are disabled with inactive visual cursor/style while armed
+  - generated visual artifact:
+    - `output/answer-sheet-finish-group-ui-smoke.png`
+- Re-ran validation after switching to always-on mixed selection + one-click Create Group:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - behavior updated:
+    - slot/token selection no longer depends on current draw mode
+    - Shift+drag marquee selection is available anytime on empty canvas space
+    - `Create Group` now creates immediately from current mixed selection (no arm/finish mode)
+- Re-ran validation after adding neutral draw mode with marquee selection workflow:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - behavior updated:
+    - draw buttons can be toggled off so neither mode is active
+    - with neither mode active, drag-select replaces selection
+    - with neither mode active, Shift+drag-select appends to selection
+- Re-ran validation after adding button-based correct-answer linking + answer-pairs list:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - behavior updated:
+    - added `Set Correct Answer` button that links exactly one selected slot + one selected token
+    - removed old top dropdown for setting correct token
+    - added `Answer Pairs` list displayed next to the `Groups` list in the answer-sheet section
+- Re-ran validation after enforcing unique token-to-slot correct-answer mapping:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - behavior updated:
+    - a token cannot be assigned as correct answer to more than one slot
+    - `Set Correct Answer` is disabled when selected token already belongs to a different slot
+    - assignment action also hard-blocks this with an alert
+    - duplicate token assignments from imported/existing data are auto-pruned to a single owning slot
+- Re-ran validation after introducing canvas-based group selection + delete controls:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - behavior updated:
+    - hidden bottom-left Groups panel
+    - added `Select Group` and `Delete Group` buttons next to `New Group`
+    - while `Select Group` is active, hovering a grouped slot/token highlights all group members
+    - clicking grouped slot/token selects the full group and marks it as current
+    - `Delete Group` removes the currently selected group
+- Re-ran validation after replacing bottom answer-pairs panel with toolbar action:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - behavior updated:
+    - added `Show Answer Pairs` button next to `Set Correct Answer`
+    - removed bottom answer-pairs panel from visible UI (section now hidden)
+    - `Show Answer Pairs` displays current slot->token mappings in a dialog
+    - enlarged Answer Sheet Mapping modal dimensions
+- Re-ran validation after converting `Show Answer Pairs` to hover-highlight mode:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - behavior updated:
+    - `Show Answer Pairs` no longer opens a dialog
+    - while active, hovering a slot/token in a valid answer pair highlights both pair members
+    - `Show Answer Pairs` uses an active toggle state and is disabled when no answer pairs exist
+    - Answer Sheet Mapping modal enlarged again
+- Re-ran validation after making Answer Sheet Mapping modal resizable:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - behavior updated:
+    - modal card supports drag-resize from bottom-right corner
+    - resize is bounded by viewport max width/height with a practical minimum size
+
+- Re-ran validation after switching answer-sheet mapping to PNG auto-extraction:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - behavior updated:
+    - answer slots are auto-detected from connected black interiors in the uploaded answer-sheet PNG
+    - answer tokens are auto-detected from connected white interiors in the uploaded answer-sheet PNG
+    - groups are auto-generated by matching dominant outline color around slots/tokens
+    - manual draw controls are hidden from the mapping modal
+    - manual group create/delete controls are removed from visible workflow
+    - `Rebuild From PNG` regenerates slots/tokens/groups on demand
+    - existing correct-answer links are preserved when shapes overlap between old/new mappings
+
+## TODO / Next Suggestions
+- Add optional color-threshold controls for edge-case PNGs with compression artifacts.
+- Add a quick preview legend that shows each detected group color and member counts.
+- Consider an import warning when slot-only or token-only detection is found (before save).
+- Re-ran validation after correcting answer-sheet flow to use a separate group mask PNG:
+  - `node --check app.js` passed
+  - `node --check smoke-test.mjs` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - targeted Playwright eval verified separate display image + separate mask image mapping scales correctly to display dimensions
+  - behavior updated:
+    - answer sheet image upload now controls only the visual sheet/background
+    - separate `Upload group mask PNG` controls slot/token/group detection
+    - `Rebuild From Group PNG` uses the stored group mask (not the answer sheet image)
+    - imported mask metadata (`groupMaskImage`, file name, dimensions) is persisted per level
+- Applied follow-up fix for slot/token extents:
+  - detection rectangles now expand from interior bounds to include connected dominant outline pixels before final bounding-box export
+  - validated with a synthetic thick-outline mask: detected rects enclosed outline area (plus 1px safety margin)
+- Applied follow-up fix for inconsistent edges and strict group colors:
+  - slot/token component + outline traversal now uses 8-neighbor connectivity for consistency on all sides
+  - extents now come from interior plus connected dominant outline color pixels, with no extra rectangle padding
+  - group color keys are now exact RGB matches (e.g. `255_0_0`, `0_255_0`) instead of coarse quantization
+  - synthetic test confirmed exact outer-rect capture and two clean groups for pure red/pure green masks
+- Applied second follow-up for persistent inconsistency/grouping issues:
+  - group color matching now uses a robust hue bucket key for vivid outline colors, so dark/light anti-aliased variants of the same base color group together
+  - extents still include full connected outline region (all outline pixels), and padding remains disabled for edge consistency
+  - synthetic anti-aliased red/green test now yields 2 correct groups with stable full-outline bounds
+- Aligned detector to high-res nearest-neighbor mask workflow:
+  - group matching key switched back to exact RGB (`r_g_b`) for strict color grouping
+  - mask->answer-sheet rectangle remap now uses enclosure-preserving scaling (floor left/top, ceil right/bottom)
+  - verified with 2x-resolution group mask against lower-resolution answer sheet: groups stayed separated and rects enclosed expected extents after downscale
+- Reworked slot/token extraction to be outline-component driven:
+  - detect connected colored-outline components first (exact color)
+  - classify each outlined shape by enclosed interior fill (black=slot, white=token) using edge flood-fill exclusion
+  - derive extents from outline component bounds, fixing slot drift into background black
+  - preserved exact RGB grouping and high-res mask->sheet enclosure-safe scaling
+  - validated against synthetic black-background masks and high-res mask mapping
+- Applied test-mode realism + interaction fixes for answer-sheet preview:
+  - test-mode canvas now hides editor-only design chrome (grid + frame border) so it matches in-game presentation
+  - token/slot/label/overlay ID tags (`S#`, `T#`, `L#`, `I#`) are suppressed in test mode
+  - placed image overlays in test mode render without editor outlines or index badges
+  - group boxes in test mode no longer render the editor-only corner select icon
+  - text labels in test mode render as text only (no debug rectangle/tag)
+  - token dragging in test mode now uses snapped grid coordinates on down/move/up
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Additional validation:
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Tightened test-mode rendering guardrails:
+  - `drawAnswerSheetDesignGrid` now exits immediately in test mode, so grid lines cannot render during testing from any call path
+  - `drawAnswerSheetGroupBoxSelectIcon` now exits immediately in test mode, so the bottom-right box/X never appears during testing
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Adjusted test-mode token drag behavior:
+  - removed grid snapping from test-mode drag start/move/end paths
+  - tokens now follow mouse continuously during testing (editor draw/resize snapping unchanged)
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Removed final test-mode drag snap source:
+  - `normalizeAnswerSheetRect` now bypasses grid rounding while `answerSheetEditor.testMode` is true
+  - this prevents clamp/render normalization from re-snapping test-mode token positions to integer grid units
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Updated test-mode canvas background behavior:
+  - answer-sheet editor canvas now forces black background when test mode is active, independent of grid theme toggle
+  - loading state for answer sheet image also uses black background in test mode
+  - no-image sheet fill uses black in test mode
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Updated test-mode token rectangle styling to match token text styling:
+  - token surround rectangles now use each token's effective text color (`token.textColor` fallback to sheet text color)
+  - token surround rectangles now apply glow using the same effective glow radius/opacity as token text
+  - implemented dual-pass glow for token rectangles in test mode (outer + inner clipped pass) based on text glow settings
+  - applied in both no-image and image-backed token rendering paths in test mode
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Tuned test-mode token border thickness:
+  - reduced base token rectangle stroke width from 2 to 1.15
+  - reduced inner-glow stroke expansion to a lighter amount (`+ max(0.3, glowRadius * 0.15)`) to avoid heavy outlines
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Adjusted test-mode token outline height (top-to-bottom):
+  - token outline now draws on a vertically inset rectangle (about 6% inset from top and bottom, clamped for stability)
+  - applies to both the main outline stroke and glow pass, so the shorter outline look is consistent
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Updated answer-slot rendering in test mode:
+  - slot interiors now render solid black in both no-image and image-backed test paths
+  - slot outlines now use the same top/bottom inset-height profile as token outlines
+  - added shared test-outline-rect helper to keep token/slot vertical outline height aligned
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Updated test-mode token/slot visual style:
+  - token text now renders with a slight vertical compacting inset (shorter top-to-bottom)
+  - token outlines are now chamfered/beveled corners
+  - answer-slot outlines are now also chamfered/beveled corners
+  - both token and slot test outlines share a common chamfer-path helper for consistency
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Increased test-mode chamfer size slightly for token/slot outlines:
+  - changed chamfer sizing from `minSide * 0.16` clamp `[0.9..6]` to `minSide * 0.2` clamp `[1.2..7]`
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Increased test-mode chamfer size again (slight bump):
+  - changed chamfer sizing from `minSide * 0.2` clamp `[1.2..7]` to `minSide * 0.24` clamp `[1.4..8]`
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Added in-test answer checking control and highlights:
+  - draws a `Check Answers` button at the bottom-right of the answer sheet while test mode is active
+  - button toggles to `Hide Results` and persists its state in test-mode session state
+  - click handling is wired in test-mode pointer-down path (button click does not start drag)
+  - when results are shown:
+    - answer slots with configured correct tokens are evaluated against current slot assignments
+    - wrong slots get bright red outlines, correct slots get bright green outlines
+    - checkbox groups with configured correct checkbox IDs are evaluated against current selections
+    - wrong selected checkboxes get bright red outlines, correct checkboxes get bright green outlines
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Fixed checkbox result highlighting in test mode:
+  - a checkbox now highlights green only when that checkbox is actually selected/checked and it matches the configured correct checkbox for its group
+  - unchecked correct checkboxes are no longer highlighted green
+  - wrong selected checkboxes still highlight red
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed

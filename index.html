@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deduction Game Editor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section class="panel top-actions-panel">
+    <div class="top-actions-row">
+      <button id="import-json-btn" class="btn">Import Levels JSON</button>
+      <button id="export-json-btn" class="btn btn-solid">Export Levels JSON</button>
+      <button id="reset-data-btn" class="btn btn-danger">Reset All Data</button>
+      <button id="preview-level-btn" class="btn btn-solid top-actions-preview-btn" type="button">Preview Level</button>
+    </div>
+    <input id="import-json-input" type="file" accept="application/json" hidden>
+  </section>
+
+  <main class="app-layout">
+    <section class="panel sidebar-tabs-panel">
+      <div class="sidebar-tab-strip" role="tablist" aria-label="Sidebar tabs">
+        <button
+          id="sidebar-tab-levels"
+          type="button"
+          class="sidebar-tab-btn active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="sidebar-pane-levels"
+        >
+          Levels
+        </button>
+        <button
+          id="sidebar-tab-computer-use"
+          type="button"
+          class="sidebar-tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="sidebar-pane-computer-use"
+        >
+          Computer Use Images
+        </button>
+        <button
+          id="sidebar-tab-inventory-images"
+          type="button"
+          class="sidebar-tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="sidebar-pane-inventory-images"
+        >
+          Inventory Images
+        </button>
+      </div>
+
+      <div id="sidebar-pane-levels" class="sidebar-tab-pane" role="tabpanel" aria-labelledby="sidebar-tab-levels">
+        <div class="panel-heading">
+          <h2>Levels</h2>
+          <button id="add-level-btn" class="btn btn-solid">Add Level</button>
+        </div>
+        <div id="level-list" class="list"></div>
+        <div class="field-group">
+          <label for="level-name-input">Selected level name</label>
+          <input id="level-name-input" type="text" maxlength="120" placeholder="Level name">
+        </div>
+        <button id="remove-level-btn" class="btn btn-danger">Remove Level</button>
+
+        <div class="answer-sheet-level-section">
+          <h3>Answer Sheet</h3>
+          <label class="upload-label" for="answer-sheet-upload-input" hidden>Upload answer sheet image (optional)</label>
+          <input id="answer-sheet-upload-input" type="file" accept="image/*" hidden>
+          <p id="answer-sheet-summary" class="muted" hidden></p>
+          <label class="upload-label" for="answer-sheet-group-mask-upload-input" hidden>Upload group mask PNG (optional auto-detect)</label>
+          <input id="answer-sheet-group-mask-upload-input" type="file" accept="image/png,image/*" hidden>
+          <p id="answer-sheet-group-mask-summary" class="muted" hidden></p>
+          <div class="toolbar">
+            <button id="edit-answer-sheet-btn" type="button" class="btn">Open Answer Sheet Editor</button>
+            <button id="remove-answer-sheet-btn" type="button" class="btn btn-danger">Remove Answer Sheet</button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="sidebar-pane-computer-use"
+        class="sidebar-tab-pane"
+        role="tabpanel"
+        aria-labelledby="sidebar-tab-computer-use"
+        hidden
+      >
+        <div class="panel-heading">
+          <h2>Computer Use Images</h2>
+        </div>
+        <label class="upload-label" for="interface-library-upload-input">Upload computer use image(s)</label>
+        <input id="interface-library-upload-input" type="file" accept="image/*" multiple>
+        <input id="interface-library-replace-input" type="file" accept="image/*" hidden>
+        <div id="interface-library-list" class="computer-interface-image-list"></div>
+        <p class="muted">Set trigger rectangles here. Hotspots and inventory items only assign saved images.</p>
+      </div>
+
+      <div
+        id="sidebar-pane-inventory-images"
+        class="sidebar-tab-pane"
+        role="tabpanel"
+        aria-labelledby="sidebar-tab-inventory-images"
+        hidden
+      >
+        <div class="panel-heading">
+          <h2>Inventory Images</h2>
+        </div>
+        <label class="upload-label" for="inventory-library-upload-input">Upload inventory image(s)</label>
+        <input id="inventory-library-upload-input" type="file" accept="image/*" multiple>
+        <input id="inventory-library-replace-input" type="file" accept="image/*" hidden>
+        <div id="inventory-library-list" class="inventory-library-list"></div>
+        <p class="muted">Inventory hotspots assign items from this library. Loading from disk in hotspot editor is disabled.</p>
+      </div>
+    </section>
+
+    <section class="panel evidence-panel">
+      <div class="panel-heading">
+        <h2>Evidence Photos</h2>
+      </div>
+      <label class="upload-label" for="evidence-upload-input">Upload evidence photo(s)</label>
+      <input id="evidence-upload-input" type="file" accept="image/*" multiple>
+      <input id="evidence-replace-input" type="file" accept="image/*" hidden>
+      <div id="evidence-list" class="list"></div>
+      <div class="field-group">
+        <label for="evidence-name-input">Selected evidence name</label>
+        <input id="evidence-name-input" type="text" maxlength="120" placeholder="Evidence name">
+      </div>
+      <div class="toolbar">
+        <button id="replace-evidence-btn" class="btn">Replace Selected Image</button>
+        <button id="remove-evidence-btn" class="btn btn-danger">Remove Evidence</button>
+      </div>
+    </section>
+
+    <section class="panel workspace-panel">
+      <div class="panel-heading">
+        <h2>Hotspot Editor</h2>
+        <div class="toolbar">
+          <button id="preview-toggle-btn" class="btn">Preview Clicks</button>
+        </div>
+      </div>
+
+      <div class="canvas-shell">
+        <canvas id="evidence-canvas" width="960" height="580" aria-label="Evidence hotspot canvas"></canvas>
+        <p id="canvas-tip" class="canvas-tip">Upload and select an evidence photo to start placing hotspots.</p>
+      </div>
+
+    </section>
+  </main>
+
+  <div id="hotspot-editor-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="hotspot-editor-title">
+    <div class="modal-card hotspot-editor-card">
+      <button id="close-hotspot-editor-btn" class="modal-close" aria-label="Close">x</button>
+      <h2 id="hotspot-editor-title">Edit Hotspot</h2>
+      <div class="field-group">
+        <label for="hotspot-type-select">Hotspot type</label>
+        <select id="hotspot-type-select">
+          <option value="closeup">Close-up View</option>
+          <option value="inventory">Character Inventory</option>
+          <option value="computer">Computer Interface</option>
+        </select>
+        <p id="hotspot-type-hint" class="muted"></p>
+      </div>
+      <label id="dialog-image-label" class="upload-label" for="dialog-image-input">Dialog image for this hotspot</label>
+      <input id="dialog-image-input" type="file" accept="image/*">
+      <div id="dialog-preview-shell" class="dialog-preview-shell">
+        <img id="dialog-preview-image" alt="Selected dialog preview">
+        <p id="dialog-preview-empty" class="muted">No dialog image assigned.</p>
+      </div>
+      <button id="remove-dialog-image-btn" class="btn">Remove Dialog Image</button>
+
+      <div id="inventory-items-section" class="inventory-items-section">
+        <div class="inventory-library-assign-row">
+          <select id="inventory-library-select">
+            <option value="">Select saved inventory image...</option>
+          </select>
+          <button id="assign-inventory-item-btn" type="button" class="btn">Assign Saved</button>
+        </div>
+        <div id="inventory-item-list" class="inventory-item-list"></div>
+      </div>
+
+      <div id="computer-interface-images-section" class="computer-interface-images-section">
+        <div class="computer-interface-assign-row">
+          <select id="computer-interface-library-select">
+            <option value="">Select saved interface image...</option>
+          </select>
+          <button id="assign-computer-interface-btn" type="button" class="btn">Assign Saved</button>
+        </div>
+        <div id="computer-interface-image-list" class="computer-interface-image-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialog-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dialog-modal-title">
+    <div class="modal-card">
+      <button id="close-dialog-modal-btn" class="modal-close" aria-label="Close">x</button>
+      <h2 id="dialog-modal-title">Hotspot Dialog Preview</h2>
+      <div id="dialog-modal-inventory-panel" class="dialog-modal-inventory-panel" hidden>
+        <p id="dialog-modal-inventory-hint" class="muted"></p>
+        <div id="dialog-modal-inventory-list" class="dialog-modal-inventory-list"></div>
+      </div>
+      <img id="dialog-modal-image" alt="Dialog reveal image">
+      <p id="dialog-modal-message" class="muted"></p>
+    </div>
+  </div>
+
+  <div id="level-preview-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="level-preview-title">
+    <div class="modal-card level-preview-card">
+      <button id="close-level-preview-btn" class="modal-close" aria-label="Close">x</button>
+      <h2 id="level-preview-title">Preview Level</h2>
+      <p id="level-preview-summary" class="muted"></p>
+      <div class="level-preview-layout">
+        <div id="level-preview-evidence-list" class="level-preview-thumb-grid" aria-label="Evidence preview pages"></div>
+        <div id="level-preview-viewer" class="level-preview-viewer hidden">
+          <button id="close-level-preview-viewer-btn" class="level-preview-viewer-close" type="button" aria-label="Close full-size evidence">x</button>
+          <div class="level-preview-image-frame">
+            <img id="level-preview-image" alt="Selected evidence in level preview">
+            <div id="level-preview-hotspot-layer" class="level-preview-hotspot-layer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="toolbar level-preview-toolbar">
+        <button id="open-level-preview-answer-sheet-btn" type="button" class="btn">Preview Answer Sheet</button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="computer-interface-rect-modal"
+    class="modal hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="computer-interface-rect-title"
+  >
+    <div class="modal-card computer-interface-rect-card">
+      <button id="close-computer-interface-rect-btn" class="modal-close" aria-label="Close">x</button>
+      <h2 id="computer-interface-rect-title">Computer Interface Trigger Rectangle</h2>
+      <p id="computer-interface-rect-hint" class="muted"></p>
+      <div class="canvas-shell computer-interface-rect-shell">
+        <canvas id="computer-interface-rect-canvas" width="960" height="580" aria-label="Computer interface rectangle editor"></canvas>
+      </div>
+      <div class="toolbar">
+        <button id="clear-computer-interface-rect-btn" class="btn">Clear Rectangle</button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="answer-sheet-editor-modal"
+    class="modal hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="answer-sheet-editor-title"
+  >
+    <div class="modal-card answer-sheet-editor-card">
+      <button id="close-answer-sheet-editor-btn" class="modal-close" aria-label="Close">x</button>
+      <h2 id="answer-sheet-editor-title">Answer Sheet Editor</h2>
+      <p id="answer-sheet-editor-hint" class="muted"></p>
+      <div class="answer-sheet-editor-layout">
+        <aside class="answer-sheet-mode-toolbar answer-sheet-toolbar-column answer-sheet-toolbar-left">
+          <div class="answer-sheet-mode-buttons">
+            <button id="answer-sheet-mode-slot-btn" type="button" class="btn btn-solid">Draw Answer Slot</button>
+            <button id="answer-sheet-mode-token-btn" type="button" class="btn">Draw Answer Token</button>
+            <button id="answer-sheet-mode-checkbox-btn" type="button" class="btn">Draw Checkbox</button>
+            <button id="duplicate-answer-token-btn" type="button" class="btn">Duplicate Token(s)</button>
+            <button id="answer-sheet-mode-label-btn" type="button" class="btn">Draw Text Label</button>
+            <button id="answer-sheet-mode-groupbox-btn" type="button" class="btn">Draw Group Box</button>
+            <button id="add-answer-sheet-overlay-btn" type="button" class="btn">Add Image Overlay</button>
+            <input id="answer-sheet-overlay-upload-input" type="file" accept="image/*" hidden>
+            <button id="create-answer-group-btn" type="button" class="btn">Create Group From Selection</button>
+            <button id="create-answer-checkbox-group-btn" type="button" class="btn">Create Checkbox Group</button>
+            <button id="select-answer-group-btn" type="button" class="btn">Highlight Group</button>
+            <button id="delete-answer-group-btn" type="button" class="btn btn-danger" hidden>Delete Group</button>
+            <button id="set-correct-answer-btn" type="button" class="btn btn-solid">Set Correct Answer</button>
+            <button id="set-correct-checkbox-btn" type="button" class="btn btn-solid">Set Correct Checkbox</button>
+            <button id="show-answer-pairs-btn" type="button" class="btn">Show Answer Pairs</button>
+            <button id="answer-sheet-grid-theme-toggle-btn" type="button" class="btn">Black BG / Light Grid</button>
+            <button id="test-answer-sheet-btn" type="button" class="btn">Test Answer Sheet</button>
+          </div>
+        </aside>
+        <div class="answer-sheet-editor-center">
+          <div class="canvas-shell answer-sheet-canvas-shell">
+            <canvas id="answer-sheet-canvas" width="960" height="580" aria-label="Answer sheet mapping editor"></canvas>
+          </div>
+        </div>
+        <aside class="answer-sheet-settings-column answer-sheet-toolbar-column answer-sheet-toolbar-right">
+          <div class="answer-sheet-dimensions-row">
+            <label class="answer-sheet-dimension-field" for="answer-sheet-font-family-select">
+              Text Font
+              <select id="answer-sheet-font-family-select">
+                <option value='"VT323", monospace'>VT323</option>
+                <option value='"Space Grotesk", sans-serif'>Space Grotesk</option>
+                <option value='"IBM Plex Mono", monospace'>IBM Plex Mono</option>
+                <option value='"Trebuchet MS", sans-serif'>Trebuchet MS</option>
+                <option value='"Times New Roman", serif'>Times New Roman</option>
+                <option value='"Courier New", monospace'>Courier New</option>
+              </select>
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-font-weight-select">
+              Text Weight
+              <select id="answer-sheet-font-weight-select">
+                <option value="400">400</option>
+                <option value="500">500</option>
+                <option value="600" selected>600</option>
+                <option value="700">700</option>
+                <option value="800">800</option>
+              </select>
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-text-color-input">
+              Text Color
+              <input id="answer-sheet-text-color-input" type="color" value="#1f2a2e">
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-text-glow-radius-input">
+              Glow Radius
+              <input id="answer-sheet-text-glow-radius-input" type="number" min="0" max="40" step="1" inputmode="numeric" value="0">
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-text-glow-opacity-input">
+              Glow Opacity (%)
+              <input id="answer-sheet-text-glow-opacity-input" type="number" min="0" max="100" step="1" inputmode="numeric" value="100">
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-groupbox-font-size-input">
+              Group Label Size
+              <input id="answer-sheet-groupbox-font-size-input" type="number" min="8" max="180" step="1" inputmode="numeric">
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-label-align-select">
+              Label Align
+              <select id="answer-sheet-label-align-select">
+                <option value="center" selected>Center</option>
+                <option value="left">Left</option>
+              </select>
+            </label>
+            <label class="answer-sheet-dimension-field answer-sheet-toggle-field" for="answer-sheet-group-multi-slot-input">
+              Group Multi-Slot
+              <input id="answer-sheet-group-multi-slot-input" type="checkbox">
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-width-input">
+              Sheet W (units)
+              <input id="answer-sheet-width-input" type="number" min="8" max="4096" step="1" inputmode="numeric">
+            </label>
+            <label class="answer-sheet-dimension-field" for="answer-sheet-height-input">
+              Sheet H (units)
+              <input id="answer-sheet-height-input" type="number" min="8" max="4096" step="1" inputmode="numeric">
+            </label>
+          </div>
+        </aside>
+      </div>
+      <div class="answer-sheet-hidden-lists" hidden>
+        <div id="answer-slot-list" class="answer-sheet-item-list"></div>
+        <div id="answer-token-list" class="answer-sheet-item-list"></div>
+        <div id="answer-label-list" class="answer-sheet-item-list"></div>
+      </div>
+      <section class="answer-sheet-group-section" hidden>
+        <div class="answer-sheet-rule-lists">
+          <div class="answer-sheet-rule-column answer-sheet-group-column" hidden>
+            <h3>Groups</h3>
+            <div id="answer-group-list" class="answer-group-list"></div>
+          </div>
+          <div class="answer-sheet-rule-column">
+            <h3>Answer Pairs</h3>
+            <div id="answer-pair-list" class="answer-group-list"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
