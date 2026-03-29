@@ -120,6 +120,15 @@ const HOTSPOT_BACKGROUND_FIELDS = {
     label: "Computer interface background image",
   },
 };
+const LEVEL_PREVIEW_SIZE_PRESETS = [
+  { value: "1536x864", width: 1536, height: 864 },
+  { value: "1280x1200", width: 1280, height: 1200 },
+  { value: "1920x720", width: 1920, height: 720 },
+  { value: "2560x1440", width: 2560, height: 1440 },
+];
+const LEVEL_PREVIEW_SIZE_PRESET_MAP = new Map(
+  LEVEL_PREVIEW_SIZE_PRESETS.map((preset) => [preset.value, preset])
+);
 
 const elements = {
   levelList: document.getElementById("level-list"),
@@ -191,14 +200,24 @@ const elements = {
   closeDialogModalBtn: document.getElementById("close-dialog-modal-btn"),
 
   levelPreviewModal: document.getElementById("level-preview-modal"),
+  levelPreviewHeader: document.getElementById("level-preview-header"),
   closeLevelPreviewBtn: document.getElementById("close-level-preview-btn"),
+  levelPreviewSizeSelect: document.getElementById("level-preview-size-select"),
   levelPreviewSummary: document.getElementById("level-preview-summary"),
+  levelPreviewSideLabels: document.getElementById("level-preview-side-labels"),
   levelPreviewEvidenceList: document.getElementById("level-preview-evidence-list"),
+  levelPreviewAnswerSheetPreview: document.getElementById("level-preview-answer-sheet-preview"),
+  levelPreviewAnswerSheetCanvasHost: document.getElementById("level-preview-answer-sheet-canvas-host"),
+  levelPreviewAnswerSheetImage: document.getElementById("level-preview-answer-sheet-image"),
+  levelPreviewAnswerSheetEmpty: document.getElementById("level-preview-answer-sheet-empty"),
   levelPreviewViewer: document.getElementById("level-preview-viewer"),
   closeLevelPreviewViewerBtn: document.getElementById("close-level-preview-viewer-btn"),
   levelPreviewImage: document.getElementById("level-preview-image"),
   levelPreviewHotspotLayer: document.getElementById("level-preview-hotspot-layer"),
-  openLevelPreviewAnswerSheetBtn: document.getElementById("open-level-preview-answer-sheet-btn"),
+  levelPreviewDialogOverlay: document.getElementById("level-preview-dialog-overlay"),
+  closeLevelPreviewDialogBtn: document.getElementById("close-level-preview-dialog-btn"),
+  levelPreviewDialogImage: document.getElementById("level-preview-dialog-image"),
+  levelPreviewDialogMessage: document.getElementById("level-preview-dialog-message"),
 
   computerInterfaceRectModal: document.getElementById("computer-interface-rect-modal"),
   computerInterfaceRectCanvas: document.getElementById("computer-interface-rect-canvas"),
@@ -247,10 +266,16 @@ const elements = {
 const ctx = elements.canvas.getContext("2d");
 const computerInterfaceRectCtx = elements.computerInterfaceRectCanvas.getContext("2d");
 const answerSheetCtx = elements.answerSheetCanvas.getContext("2d");
+const answerSheetCanvasShell = elements.answerSheetCanvas
+  ? elements.answerSheetCanvas.closest(".answer-sheet-canvas-shell")
+  : null;
+const answerSheetCanvasShellHomeParent = answerSheetCanvasShell ? answerSheetCanvasShell.parentElement : null;
 
 let state = loadState();
 let canvasViewport = null;
 const imageCache = new Map();
+const answerSheetImageSourceCache = new Map();
+let answerSheetCanvasRedrawRafId = null;
 let storageWarningShown = false;
 let disableLocalStorageSaves = false;
 let persistenceDbPromise = null;
@@ -290,7 +315,19 @@ let levelPreviewState = {
   levelId: null,
   evidenceId: null,
   isViewerOpen: false,
+  activeSection: "evidence",
+  dialogHotspotId: null,
 };
+let levelPreviewDialogDragState = {
+  active: false,
+  startClientX: 0,
+  startClientY: 0,
+  startLeft: 16,
+  startTop: 16,
+};
+let levelPreviewThumbLayoutObserver = null;
+let levelPreviewThumbLayoutRafId = null;
+let levelPreviewNameMeasureCtx = null;
 let computerInterfaceRectEditor = {
   imageId: null,
   image: null,
@@ -304,6 +341,7 @@ let answerSheetEditor = {
   levelId: null,
   image: null,
   viewport: null,
+  previewOnly: false,
   drawMode: ANSWER_SHEET_DRAW_MODE_NONE,
   draftRect: null,
   drawing: false,
@@ -434,16 +472,39 @@ function initialize() {
       closeDialogModal();
     }
   });
-  elements.closeLevelPreviewBtn.addEventListener("click", closeLevelPreviewModal);
-  elements.levelPreviewModal.addEventListener("click", (event) => {
-    if (event.target === elements.levelPreviewModal) {
-      closeLevelPreviewModal();
+  if (elements.closeLevelPreviewBtn) {
+    elements.closeLevelPreviewBtn.addEventListener("click", closeLevelPreviewModal);
+  }
+  if (elements.levelPreviewSizeSelect) {
+    if (!LEVEL_PREVIEW_SIZE_PRESET_MAP.has(elements.levelPreviewSizeSelect.value)) {
+      elements.levelPreviewSizeSelect.value = LEVEL_PREVIEW_SIZE_PRESETS[0].value;
     }
-  });
-  elements.levelPreviewEvidenceList.addEventListener("click", handleLevelPreviewEvidenceListClick);
-  elements.closeLevelPreviewViewerBtn.addEventListener("click", closeLevelPreviewViewer);
-  elements.levelPreviewHotspotLayer.addEventListener("click", handleLevelPreviewHotspotLayerClick);
-  elements.openLevelPreviewAnswerSheetBtn.addEventListener("click", openLevelPreviewAnswerSheet);
+    elements.levelPreviewSizeSelect.addEventListener("change", handleLevelPreviewSizePresetChange);
+  }
+  if (elements.levelPreviewSideLabels) {
+    elements.levelPreviewSideLabels.addEventListener("click", handleLevelPreviewSideLabelsClick);
+  }
+  if (elements.levelPreviewEvidenceList) {
+    elements.levelPreviewEvidenceList.addEventListener("click", handleLevelPreviewEvidenceListClick);
+  }
+  if (elements.closeLevelPreviewViewerBtn) {
+    elements.closeLevelPreviewViewerBtn.addEventListener("click", closeLevelPreviewViewer);
+  }
+  if (elements.levelPreviewHotspotLayer) {
+    elements.levelPreviewHotspotLayer.addEventListener("click", handleLevelPreviewHotspotLayerClick);
+  }
+  if (elements.closeLevelPreviewDialogBtn) {
+    elements.closeLevelPreviewDialogBtn.addEventListener("click", closeLevelPreviewHotspotOverlay);
+  }
+  if (elements.levelPreviewDialogOverlay) {
+    elements.levelPreviewDialogOverlay.addEventListener("click", (event) => {
+      if (event.target === elements.levelPreviewDialogOverlay) {
+        closeLevelPreviewHotspotOverlay();
+      }
+    });
+  }
+  initializeLevelPreviewDialogDrag();
+  initializeLevelPreviewThumbLayoutObserver();
   elements.closeComputerInterfaceRectBtn.addEventListener("click", closeComputerInterfaceRectModal);
   elements.clearComputerInterfaceRectBtn.addEventListener("click", clearComputerInterfaceRectForCurrentImage);
   elements.computerInterfaceRectModal.addEventListener("click", (event) => {
@@ -765,6 +826,60 @@ function loadImageFromSource(source) {
     image.onerror = () => reject(new Error("Could not decode image."));
     image.src = source;
   });
+}
+
+function queueAnswerSheetCanvasRedraw() {
+  if (answerSheetCanvasRedrawRafId) {
+    return;
+  }
+  answerSheetCanvasRedrawRafId = window.requestAnimationFrame(() => {
+    answerSheetCanvasRedrawRafId = null;
+    if (isAnswerSheetCanvasActive()) {
+      drawAnswerSheetCanvas();
+    }
+  });
+}
+
+function getOrLoadAnswerSheetImageSource(source, onComplete = null) {
+  const normalizedSource = String(source || "");
+  if (!normalizedSource) {
+    return null;
+  }
+  let record = answerSheetImageSourceCache.get(normalizedSource);
+  if (!record) {
+    const image = new Image();
+    image.decoding = "async";
+    record = {
+      image,
+      ready: false,
+      failed: false,
+      listeners: new Set(),
+    };
+    answerSheetImageSourceCache.set(normalizedSource, record);
+    image.onload = () => {
+      record.ready = true;
+      record.failed = false;
+      const listeners = [...record.listeners];
+      record.listeners.clear();
+      listeners.forEach((listener) => listener(true, image));
+    };
+    image.onerror = () => {
+      record.ready = false;
+      record.failed = true;
+      const listeners = [...record.listeners];
+      record.listeners.clear();
+      listeners.forEach((listener) => listener(false, null));
+    };
+    image.src = normalizedSource;
+  }
+  if (typeof onComplete === "function") {
+    if (record.ready || record.failed) {
+      onComplete(record.ready, record.ready ? record.image : null);
+    } else {
+      record.listeners.add(onComplete);
+    }
+  }
+  return record.ready ? record.image : null;
 }
 
 function classifyAnswerSheetMaskPixel(r, g, b, a) {
@@ -4503,12 +4618,13 @@ function removeSelectedLevelAnswerSheetImage() {
   renderAll();
 }
 
-function openAnswerSheetEditorModalForSelectedLevel() {
+function openAnswerSheetEditorModalForLevel(level, options = {}) {
   finishAnswerSheetTokenInlineEdit({ commit: true });
-  const level = getSelectedLevel();
+  restoreAnswerSheetCanvasShellHome();
   if (!level) {
     return;
   }
+  const previewOnly = options.previewOnly === true;
   const answerSheet = getAnswerSheetForLevel(level);
   const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
   answerSheet.width = sheetDimensions.width;
@@ -4517,6 +4633,7 @@ function openAnswerSheetEditorModalForSelectedLevel() {
   answerSheetEditor.levelId = level.id;
   answerSheetEditor.image = null;
   answerSheetEditor.viewport = null;
+  answerSheetEditor.previewOnly = previewOnly;
   answerSheetEditor.drawMode = ANSWER_SHEET_DRAW_MODE_NONE;
   answerSheetEditor.draftRect = null;
   answerSheetEditor.drawing = false;
@@ -4561,16 +4678,22 @@ function openAnswerSheetEditorModalForSelectedLevel() {
   answerSheetEditor.selectedCheckboxGroupId = "";
   answerSheetEditor.showAnswerPairsMode = false;
   answerSheetEditor.hoveredAnswerPairSlotId = "";
-  answerSheetEditor.testMode = false;
+  answerSheetEditor.testMode = previewOnly;
   answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  if (previewOnly) {
+    resetAnswerSheetTestState(answerSheet);
+  }
   answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
   answerSheetEditor.editingTokenId = "";
   answerSheetEditor.editingTokenOriginalText = "";
   answerSheetEditor.suppressInlineTokenBlur = false;
   answerSheetEditor.placedImageCache = new Map();
+  elements.answerSheetEditorModal.classList.toggle("answer-sheet-preview-only", previewOnly);
   elements.answerSheetEditorModal.classList.remove("hidden");
-  renderAnswerSheetEditorPanels();
-  setAnswerSheetDrawMode(answerSheetEditor.drawMode);
+  if (!previewOnly) {
+    renderAnswerSheetEditorPanels();
+    setAnswerSheetDrawMode(answerSheetEditor.drawMode);
+  }
   setAnswerSheetEditorHint();
   drawAnswerSheetCanvas();
 
@@ -4588,6 +4711,10 @@ function openAnswerSheetEditorModalForSelectedLevel() {
     answerSheetEditor.image = image;
     answerSheet.width = image.naturalWidth || answerSheet.width;
     answerSheet.height = image.naturalHeight || answerSheet.height;
+    if (previewOnly) {
+      answerSheetEditor.testMode = true;
+      resetAnswerSheetTestState(answerSheet);
+    }
     resetAnswerSheetView();
     setAnswerSheetEditorHint();
   };
@@ -4598,18 +4725,25 @@ function openAnswerSheetEditorModalForSelectedLevel() {
   image.src = answerSheet.image;
 }
 
+function openAnswerSheetEditorModalForSelectedLevel(options = {}) {
+  const level = getSelectedLevel();
+  openAnswerSheetEditorModalForLevel(level, options);
+}
+
 function closeAnswerSheetEditorModal() {
   finishAnswerSheetTokenInlineEdit({ commit: true });
   const darkGridTheme = Boolean(answerSheetEditor.darkGridTheme);
   if (answerSheetEditor.inlineTokenInput && answerSheetEditor.inlineTokenInput.parentElement) {
     answerSheetEditor.inlineTokenInput.remove();
   }
+  elements.answerSheetEditorModal.classList.remove("answer-sheet-preview-only");
   elements.answerSheetEditorModal.classList.add("hidden");
   elements.answerSheetCanvas.style.cursor = "crosshair";
   answerSheetEditor = {
     levelId: null,
     image: null,
     viewport: null,
+    previewOnly: false,
     drawMode: ANSWER_SHEET_DRAW_MODE_NONE,
     draftRect: null,
     drawing: false,
@@ -5312,7 +5446,7 @@ function applyAnswerSheetZoom(nextZoom, anchorCanvasPoint = null) {
 }
 
 function handleAnswerSheetCanvasWheel(event) {
-  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+  if (!isAnswerSheetCanvasActive()) {
     return;
   }
   if (!answerSheetEditor.viewport) {
@@ -5344,7 +5478,7 @@ function syncAnswerSheetCanvasResolution() {
 }
 
 function drawAnswerSheetCanvas() {
-  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+  if (!isAnswerSheetCanvasActive()) {
     return;
   }
   const { width, height } = syncAnswerSheetCanvasResolution();
@@ -5724,31 +5858,32 @@ function getAnswerSheetPlacedImageElement(placedImage) {
     answerSheetEditor.placedImageCache = new Map();
   }
   const cache = answerSheetEditor.placedImageCache;
+  const normalizedSource = String(placedImage.image || "");
+  if (!normalizedSource) {
+    return null;
+  }
   const existing = cache.get(placedImage.id);
-  if (existing && existing.src === placedImage.image) {
+  if (existing && existing.src === normalizedSource) {
     return existing.ready ? existing.image : null;
   }
-  const image = new Image();
   const record = {
-    src: placedImage.image,
-    image,
+    src: normalizedSource,
+    image: null,
     ready: false,
   };
   cache.set(placedImage.id, record);
-  image.onload = () => {
-    record.ready = true;
-    if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
-      drawAnswerSheetCanvas();
+  const image = getOrLoadAnswerSheetImageSource(normalizedSource, (loaded, loadedImage) => {
+    const latestRecord = cache.get(placedImage.id);
+    if (!latestRecord || latestRecord.src !== normalizedSource) {
+      return;
     }
-  };
-  image.onerror = () => {
-    record.ready = false;
-    if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
-      drawAnswerSheetCanvas();
-    }
-  };
-  image.src = placedImage.image;
-  return null;
+    latestRecord.ready = loaded;
+    latestRecord.image = loaded ? loadedImage : null;
+    queueAnswerSheetCanvasRedraw();
+  });
+  record.ready = Boolean(image);
+  record.image = image;
+  return image;
 }
 
 function drawAnswerSheetPlacedImages(answerSheet, options = {}) {
@@ -8877,7 +9012,7 @@ function toAnswerSheetImageSpace(event, options = {}) {
 }
 
 function handleAnswerSheetPointerDown(event) {
-  if (elements.answerSheetEditorModal.classList.contains("hidden")) {
+  if (!isAnswerSheetCanvasActive()) {
     return;
   }
   if (event.button !== 0 && event.button !== 2) {
@@ -12060,10 +12195,280 @@ function getLevelPreviewEvidence(level = getLevelPreviewLevel()) {
   return level.evidence.find((entry) => entry && entry.id === levelPreviewState.evidenceId) || null;
 }
 
+function clampLevelPreviewCardToModalBounds() {
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  const card = elements.levelPreviewModal.querySelector(".level-preview-card");
+  if (!card) {
+    return;
+  }
+  const modalWidth = Math.max(1, elements.levelPreviewModal.clientWidth);
+  const modalHeight = Math.max(1, elements.levelPreviewModal.clientHeight);
+  const edgePadding = 8;
+  const cardRect = card.getBoundingClientRect();
+  const numericLeft = Number.parseFloat(card.style.left);
+  const numericTop = Number.parseFloat(card.style.top);
+  const currentLeft = Number.isFinite(numericLeft) ? numericLeft : cardRect.left;
+  const currentTop = Number.isFinite(numericTop) ? numericTop : cardRect.top;
+  const maxLeft = Math.max(edgePadding, modalWidth - card.offsetWidth - edgePadding);
+  const maxTop = Math.max(edgePadding, modalHeight - card.offsetHeight - edgePadding);
+  const nextLeft = clamp(currentLeft, edgePadding, maxLeft);
+  const nextTop = clamp(currentTop, edgePadding, maxTop);
+  card.style.left = `${Math.round(nextLeft)}px`;
+  card.style.top = `${Math.round(nextTop)}px`;
+}
+
+function applyLevelPreviewDialogSizePreset(presetValue) {
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  const card = elements.levelPreviewModal.querySelector(".level-preview-card");
+  if (!card) {
+    return;
+  }
+  const stage = card.querySelector(".level-preview-stage");
+  if (!stage) {
+    return;
+  }
+  const preset = LEVEL_PREVIEW_SIZE_PRESET_MAP.get(String(presetValue || ""));
+  if (!preset) {
+    return;
+  }
+
+  const cardRect = card.getBoundingClientRect();
+  const stageRect = stage.getBoundingClientRect();
+  const chromeWidth = Math.max(0, cardRect.width - stageRect.width);
+  const chromeHeight = Math.max(0, cardRect.height - stageRect.height);
+
+  const computedCardStyles = window.getComputedStyle(card);
+  const minWidth = Number.parseFloat(computedCardStyles.minWidth) || 0;
+  const minHeight = Number.parseFloat(computedCardStyles.minHeight) || 0;
+  const parsedMaxWidth = Number.parseFloat(computedCardStyles.maxWidth);
+  const parsedMaxHeight = Number.parseFloat(computedCardStyles.maxHeight);
+  const maxWidth = Number.isFinite(parsedMaxWidth) && parsedMaxWidth > 0 ? parsedMaxWidth : Number.POSITIVE_INFINITY;
+  const maxHeight = Number.isFinite(parsedMaxHeight) && parsedMaxHeight > 0 ? parsedMaxHeight : Number.POSITIVE_INFINITY;
+
+  const nextCardWidth = clamp(preset.width + chromeWidth, minWidth, maxWidth);
+  const nextCardHeight = clamp(preset.height + chromeHeight, minHeight, maxHeight);
+
+  card.style.width = `${Math.round(nextCardWidth)}px`;
+  card.style.height = `${Math.round(nextCardHeight)}px`;
+  clampLevelPreviewCardToModalBounds();
+  queueLevelPreviewThumbLayoutUpdate();
+}
+
+function centerLevelPreviewCard() {
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  const card = elements.levelPreviewModal.querySelector(".level-preview-card");
+  if (!card) {
+    return;
+  }
+  const modalWidth = Math.max(1, elements.levelPreviewModal.clientWidth);
+  const modalHeight = Math.max(1, elements.levelPreviewModal.clientHeight);
+  const cardWidth = Math.max(1, card.offsetWidth);
+  const cardHeight = Math.max(1, card.offsetHeight);
+  const edgePadding = 16;
+  const centeredLeft = Math.max(edgePadding, Math.round((modalWidth - cardWidth) / 2));
+  const centeredTop = Math.max(edgePadding, Math.round((modalHeight - cardHeight) / 2));
+  card.style.left = `${centeredLeft}px`;
+  card.style.top = `${centeredTop}px`;
+}
+
+function initializeLevelPreviewDialogDrag() {
+  if (!elements.levelPreviewModal) {
+    return;
+  }
+  if (!elements.levelPreviewHeader) {
+    return;
+  }
+  elements.levelPreviewHeader.addEventListener("mousedown", beginLevelPreviewDialogDrag);
+}
+
+function beginLevelPreviewDialogDrag(event) {
+  if (event.button !== 0) {
+    return;
+  }
+  if (event.target instanceof Element && event.target.closest(".level-preview-header-controls")) {
+    return;
+  }
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  const card = elements.levelPreviewModal.querySelector(".level-preview-card");
+  if (!card) {
+    return;
+  }
+  const numericLeft = Number.parseFloat(card.style.left);
+  const numericTop = Number.parseFloat(card.style.top);
+  const cardRect = card.getBoundingClientRect();
+  levelPreviewDialogDragState.active = true;
+  levelPreviewDialogDragState.startClientX = event.clientX;
+  levelPreviewDialogDragState.startClientY = event.clientY;
+  levelPreviewDialogDragState.startLeft = Number.isFinite(numericLeft) ? numericLeft : cardRect.left;
+  levelPreviewDialogDragState.startTop = Number.isFinite(numericTop) ? numericTop : cardRect.top;
+  card.classList.add("dragging");
+  window.addEventListener("mousemove", handleLevelPreviewDialogDragMove);
+  window.addEventListener("mouseup", endLevelPreviewDialogDrag);
+  event.preventDefault();
+}
+
+function handleLevelPreviewDialogDragMove(event) {
+  if (!levelPreviewDialogDragState.active) {
+    return;
+  }
+  const card = elements.levelPreviewModal ? elements.levelPreviewModal.querySelector(".level-preview-card") : null;
+  if (!card || !elements.levelPreviewModal) {
+    return;
+  }
+  const deltaX = event.clientX - levelPreviewDialogDragState.startClientX;
+  const deltaY = event.clientY - levelPreviewDialogDragState.startClientY;
+  const modalWidth = Math.max(1, elements.levelPreviewModal.clientWidth);
+  const modalHeight = Math.max(1, elements.levelPreviewModal.clientHeight);
+  const edgePadding = 8;
+  const maxLeft = Math.max(edgePadding, modalWidth - card.offsetWidth - edgePadding);
+  const maxTop = Math.max(edgePadding, modalHeight - card.offsetHeight - edgePadding);
+  const nextLeft = clamp(levelPreviewDialogDragState.startLeft + deltaX, edgePadding, maxLeft);
+  const nextTop = clamp(levelPreviewDialogDragState.startTop + deltaY, edgePadding, maxTop);
+  card.style.left = `${Math.round(nextLeft)}px`;
+  card.style.top = `${Math.round(nextTop)}px`;
+}
+
+function endLevelPreviewDialogDrag() {
+  if (!levelPreviewDialogDragState.active) {
+    return;
+  }
+  levelPreviewDialogDragState.active = false;
+  const card = elements.levelPreviewModal ? elements.levelPreviewModal.querySelector(".level-preview-card") : null;
+  if (card) {
+    card.classList.remove("dragging");
+  }
+  window.removeEventListener("mousemove", handleLevelPreviewDialogDragMove);
+  window.removeEventListener("mouseup", endLevelPreviewDialogDrag);
+}
+
+function queueLevelPreviewThumbLayoutUpdate() {
+  if (levelPreviewThumbLayoutRafId) {
+    window.cancelAnimationFrame(levelPreviewThumbLayoutRafId);
+  }
+  levelPreviewThumbLayoutRafId = window.requestAnimationFrame(() => {
+    levelPreviewThumbLayoutRafId = null;
+    updateLevelPreviewThumbLayout();
+  });
+}
+
+function updateLevelPreviewThumbLayout() {
+  if (!elements.levelPreviewEvidenceList || !elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  if (levelPreviewState.activeSection !== "evidence" || elements.levelPreviewEvidenceList.hidden) {
+    return;
+  }
+  const buttons = Array.from(
+    elements.levelPreviewEvidenceList.querySelectorAll("button[data-level-preview-evidence-id]")
+  );
+  const itemCount = buttons.length;
+  if (!itemCount) {
+    return;
+  }
+  const labels = buttons
+    .map((button) => {
+      const nameNode = button.querySelector(".level-preview-thumb-name");
+      return nameNode ? String(nameNode.textContent || "").trim() : "";
+    })
+    .filter((text) => Boolean(text));
+
+  const rowCount = Math.max(1, Math.ceil(itemCount / 3));
+  const computedStyles = window.getComputedStyle(elements.levelPreviewEvidenceList);
+  const paddingX = (Number.parseFloat(computedStyles.paddingLeft) || 0) + (Number.parseFloat(computedStyles.paddingRight) || 0);
+  const paddingY = (Number.parseFloat(computedStyles.paddingTop) || 0) + (Number.parseFloat(computedStyles.paddingBottom) || 0);
+
+  const gapPx = 7;
+  const usableWidth = Math.max(1, elements.levelPreviewEvidenceList.clientWidth - paddingX - gapPx * 2);
+  const usableHeight = Math.max(1, elements.levelPreviewEvidenceList.clientHeight - paddingY - gapPx * (rowCount - 1));
+  const widthByColumns = usableWidth / 3;
+  const rowHeightBudget = usableHeight / rowCount;
+  const rowContentPaddingY = 6;
+  const nameToThumbRatio = 0.14;
+  const computeThumbWidthForNameSize = (nameSizePx) => {
+    const heightBudget = rowHeightBudget - nameSizePx - rowContentPaddingY;
+    const widthByRows = Math.max(26, (Math.max(20, heightBudget) * 4) / 3);
+    return Math.max(26, Math.min(widthByColumns, widthByRows));
+  };
+  const fitNameSizeToOneLine = (proposedNameSizePx, thumbWidthPx) => {
+    if (!labels.length) {
+      return proposedNameSizePx;
+    }
+    if (!levelPreviewNameMeasureCtx) {
+      const measureCanvas = document.createElement("canvas");
+      levelPreviewNameMeasureCtx = measureCanvas.getContext("2d");
+    }
+    if (!levelPreviewNameMeasureCtx) {
+      return proposedNameSizePx;
+    }
+    const availableNameWidth = Math.max(12, thumbWidthPx - 6);
+    levelPreviewNameMeasureCtx.font = `${proposedNameSizePx}px VT323`;
+    let maxLabelWidth = 0;
+    for (const labelText of labels) {
+      maxLabelWidth = Math.max(maxLabelWidth, levelPreviewNameMeasureCtx.measureText(labelText).width);
+    }
+    if (maxLabelWidth <= availableNameWidth) {
+      return proposedNameSizePx;
+    }
+    return Math.max(8, (proposedNameSizePx * availableNameWidth) / maxLabelWidth);
+  };
+
+  const thumbWidthByRatioHeight = Math.max(
+    26,
+    (Math.max(24, rowHeightBudget - rowContentPaddingY) / (0.75 + nameToThumbRatio))
+  );
+  let thumbWidth = Math.max(26, Math.min(widthByColumns, thumbWidthByRatioHeight));
+  const maxNameSizeByHeight = Math.max(10, rowHeightBudget - rowContentPaddingY - 14);
+  let nameSizePx = clamp(thumbWidth * nameToThumbRatio, 6, maxNameSizeByHeight);
+  thumbWidth = computeThumbWidthForNameSize(nameSizePx);
+  nameSizePx = clamp(thumbWidth * nameToThumbRatio, 6, maxNameSizeByHeight);
+  nameSizePx = fitNameSizeToOneLine(nameSizePx, thumbWidth);
+  thumbWidth = computeThumbWidthForNameSize(nameSizePx);
+  nameSizePx = clamp(thumbWidth * nameToThumbRatio, 6, maxNameSizeByHeight);
+  nameSizePx = fitNameSizeToOneLine(nameSizePx, thumbWidth);
+
+  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-row-count", String(rowCount));
+  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-item-gap", `${gapPx}px`);
+  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-thumb-width", `${thumbWidth.toFixed(2)}px`);
+  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-name-size", `${nameSizePx.toFixed(2)}px`);
+}
+
+function initializeLevelPreviewThumbLayoutObserver() {
+  if (!elements.levelPreviewModal) {
+    return;
+  }
+  const card = elements.levelPreviewModal.querySelector(".level-preview-card");
+  if (!card || typeof ResizeObserver !== "function") {
+    return;
+  }
+  if (levelPreviewThumbLayoutObserver) {
+    levelPreviewThumbLayoutObserver.disconnect();
+  }
+  levelPreviewThumbLayoutObserver = new ResizeObserver(() => {
+    queueLevelPreviewThumbLayoutUpdate();
+  });
+  levelPreviewThumbLayoutObserver.observe(card);
+  window.addEventListener("resize", () => {
+    if (!elements.levelPreviewModal.classList.contains("hidden")) {
+      queueLevelPreviewThumbLayoutUpdate();
+    }
+  });
+}
+
 function openLevelPreviewModal() {
   closeHotspotEditorModal();
   closeDialogModal();
   closeComputerInterfaceRectModal();
+  if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
+    closeAnswerSheetEditorModal();
+  }
   const level = getSelectedLevel();
   if (!level) {
     window.alert("Select a level to preview.");
@@ -12079,20 +12484,319 @@ function openLevelPreviewModal() {
       ? fallbackEvidence.id
       : null;
   levelPreviewState.isViewerOpen = false;
+  levelPreviewState.activeSection = "evidence";
+  levelPreviewState.dialogHotspotId = null;
   elements.levelPreviewModal.classList.remove("hidden");
+  preloadLevelPreviewAnswerSheetAssets(level);
+  if (elements.levelPreviewSizeSelect && LEVEL_PREVIEW_SIZE_PRESET_MAP.has(elements.levelPreviewSizeSelect.value)) {
+    applyLevelPreviewDialogSizePreset(elements.levelPreviewSizeSelect.value);
+  }
+  centerLevelPreviewCard();
   renderLevelPreviewModal();
+  queueLevelPreviewThumbLayoutUpdate();
 }
 
 function closeLevelPreviewModal() {
+  endLevelPreviewDialogDrag();
+  if (levelPreviewThumbLayoutRafId) {
+    window.cancelAnimationFrame(levelPreviewThumbLayoutRafId);
+    levelPreviewThumbLayoutRafId = null;
+  }
   elements.levelPreviewModal.classList.add("hidden");
   levelPreviewState.levelId = null;
   levelPreviewState.evidenceId = null;
   levelPreviewState.isViewerOpen = false;
+  levelPreviewState.activeSection = "evidence";
+  levelPreviewState.dialogHotspotId = null;
+  closeLevelPreviewHotspotOverlay();
+  endLevelPreviewAnswerSheetSession();
+  if (elements.levelPreviewAnswerSheetPreview) {
+    elements.levelPreviewAnswerSheetPreview.classList.add("hidden");
+  }
+  if (elements.levelPreviewAnswerSheetImage) {
+    elements.levelPreviewAnswerSheetImage.src = "";
+    elements.levelPreviewAnswerSheetImage.style.display = "none";
+  }
+  if (elements.levelPreviewAnswerSheetEmpty) {
+    elements.levelPreviewAnswerSheetEmpty.textContent = "";
+    elements.levelPreviewAnswerSheetEmpty.hidden = true;
+  }
+}
+
+function handleLevelPreviewSizePresetChange() {
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  if (!elements.levelPreviewSizeSelect) {
+    return;
+  }
+  applyLevelPreviewDialogSizePreset(elements.levelPreviewSizeSelect.value);
 }
 
 function closeLevelPreviewViewer() {
   levelPreviewState.isViewerOpen = false;
+  levelPreviewState.dialogHotspotId = null;
+  closeLevelPreviewHotspotOverlay();
   renderLevelPreviewModal();
+}
+
+function renderLevelPreviewSideLabels() {
+  if (!elements.levelPreviewSideLabels) {
+    return;
+  }
+  const sectionLabels = elements.levelPreviewSideLabels.querySelectorAll(".level-preview-side-label[data-level-preview-section]");
+  sectionLabels.forEach((labelNode) => {
+    const sectionId = String(labelNode.dataset.levelPreviewSection || "");
+    const isActive = sectionId === levelPreviewState.activeSection;
+    labelNode.classList.toggle("active", isActive);
+    labelNode.setAttribute("aria-current", isActive ? "true" : "false");
+  });
+}
+
+function handleLevelPreviewSideLabelsClick(event) {
+  const labelNode = event.target.closest(".level-preview-side-label[data-level-preview-section]");
+  if (!labelNode || !elements.levelPreviewSideLabels || !elements.levelPreviewSideLabels.contains(labelNode)) {
+    return;
+  }
+  const sectionId = String(labelNode.dataset.levelPreviewSection || "");
+  if (sectionId !== "evidence" && sectionId !== "answers" && sectionId !== "settings") {
+    return;
+  }
+  levelPreviewState.activeSection = sectionId;
+  if (sectionId === "answers") {
+    preloadLevelPreviewAnswerSheetAssets(getLevelPreviewLevel());
+  }
+  if (sectionId !== "evidence") {
+    levelPreviewState.isViewerOpen = false;
+  }
+  renderLevelPreviewModal();
+}
+
+function isAnswerSheetCanvasActive() {
+  if (answerSheetEditor.previewOnly) {
+    return (
+      !elements.levelPreviewModal.classList.contains("hidden") &&
+      levelPreviewState.activeSection === "answers" &&
+      elements.levelPreviewAnswerSheetCanvasHost &&
+      !elements.levelPreviewAnswerSheetCanvasHost.classList.contains("hidden")
+    );
+  }
+  return !elements.answerSheetEditorModal.classList.contains("hidden");
+}
+
+function mountLevelPreviewAnswerSheetCanvasShell() {
+  if (!answerSheetCanvasShell || !elements.levelPreviewAnswerSheetCanvasHost) {
+    return false;
+  }
+  if (answerSheetCanvasShell.parentElement !== elements.levelPreviewAnswerSheetCanvasHost) {
+    elements.levelPreviewAnswerSheetCanvasHost.appendChild(answerSheetCanvasShell);
+  }
+  elements.levelPreviewAnswerSheetCanvasHost.classList.remove("hidden");
+  answerSheetCanvasShell.classList.add("level-preview-answer-sheet-canvas-shell");
+  return true;
+}
+
+function restoreAnswerSheetCanvasShellHome() {
+  if (answerSheetCanvasShell && answerSheetCanvasShellHomeParent && answerSheetCanvasShell.parentElement !== answerSheetCanvasShellHomeParent) {
+    answerSheetCanvasShellHomeParent.appendChild(answerSheetCanvasShell);
+  }
+  if (elements.levelPreviewAnswerSheetCanvasHost) {
+    elements.levelPreviewAnswerSheetCanvasHost.classList.add("hidden");
+  }
+  if (answerSheetCanvasShell) {
+    answerSheetCanvasShell.classList.remove("level-preview-answer-sheet-canvas-shell");
+  }
+}
+
+function preloadLevelPreviewAnswerSheetAssets(level) {
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  if (!answerSheet) {
+    return;
+  }
+  if (answerSheet.image) {
+    getOrLoadAnswerSheetImageSource(answerSheet.image);
+  }
+  const placedImages = Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [];
+  placedImages.forEach((placedImage) => {
+    if (!placedImage || !placedImage.image) {
+      return;
+    }
+    getOrLoadAnswerSheetImageSource(placedImage.image);
+  });
+}
+
+function beginLevelPreviewAnswerSheetSession(level) {
+  if (!level) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
+  answerSheet.width = sheetDimensions.width;
+  answerSheet.height = sheetDimensions.height;
+
+  answerSheetEditor.levelId = level.id;
+  answerSheetEditor.image = null;
+  answerSheetEditor.viewport = null;
+  answerSheetEditor.previewOnly = true;
+  answerSheetEditor.drawMode = ANSWER_SHEET_DRAW_MODE_NONE;
+  answerSheetEditor.draftRect = null;
+  answerSheetEditor.drawing = false;
+  answerSheetEditor.panning = false;
+  answerSheetEditor.resizing = false;
+  answerSheetEditor.moving = false;
+  answerSheetEditor.startX = 0;
+  answerSheetEditor.startY = 0;
+  answerSheetEditor.panStartX = 0;
+  answerSheetEditor.panStartY = 0;
+  answerSheetEditor.panOriginX = 0;
+  answerSheetEditor.panOriginY = 0;
+  answerSheetEditor.panX = 0;
+  answerSheetEditor.panY = 0;
+  answerSheetEditor.zoom = 1;
+  answerSheetEditor.resizeTargetType = null;
+  answerSheetEditor.resizeTargetId = null;
+  answerSheetEditor.resizeCorner = null;
+  answerSheetEditor.resizeStartRect = null;
+  answerSheetEditor.resizeDirty = false;
+  answerSheetEditor.moveStartX = 0;
+  answerSheetEditor.moveStartY = 0;
+  answerSheetEditor.moveStartRects = null;
+  answerSheetEditor.moveDirty = false;
+  answerSheetEditor.moveStartItemType = null;
+  answerSheetEditor.moveStartItemId = "";
+  answerSheetEditor.groupSelecting = false;
+  answerSheetEditor.groupSelectStartX = 0;
+  answerSheetEditor.groupSelectStartY = 0;
+  answerSheetEditor.groupSelectAppend = false;
+  answerSheetEditor.groupSelectRect = null;
+  answerSheetEditor.selectedSlotIds = [];
+  answerSheetEditor.selectedTokenIds = [];
+  answerSheetEditor.selectedCheckboxIds = [];
+  answerSheetEditor.selectedLabelIds = [];
+  answerSheetEditor.selectedGroupBoxIds = [];
+  answerSheetEditor.selectedPlacedImageIds = [];
+  answerSheetEditor.selectGroupMode = false;
+  answerSheetEditor.hoveredGroupId = "";
+  answerSheetEditor.selectedGroupId = "";
+  answerSheetEditor.hoveredCheckboxGroupId = "";
+  answerSheetEditor.selectedCheckboxGroupId = "";
+  answerSheetEditor.showAnswerPairsMode = false;
+  answerSheetEditor.hoveredAnswerPairSlotId = "";
+  answerSheetEditor.testMode = true;
+  answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  resetAnswerSheetTestState(answerSheet);
+  answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
+  answerSheetEditor.editingTokenId = "";
+  answerSheetEditor.editingTokenOriginalText = "";
+  answerSheetEditor.suppressInlineTokenBlur = false;
+  if (answerSheetEditor.inlineTokenInput) {
+    hideAnswerSheetInlineTokenInput();
+  }
+
+  if (!answerSheet.image) {
+    resetAnswerSheetView();
+    return;
+  }
+
+  preloadLevelPreviewAnswerSheetAssets(level);
+  const previewLevelId = level.id;
+  const applyLoadedImage = (loadedImage) => {
+    if (
+      !answerSheetEditor.previewOnly ||
+      answerSheetEditor.levelId !== previewLevelId ||
+      levelPreviewState.levelId !== previewLevelId ||
+      levelPreviewState.activeSection !== "answers"
+    ) {
+      return;
+    }
+    answerSheetEditor.image = loadedImage;
+    answerSheet.width = loadedImage.naturalWidth || answerSheet.width;
+    answerSheet.height = loadedImage.naturalHeight || answerSheet.height;
+    resetAnswerSheetTestState(answerSheet);
+    resetAnswerSheetView();
+  };
+  const handleLoadError = () => {
+    if (answerSheetEditor.levelId !== previewLevelId || levelPreviewState.levelId !== previewLevelId) {
+      return;
+    }
+    answerSheetEditor.image = null;
+    setLevelPreviewAnswerSheetMessage("Could not render this answer sheet image.");
+    drawAnswerSheetCanvas();
+  };
+  const readyImage = getOrLoadAnswerSheetImageSource(answerSheet.image);
+  if (readyImage && readyImage.naturalWidth) {
+    applyLoadedImage(readyImage);
+    return;
+  }
+  drawAnswerSheetCanvas();
+  getOrLoadAnswerSheetImageSource(answerSheet.image, (loaded, loadedImage) => {
+    if (loaded && loadedImage) {
+      applyLoadedImage(loadedImage);
+      return;
+    }
+    handleLoadError();
+  });
+}
+
+function endLevelPreviewAnswerSheetSession() {
+  if (!answerSheetEditor.previewOnly) {
+    return;
+  }
+  answerSheetEditor.previewOnly = false;
+  answerSheetEditor.testMode = false;
+  answerSheetEditor.image = null;
+  answerSheetEditor.viewport = null;
+  answerSheetEditor.levelId = null;
+  answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  if (answerSheetEditor.inlineTokenInput) {
+    hideAnswerSheetInlineTokenInput();
+  }
+  restoreAnswerSheetCanvasShellHome();
+}
+
+function setLevelPreviewAnswerSheetMessage(message = "") {
+  if (!elements.levelPreviewAnswerSheetEmpty) {
+    return;
+  }
+  const text = String(message || "");
+  elements.levelPreviewAnswerSheetEmpty.textContent = text;
+  elements.levelPreviewAnswerSheetEmpty.hidden = !text;
+}
+
+function renderLevelPreviewAnswerSheet(level) {
+  const hostAvailable = mountLevelPreviewAnswerSheetCanvasShell();
+  if (!hostAvailable && !elements.levelPreviewAnswerSheetImage) {
+    return;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  if (elements.levelPreviewAnswerSheetImage) {
+    elements.levelPreviewAnswerSheetImage.style.display = "none";
+  }
+  if (!hostAvailable) {
+    endLevelPreviewAnswerSheetSession();
+    if (!answerSheet || !answerSheet.image) {
+      if (elements.levelPreviewAnswerSheetImage) {
+        elements.levelPreviewAnswerSheetImage.src = "";
+        elements.levelPreviewAnswerSheetImage.style.display = "none";
+      }
+      setLevelPreviewAnswerSheetMessage("Answer sheet preview is unavailable in this view.");
+      return;
+    }
+    elements.levelPreviewAnswerSheetImage.src = answerSheet.image;
+    elements.levelPreviewAnswerSheetImage.style.display = "block";
+    setLevelPreviewAnswerSheetMessage("");
+    return;
+  }
+  setLevelPreviewAnswerSheetMessage("");
+  const previewAlreadyRunning = answerSheetEditor.previewOnly && answerSheetEditor.levelId === level.id;
+  if (!previewAlreadyRunning) {
+    beginLevelPreviewAnswerSheetSession(level);
+  } else {
+    drawAnswerSheetCanvas();
+  }
 }
 
 function renderLevelPreviewModal() {
@@ -12117,9 +12821,42 @@ function renderLevelPreviewModal() {
     (sum, entry) => sum + (Array.isArray(entry.hotspots) ? entry.hotspots.length : 0),
     0
   );
+  if (elements.levelPreviewEvidenceList) {
+    const evidenceRows = Math.max(1, Math.ceil(Math.max(allEvidence.length, 1) / 3));
+    elements.levelPreviewEvidenceList.style.setProperty("--level-preview-row-count", String(evidenceRows));
+  }
+  renderLevelPreviewSideLabels();
   elements.levelPreviewSummary.textContent =
     `${level.name || "Untitled Level"} - ` +
     `${allEvidence.length} evidence photo(s), ${totalHotspots} hotspot(s)`;
+
+  const showEvidenceSection = levelPreviewState.activeSection === "evidence";
+  const showAnswersSection = levelPreviewState.activeSection === "answers";
+  elements.levelPreviewEvidenceList.hidden = !showEvidenceSection;
+  if (elements.levelPreviewAnswerSheetPreview) {
+    elements.levelPreviewAnswerSheetPreview.classList.toggle("hidden", !showAnswersSection);
+  }
+  if (showAnswersSection) {
+    renderLevelPreviewAnswerSheet(level);
+  } else {
+    endLevelPreviewAnswerSheetSession();
+    if (elements.levelPreviewAnswerSheetImage) {
+      elements.levelPreviewAnswerSheetImage.src = "";
+      elements.levelPreviewAnswerSheetImage.style.display = "none";
+    }
+    setLevelPreviewAnswerSheetMessage("");
+  }
+
+  if (!showEvidenceSection) {
+    levelPreviewState.isViewerOpen = false;
+    levelPreviewState.dialogHotspotId = null;
+    closeLevelPreviewHotspotOverlay();
+    elements.levelPreviewViewer.classList.add("hidden");
+    elements.levelPreviewImage.src = "";
+    elements.levelPreviewImage.style.display = "none";
+    elements.levelPreviewHotspotLayer.innerHTML = "";
+    return;
+  }
 
   if (!allEvidence.length) {
     elements.levelPreviewEvidenceList.innerHTML = '<p class="list-empty">No evidence photos in this level yet.</p>';
@@ -12143,8 +12880,11 @@ function renderLevelPreviewModal() {
       })
       .join("");
   }
+  queueLevelPreviewThumbLayoutUpdate();
 
   if (!levelPreviewState.isViewerOpen || !selectedEvidence || !selectedEvidence.sourceImage) {
+    levelPreviewState.dialogHotspotId = null;
+    closeLevelPreviewHotspotOverlay();
     elements.levelPreviewViewer.classList.add("hidden");
     elements.levelPreviewImage.src = "";
     elements.levelPreviewImage.style.display = "none";
@@ -12195,7 +12935,72 @@ function handleLevelPreviewEvidenceListClick(event) {
   }
   levelPreviewState.evidenceId = evidenceId;
   levelPreviewState.isViewerOpen = true;
+  levelPreviewState.dialogHotspotId = null;
+  closeLevelPreviewHotspotOverlay();
   renderLevelPreviewModal();
+}
+
+function closeLevelPreviewHotspotOverlay() {
+  if (!elements.levelPreviewDialogOverlay) {
+    return;
+  }
+  elements.levelPreviewDialogOverlay.classList.add("hidden");
+  if (elements.levelPreviewDialogImage) {
+    elements.levelPreviewDialogImage.src = "";
+    elements.levelPreviewDialogImage.style.display = "none";
+  }
+  if (elements.levelPreviewDialogMessage) {
+    elements.levelPreviewDialogMessage.textContent = "";
+    elements.levelPreviewDialogMessage.style.display = "none";
+  }
+}
+
+function getLevelPreviewHotspotDialogPayload(hotspot) {
+  const type = normalizeHotspotType(hotspot ? hotspot.type : HOTSPOT_TYPE_CLOSEUP);
+  const typeLabel = HOTSPOT_TYPE_LABELS[type] || "Hotspot";
+  if (!hotspot) {
+    return { image: "", message: `${typeLabel} hotspot.` };
+  }
+  if (type === HOTSPOT_TYPE_CLOSEUP) {
+    const background = getActiveBackgroundForHotspot(hotspot);
+    return {
+      image: background.image || "",
+      message: background.fileName ? `${typeLabel}: ${background.fileName}` : `${typeLabel} hotspot.`,
+    };
+  }
+  if (type === HOTSPOT_TYPE_INVENTORY) {
+    const items = Array.isArray(hotspot.inventoryItems) ? hotspot.inventoryItems.filter((item) => Boolean(item && item.image)) : [];
+    const firstItem = items.length ? items[0] : null;
+    return {
+      image: firstItem ? firstItem.image : "",
+      message: firstItem ? `${typeLabel}: ${firstItem.fileName || "Inventory item"}` : `${typeLabel} hotspot has no inventory items.`,
+    };
+  }
+  const interfaces = getAssignedInterfaceImagesByIds(hotspot.computerInterfaceImageIds);
+  const firstInterface = interfaces.length ? interfaces[0] : null;
+  return {
+    image: firstInterface ? firstInterface.image : "",
+    message: firstInterface ? `${typeLabel}: ${firstInterface.fileName || "Computer interface"}` : `${typeLabel} hotspot has no interface image.`,
+  };
+}
+
+function openLevelPreviewHotspotOverlay(hotspot) {
+  if (!elements.levelPreviewDialogOverlay) {
+    return;
+  }
+  const payload = getLevelPreviewHotspotDialogPayload(hotspot);
+  if (payload.image && elements.levelPreviewDialogImage) {
+    elements.levelPreviewDialogImage.src = payload.image;
+    elements.levelPreviewDialogImage.style.display = "block";
+  } else if (elements.levelPreviewDialogImage) {
+    elements.levelPreviewDialogImage.src = "";
+    elements.levelPreviewDialogImage.style.display = "none";
+  }
+  if (elements.levelPreviewDialogMessage) {
+    elements.levelPreviewDialogMessage.textContent = payload.message || "";
+    elements.levelPreviewDialogMessage.style.display = payload.message ? "block" : "none";
+  }
+  elements.levelPreviewDialogOverlay.classList.remove("hidden");
 }
 
 function handleLevelPreviewHotspotLayerClick(event) {
@@ -12216,25 +13021,8 @@ function handleLevelPreviewHotspotLayerClick(event) {
   if (!hotspot) {
     return;
   }
-  openDialogModal(hotspot, { evidenceId: evidence.id });
-}
-
-function openLevelPreviewAnswerSheet() {
-  const level = getLevelPreviewLevel();
-  if (!level) {
-    return;
-  }
-  state.selectedLevelId = level.id;
-  const evidence = getLevelPreviewEvidence(level);
-  if (evidence) {
-    state.selectedEvidenceId = evidence.id;
-  }
-  ensureSelections();
-  renderAll();
-  openAnswerSheetEditorModalForSelectedLevel();
-  if (!answerSheetEditor.testMode) {
-    toggleAnswerSheetTestMode();
-  }
+  levelPreviewState.dialogHotspotId = hotspot.id;
+  openLevelPreviewHotspotOverlay(hotspot);
 }
 
 function getImageForEvidence(evidence) {
@@ -12359,6 +13147,9 @@ function previewInventoryItemInDialog(hotspot, item) {
 }
 
 function openDialogModal(hotspot, options = {}) {
+  if (elements.levelPreviewModal && !elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
   const activeBackground = getActiveBackgroundForHotspot(hotspot);
   const type = activeBackground.type;
   const typeLabel = HOTSPOT_TYPE_LABELS[type];

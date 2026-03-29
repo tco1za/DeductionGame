@@ -207,20 +207,47 @@
   <div id="level-preview-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="level-preview-title">
     <div class="modal-card level-preview-card">
       <button id="close-level-preview-btn" class="modal-close" aria-label="Close">x</button>
-      <h2 id="level-preview-title">Preview Level</h2>
-      <p id="level-preview-summary" class="muted"></p>
-      <div class="level-preview-layout">
-        <div id="level-preview-evidence-list" class="level-preview-thumb-grid" aria-label="Evidence preview pages"></div>
-        <div id="level-preview-viewer" class="level-preview-viewer hidden">
-          <button id="close-level-preview-viewer-btn" class="level-preview-viewer-close" type="button" aria-label="Close full-size evidence">x</button>
-          <div class="level-preview-image-frame">
-            <img id="level-preview-image" alt="Selected evidence in level preview">
-            <div id="level-preview-hotspot-layer" class="level-preview-hotspot-layer"></div>
-          </div>
+      <div id="level-preview-header" class="level-preview-header">
+        <h2 id="level-preview-title">Preview Level</h2>
+        <div class="level-preview-header-controls">
+          <label class="level-preview-size-label" for="level-preview-size-select">Size</label>
+          <select id="level-preview-size-select" class="level-preview-size-select" aria-label="Level preview size preset">
+            <option value="1536x864">1536×864</option>
+            <option value="1280x1200">1280×1200</option>
+            <option value="1920x720">1920x720</option>
+            <option value="2560x1440">2560 ✕ 1440</option>
+          </select>
         </div>
       </div>
-      <div class="toolbar level-preview-toolbar">
-        <button id="open-level-preview-answer-sheet-btn" type="button" class="btn">Preview Answer Sheet</button>
+      <p id="level-preview-summary" class="muted"></p>
+      <div class="level-preview-stage">
+        <div class="level-preview-layout">
+          <aside id="level-preview-side-labels" class="level-preview-side-labels" aria-label="Level preview sections">
+            <div class="level-preview-side-label active" data-level-preview-section="evidence">Evidence</div>
+            <div class="level-preview-side-label" data-level-preview-section="answers">Answers</div>
+            <div class="level-preview-side-label" data-level-preview-section="settings">Settings</div>
+          </aside>
+          <div class="level-preview-content">
+            <div id="level-preview-evidence-list" class="level-preview-thumb-grid" aria-label="Evidence preview pages"></div>
+            <div id="level-preview-answer-sheet-preview" class="level-preview-answer-sheet-preview hidden">
+              <div id="level-preview-answer-sheet-canvas-host" class="level-preview-answer-sheet-canvas-host hidden"></div>
+              <img id="level-preview-answer-sheet-image" alt="Answer sheet preview">
+              <p id="level-preview-answer-sheet-empty" class="list-empty" hidden></p>
+            </div>
+            <div id="level-preview-viewer" class="level-preview-viewer hidden">
+              <button id="close-level-preview-viewer-btn" class="level-preview-viewer-close" type="button" aria-label="Close full-size evidence">x</button>
+              <div class="level-preview-image-frame">
+                <img id="level-preview-image" alt="Selected evidence in level preview">
+                <div id="level-preview-hotspot-layer" class="level-preview-hotspot-layer"></div>
+                <div id="level-preview-dialog-overlay" class="level-preview-dialog-overlay hidden">
+                  <button id="close-level-preview-dialog-btn" class="level-preview-dialog-close" type="button" aria-label="Close hotspot preview">x</button>
+                  <img id="level-preview-dialog-image" alt="Hotspot preview image">
+                  <p id="level-preview-dialog-message" class="muted"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
