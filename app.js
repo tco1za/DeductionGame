@@ -1624,6 +1624,57 @@ function getEffectiveAnswerSheetTextGlowOpacity(item) {
     : ANSWER_SHEET_TEXT_GLOW_OPACITY_MIN;
 }
 
+function getAnswerSheetPreviewRenderScale() {
+  if (!answerSheetEditor.previewOnly) {
+    return 1;
+  }
+  const viewport = answerSheetEditor.viewport;
+  const canvasWidth =
+    viewport && Number.isFinite(Number(viewport.canvasWidth))
+      ? Number(viewport.canvasWidth)
+      : Number(elements.answerSheetCanvas && elements.answerSheetCanvas.clientWidth);
+  const canvasHeight =
+    viewport && Number.isFinite(Number(viewport.canvasHeight))
+      ? Number(viewport.canvasHeight)
+      : Number(elements.answerSheetCanvas && elements.answerSheetCanvas.clientHeight);
+  if (!Number.isFinite(canvasWidth) || !Number.isFinite(canvasHeight) || canvasWidth <= 0 || canvasHeight <= 0) {
+    return 1;
+  }
+  const widthScale = canvasWidth / 1920;
+  const heightScale = canvasHeight / 1080;
+  return clamp(Math.min(widthScale, heightScale), 0.2, 4);
+}
+
+function scaleAnswerSheetCanvasValue(baseValue, options = {}) {
+  const numeric = Number(baseValue);
+  if (!Number.isFinite(numeric)) {
+    return 0;
+  }
+  const scaled = numeric * getAnswerSheetPreviewRenderScale();
+  const min = Number.isFinite(Number(options.min)) ? Number(options.min) : Number.NEGATIVE_INFINITY;
+  const max = Number.isFinite(Number(options.max)) ? Number(options.max) : Number.POSITIVE_INFINITY;
+  return clamp(scaled, min, max);
+}
+
+function getAnswerSheetGroupBoxRenderScale() {
+  if (!answerSheetEditor.previewOnly) {
+    return 1;
+  }
+  const previewScale = getAnswerSheetPreviewRenderScale();
+  return clamp(previewScale * 1.08, 0.2, 4);
+}
+
+function scaleAnswerSheetGroupBoxCanvasValue(baseValue, options = {}) {
+  const numeric = Number(baseValue);
+  if (!Number.isFinite(numeric)) {
+    return 0;
+  }
+  const scaled = numeric * getAnswerSheetGroupBoxRenderScale();
+  const min = Number.isFinite(Number(options.min)) ? Number(options.min) : Number.NEGATIVE_INFINITY;
+  const max = Number.isFinite(Number(options.max)) ? Number(options.max) : Number.POSITIVE_INFINITY;
+  return clamp(scaled, min, max);
+}
+
 function getAnswerSheetCanvasTextGlowRadius(rawRadius) {
   const normalizedGlow = normalizeAnswerSheetTextGlowRadius(rawRadius);
   const viewport = answerSheetEditor.viewport;
@@ -1634,8 +1685,9 @@ function getAnswerSheetCanvasTextGlowRadius(rawRadius) {
       viewport.fitScale > 0
       ? viewport.scale / viewport.fitScale
       : 1;
+  const renderScale = answerSheetEditor.previewOnly ? getAnswerSheetPreviewRenderScale() : zoomScale;
   return clamp(
-    Math.round(normalizedGlow * zoomScale),
+    normalizedGlow * renderScale,
     ANSWER_SHEET_TEXT_GLOW_RADIUS_MIN,
     ANSWER_SHEET_TEXT_GLOW_RADIUS_MAX * 4
   );
@@ -5514,8 +5566,9 @@ function drawAnswerSheetCanvas() {
     ? { width: image.naturalWidth, height: image.naturalHeight }
     : getAnswerSheetSheetDimensions(answerSheet);
 
-  const availableWidth = width - ANSWER_SHEET_VIEW_PADDING * 2;
-  const availableHeight = height - ANSWER_SHEET_VIEW_PADDING * 2;
+  const viewPadding = answerSheetEditor.previewOnly ? 0 : ANSWER_SHEET_VIEW_PADDING;
+  const availableWidth = Math.max(1, width - viewPadding * 2);
+  const availableHeight = Math.max(1, height - viewPadding * 2);
   const fitScale = Math.min(availableWidth / sheetDimensions.width, availableHeight / sheetDimensions.height);
   const scale = fitScale * answerSheetEditor.zoom;
   const drawWidth = sheetDimensions.width * scale;
@@ -6379,13 +6432,18 @@ function getAnswerSheetTokenTextMetrics(canvasRect, lineCount = 1) {
   const lineHeightRatio = 0.96;
   const usableHeight = Math.max(8, canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height - 1 : 8);
   const computedSize = Math.floor(usableHeight / Math.max(1, safeLineCount * lineHeightRatio));
+  const minimumFontSize = answerSheetEditor.previewOnly ? 1 : 11;
+  const maximumFontSize = Math.max(
+    answerSheetEditor.previewOnly ? 1 : 13,
+    Math.round((canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height : 13) * 0.98)
+  );
   const canvasFontSize = clamp(
     computedSize,
-    11,
-    Math.max(13, Math.round((canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height : 13) * 0.98))
+    minimumFontSize,
+    maximumFontSize
   );
   const lineHeight = canvasFontSize * lineHeightRatio;
-  const verticalOffset = Math.max(1, Math.round(canvasFontSize * 0.08));
+  const verticalOffset = Math.max(answerSheetEditor.previewOnly ? 0 : 1, canvasFontSize * 0.08);
   return {
     lineHeightRatio,
     canvasFontSize,
@@ -7676,7 +7734,8 @@ function drawAnswerSheetTestResultOutlineAtImageRect(imageRect, color, options =
   }
   const useInsetRect = options.useInsetRect !== false;
   const outlineRect = useInsetRect ? getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect) || canvasRect : canvasRect;
-  const lineWidth = Number.isFinite(Number(options.lineWidth)) ? Number(options.lineWidth) : 2.4;
+  const baseLineWidth = Number.isFinite(Number(options.lineWidth)) ? Number(options.lineWidth) : 2.4;
+  const lineWidth = scaleAnswerSheetCanvasValue(baseLineWidth, { min: 0.35 });
   const chamfer = options.chamfer === true;
   answerSheetCtx.save();
   answerSheetCtx.strokeStyle = color;
@@ -8304,8 +8363,8 @@ function drawAnswerSheetTestSlotRectAtImageRect(slot, imageRect, options = {}) {
   const textGlowRadius = getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(slot));
   const textGlowOpacity = getEffectiveAnswerSheetTextGlowOpacity(slot);
   const glowColor = getAnswerSheetTextGlowCssColor(slotOutlineColor, textGlowOpacity);
-  const strokeWidth = 1.15;
-  const innerGlowStrokeWidth = strokeWidth + Math.max(0.3, textGlowRadius * 0.15);
+  const strokeWidth = scaleAnswerSheetCanvasValue(1.15, { min: 0.35 });
+  const innerGlowStrokeWidth = strokeWidth + Math.max(scaleAnswerSheetCanvasValue(0.3, { min: 0.05 }), textGlowRadius * 0.15);
   const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect);
   if (!outlineRect) {
     return;
@@ -8420,8 +8479,8 @@ function drawAnswerSheetTestTokenRectAtImageRect(
   const textGlowOpacity = getEffectiveAnswerSheetTextGlowOpacity(token);
   const glowColor = getAnswerSheetTextGlowCssColor(tokenTextColor, textGlowOpacity);
   const fillColor = getAnswerSheetCssColorWithAlpha(tokenTextColor, 0.18);
-  const strokeWidth = 1.15;
-  const innerGlowStrokeWidth = strokeWidth + Math.max(0.3, textGlowRadius * 0.15);
+  const strokeWidth = scaleAnswerSheetCanvasValue(1.15, { min: 0.35 });
+  const innerGlowStrokeWidth = strokeWidth + Math.max(scaleAnswerSheetCanvasValue(0.3, { min: 0.05 }), textGlowRadius * 0.15);
   const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect);
   if (!outlineRect) {
     return;
@@ -8465,10 +8524,24 @@ function drawAnswerSheetTestTokenRectAtImageRect(
 }
 
 function getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect) {
+  const automaticFontSize = clamp(
+    Math.round(canvasRect.height * 0.17),
+    answerSheetEditor.previewOnly ? 1 : 11,
+    answerSheetEditor.previewOnly ? 320 : 28
+  );
+  const viewport = answerSheetEditor.viewport;
   const explicitFontSize = Number(groupBox && groupBox.fontSize);
   if (Number.isFinite(explicitFontSize) && explicitFontSize > 0) {
     const normalizedFontSize = normalizeAnswerSheetFontSize(explicitFontSize);
-    const viewport = answerSheetEditor.viewport;
+    if (answerSheetEditor.previewOnly) {
+      const sizeRatio = normalizedFontSize / ANSWER_SHEET_TEXT_DEFAULT_SIZE;
+      const referenceTextSize = getAnswerSheetPreviewReferenceTextFontSize();
+      if (Number.isFinite(Number(referenceTextSize)) && Number(referenceTextSize) > 0) {
+        const previewFontSize = Number(referenceTextSize) * sizeRatio * 1.08;
+        return clamp(previewFontSize, 1, 320);
+      }
+      return clamp(normalizedFontSize * getAnswerSheetGroupBoxRenderScale(), 1, 320);
+    }
     const zoomScale =
       viewport &&
       Number.isFinite(viewport.scale) &&
@@ -8476,9 +8549,57 @@ function getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect) {
       viewport.fitScale > 0
         ? viewport.scale / viewport.fitScale
         : 1;
-    return clamp(Math.round(normalizedFontSize * zoomScale), ANSWER_SHEET_TEXT_MIN_SIZE, 320);
+    return clamp(normalizedFontSize * zoomScale, ANSWER_SHEET_TEXT_MIN_SIZE, 320);
   }
-  return clamp(Math.round(canvasRect.height * 0.17), 11, 28);
+  return automaticFontSize;
+}
+
+function getAnswerSheetGroupBoxTitleLayoutMetrics() {
+  return {
+    leftPadding: scaleAnswerSheetGroupBoxCanvasValue(ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING, { min: 2 }),
+    rightPadding: scaleAnswerSheetGroupBoxCanvasValue(8, { min: 2 }),
+    edgeInset: scaleAnswerSheetGroupBoxCanvasValue(2, { min: 0.5 }),
+    overhang: scaleAnswerSheetGroupBoxCanvasValue(ANSWER_SHEET_GROUPBOX_LABEL_EDGE_GAP_OVERHANG, { min: 1 }),
+    minTextWidth: scaleAnswerSheetGroupBoxCanvasValue(12, { min: 4 }),
+  };
+}
+
+function getAnswerSheetPreviewReferenceTextFontSize() {
+  if (!answerSheetEditor.previewOnly || !answerSheetEditor.viewport) {
+    return null;
+  }
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  if (!answerSheet) {
+    return null;
+  }
+  const candidateHeights = [];
+  const collectHeightsFromItems = (items) => {
+    if (!Array.isArray(items)) {
+      return;
+    }
+    items.forEach((item) => {
+      const canvasRect = answerSheetImageRectToCanvasRect(item && item.rect);
+      if (canvasRect && Number.isFinite(Number(canvasRect.height)) && canvasRect.height > 0) {
+        candidateHeights.push(canvasRect.height);
+      }
+    });
+  };
+  collectHeightsFromItems(answerSheet.tokens);
+  collectHeightsFromItems(answerSheet.labels);
+  collectHeightsFromItems(answerSheet.slots);
+  if (!candidateHeights.length) {
+    return null;
+  }
+  candidateHeights.sort((a, b) => a - b);
+  const medianHeight = candidateHeights[Math.floor((candidateHeights.length - 1) / 2)];
+  const referenceMetrics = getAnswerSheetTokenTextMetrics(
+    { width: Math.max(8, medianHeight * 4), height: Math.max(1, medianHeight) },
+    1
+  );
+  return referenceMetrics && Number.isFinite(Number(referenceMetrics.canvasFontSize))
+    ? Number(referenceMetrics.canvasFontSize)
+    : null;
 }
 
 function drawAnswerSheetGroupBoxTitle(
@@ -8516,22 +8637,23 @@ function drawAnswerSheetGroupBoxTitle(
     return;
   }
   const canvasFontSize = getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect);
+  const layout = getAnswerSheetGroupBoxTitleLayoutMetrics();
   const lineHeight = Math.max(canvasFontSize + 1, Math.round(canvasFontSize * 1.08));
   const totalHeight = lineHeight * lines.length;
   const textX = useLeftAlign
-    ? canvasRect.x + ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING
+    ? canvasRect.x + layout.leftPadding
     : useRightAlign
-    ? canvasRect.x + canvasRect.width - 8
+    ? canvasRect.x + canvasRect.width - layout.rightPadding
     : canvasRect.x + canvasRect.width / 2;
   const textCenterY = canvasRect.y;
-  const maxTextWidth = Math.max(12, canvasRect.width - ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING * 2);
+  const maxTextWidth = Math.max(layout.minTextWidth, canvasRect.width - layout.leftPadding - layout.rightPadding);
 
   answerSheetCtx.save();
   answerSheetCtx.beginPath();
   answerSheetCtx.rect(
-    canvasRect.x + 2,
+    canvasRect.x + layout.edgeInset,
     canvasRect.y - lineHeight * 2,
-    Math.max(1, canvasRect.width - 4),
+    Math.max(1, canvasRect.width - layout.edgeInset * 2),
     Math.max(1, lineHeight * 4)
   );
   answerSheetCtx.clip();
@@ -8579,7 +8701,8 @@ function getAnswerSheetGroupBoxTopEdgeGapRange(
   const useLeftAlign = textAlign === "left";
   const useRightAlign = textAlign === "right";
   const canvasFontSize = getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect);
-  const maxTextWidth = Math.max(12, canvasRect.width - ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING * 2);
+  const layout = getAnswerSheetGroupBoxTitleLayoutMetrics();
+  const maxTextWidth = Math.max(layout.minTextWidth, canvasRect.width - layout.leftPadding - layout.rightPadding);
   answerSheetCtx.save();
   answerSheetCtx.font = `${fontWeight} ${canvasFontSize}px ${fontFamily}`;
   const measuredTextWidth = lines.reduce(
@@ -8590,22 +8713,22 @@ function getAnswerSheetGroupBoxTopEdgeGapRange(
   if (!Number.isFinite(measuredTextWidth) || measuredTextWidth <= 0) {
     return null;
   }
-  const overhang = clamp(ANSWER_SHEET_GROUPBOX_LABEL_EDGE_GAP_OVERHANG, 2, Math.max(2, canvasRect.width / 5));
+  const overhang = clamp(layout.overhang, layout.edgeInset, Math.max(layout.edgeInset, canvasRect.width / 5));
   let textLeft = 0;
   let textRight = 0;
   if (useLeftAlign) {
-    textLeft = canvasRect.x + ANSWER_SHEET_GROUPBOX_LABEL_LEFT_PADDING;
+    textLeft = canvasRect.x + layout.leftPadding;
     textRight = textLeft + measuredTextWidth;
   } else if (useRightAlign) {
-    textRight = canvasRect.x + canvasRect.width - 8;
+    textRight = canvasRect.x + canvasRect.width - layout.rightPadding;
     textLeft = textRight - measuredTextWidth;
   } else {
     const textCenter = canvasRect.x + canvasRect.width / 2;
     textLeft = textCenter - measuredTextWidth / 2;
     textRight = textCenter + measuredTextWidth / 2;
   }
-  const minGapStart = canvasRect.x + 2;
-  const maxGapEnd = canvasRect.x + canvasRect.width - 2;
+  const minGapStart = canvasRect.x + layout.edgeInset;
+  const maxGapEnd = canvasRect.x + canvasRect.width - layout.edgeInset;
   const gapStart = clamp(textLeft - overhang, minGapStart, maxGapEnd);
   const gapEnd = clamp(textRight + overhang, minGapStart, maxGapEnd);
   if (!Number.isFinite(gapStart) || !Number.isFinite(gapEnd) || gapEnd <= gapStart) {
@@ -8682,12 +8805,13 @@ function drawAnswerSheetGroupBoxRect(
   const borderColor = inTestMode
     ? normalizeAnswerSheetTextColor((groupBox && groupBox.textColor) || answerSheetTextColor)
     : ANSWER_SHEET_GROUPBOX_COLOR;
-  const baseLineWidth = selected ? 3 : 2;
+  const baseLineWidth = scaleAnswerSheetGroupBoxCanvasValue(selected ? 3 : 2, { min: 0.35 });
   const glowRadius = inTestMode ? getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(groupBox)) : 0;
   const glowOpacity = inTestMode ? getEffectiveAnswerSheetTextGlowOpacity(groupBox) : 0;
   const hasBorderGlow = inTestMode && glowRadius > 0 && glowOpacity > 0;
   const glowColor = hasBorderGlow ? getAnswerSheetTextGlowCssColor(borderColor, glowOpacity) : "rgba(0, 0, 0, 0)";
-  const innerGlowStrokeWidth = baseLineWidth + Math.max(0.3, glowRadius * 0.15);
+  const innerGlowStrokeWidth =
+    baseLineWidth + Math.max(scaleAnswerSheetGroupBoxCanvasValue(0.3, { min: 0.05 }), glowRadius * 0.15);
 
   answerSheetCtx.save();
   answerSheetCtx.strokeStyle = borderColor;
@@ -8701,17 +8825,18 @@ function drawAnswerSheetGroupBoxRect(
   drawAnswerSheetRectStrokeWithTopGap(canvasRect, topGapRange);
   if (selected) {
     answerSheetCtx.strokeStyle = ANSWER_SHEET_SELECTION_OUTLINE;
-    answerSheetCtx.lineWidth = 1.6;
+    answerSheetCtx.lineWidth = scaleAnswerSheetGroupBoxCanvasValue(1.6, { min: 0.35 });
+    const selectionInset = scaleAnswerSheetGroupBoxCanvasValue(2, { min: 0.35 });
     const outlineRect = {
-      x: canvasRect.x - 2,
-      y: canvasRect.y - 2,
-      width: canvasRect.width + 4,
-      height: canvasRect.height + 4,
+      x: canvasRect.x - selectionInset,
+      y: canvasRect.y - selectionInset,
+      width: canvasRect.width + selectionInset * 2,
+      height: canvasRect.height + selectionInset * 2,
     };
     const outlineGapRange = topGapRange
       ? {
-          start: topGapRange.start - 2,
-          end: topGapRange.end + 2,
+          start: topGapRange.start - selectionInset,
+          end: topGapRange.end + selectionInset,
         }
       : null;
     drawAnswerSheetRectStrokeWithTopGap(outlineRect, outlineGapRange);
@@ -8838,14 +8963,15 @@ function drawAnswerSheetCheckboxRect(
           ANSWER_SHEET_TEST_SLOT_CHECKBOX_HOVER_VALUE_BOOST
         )
       : outlineColor;
-  const outlineLineWidth = selected ? 2.8 : 2;
+  const outlineLineWidth = scaleAnswerSheetCanvasValue(selected ? 2.8 : 2, { min: 0.35 });
   const textGlowRadius = inTestMode ? getAnswerSheetCanvasTextGlowRadius(getEffectiveAnswerSheetTextGlowRadius(checkbox)) : 0;
   const textGlowOpacity = inTestMode ? getEffectiveAnswerSheetTextGlowOpacity(checkbox) : 0;
   const hasOutlineGlow = inTestMode && textGlowRadius > 0 && textGlowOpacity > 0;
   const glowColor = hasOutlineGlow
     ? getAnswerSheetTextGlowCssColor(highlightedOutlineColor, textGlowOpacity)
     : "rgba(0, 0, 0, 0)";
-  const innerGlowStrokeWidth = outlineLineWidth + Math.max(0.3, textGlowRadius * 0.15);
+  const innerGlowStrokeWidth =
+    outlineLineWidth + Math.max(scaleAnswerSheetCanvasValue(0.3, { min: 0.05 }), textGlowRadius * 0.15);
 
   answerSheetCtx.save();
   answerSheetCtx.fillStyle = ANSWER_SHEET_CHECKBOX_FILL;
@@ -8865,8 +8991,14 @@ function drawAnswerSheetCheckboxRect(
     answerSheetCtx.shadowOffsetX = 0;
     answerSheetCtx.shadowOffsetY = 0;
     answerSheetCtx.strokeStyle = ANSWER_SHEET_SELECTION_OUTLINE;
-    answerSheetCtx.lineWidth = 1.6;
-    answerSheetCtx.strokeRect(canvasRect.x - 2, canvasRect.y - 2, canvasRect.width + 4, canvasRect.height + 4);
+    answerSheetCtx.lineWidth = scaleAnswerSheetCanvasValue(1.6, { min: 0.35 });
+    const selectionInset = scaleAnswerSheetCanvasValue(2, { min: 0.35 });
+    answerSheetCtx.strokeRect(
+      canvasRect.x - selectionInset,
+      canvasRect.y - selectionInset,
+      canvasRect.width + selectionInset * 2,
+      canvasRect.height + selectionInset * 2
+    );
   }
   answerSheetCtx.restore();
   if (hasOutlineGlow) {
@@ -8886,10 +9018,10 @@ function drawAnswerSheetCheckboxRect(
   if (checked) {
     answerSheetCtx.save();
     const minSide = Math.min(canvasRect.width, canvasRect.height);
-    const inset = Math.max(1.2, minSide * 0.2);
+    const inset = Math.max(scaleAnswerSheetCanvasValue(1.2, { min: 0.25 }), minSide * 0.2);
     const checkmarkColor = inTestMode ? highlightedOutlineColor : ANSWER_SHEET_CHECKBOX_CHECK_COLOR;
     answerSheetCtx.strokeStyle = checkmarkColor;
-    answerSheetCtx.lineWidth = Math.max(1.6, minSide * 0.16);
+    answerSheetCtx.lineWidth = Math.max(scaleAnswerSheetCanvasValue(1.6, { min: 0.35 }), minSide * 0.16);
     answerSheetCtx.lineCap = "round";
     answerSheetCtx.lineJoin = "round";
     if (inTestMode && textGlowRadius > 0 && textGlowOpacity > 0) {
@@ -12256,6 +12388,7 @@ function applyLevelPreviewDialogSizePreset(presetValue) {
   card.style.height = `${Math.round(nextCardHeight)}px`;
   clampLevelPreviewCardToModalBounds();
   queueLevelPreviewThumbLayoutUpdate();
+  queueLevelPreviewAnswerSheetLayoutUpdate();
 }
 
 function centerLevelPreviewCard() {
@@ -12359,6 +12492,16 @@ function queueLevelPreviewThumbLayoutUpdate() {
   });
 }
 
+function queueLevelPreviewAnswerSheetLayoutUpdate() {
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return;
+  }
+  if (levelPreviewState.activeSection !== "answers") {
+    return;
+  }
+  queueAnswerSheetCanvasRedraw();
+}
+
 function updateLevelPreviewThumbLayout() {
   if (!elements.levelPreviewEvidenceList || !elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
     return;
@@ -12453,11 +12596,13 @@ function initializeLevelPreviewThumbLayoutObserver() {
   }
   levelPreviewThumbLayoutObserver = new ResizeObserver(() => {
     queueLevelPreviewThumbLayoutUpdate();
+    queueLevelPreviewAnswerSheetLayoutUpdate();
   });
   levelPreviewThumbLayoutObserver.observe(card);
   window.addEventListener("resize", () => {
     if (!elements.levelPreviewModal.classList.contains("hidden")) {
       queueLevelPreviewThumbLayoutUpdate();
+      queueLevelPreviewAnswerSheetLayoutUpdate();
     }
   });
 }
