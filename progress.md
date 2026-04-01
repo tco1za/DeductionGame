@@ -489,3 +489,85 @@ Original prompt: i want an editor for a deduction game.  the editor must run in 
 - Validation:
   - `node --check app.js` passed
   - `node smoke-test.mjs` passed
+- Reworked answer-sheet preview text fitting for resolution consistency:
+  - regular token/slot/label text no longer relies on canvas `fillText(..., maxWidth)` auto-condensing
+  - group box title text now uses the same explicit width-fit path
+  - text is measured first and the font size is reduced deterministically only when it truly exceeds the available width
+  - this keeps text scaling tied to the same rect geometry as the slot/token/checkbox outlines across preview resolutions
+- Validation:
+  - `node --check app.js` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Follow-up text alignment tune for lower-resolution previews:
+  - increased the preview-only text compensation slightly for small preview scales
+  - preview text baselines now center from measured ascent/descent instead of the older approximate offset
+  - this specifically targets the remaining "slightly smaller and slightly higher" overlay mismatch without changing slot/token/checkbox outline geometry
+- Validation:
+  - `node --check app.js` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Follow-up tune for width-constrained preview text:
+  - preview-only width fitting now allows a small scale-dependent width cushion before shrinking text
+  - this prevents long lines, especially checkbox/motive text, from getting over-condensed at lower preview resolutions
+  - added a small preview-only baseline nudge from measured descenders to reduce the remaining upward optical shift
+- Validation:
+  - `node --check app.js` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Follow-up tune for left-aligned preview labels:
+  - preview-only text padding and clip inset now scale with the preview render scale instead of staying fixed in canvas pixels
+  - removed the extra preview baseline nudge after it started pushing some low-resolution labels slightly too far down
+  - this specifically targets the orange motive labels drifting right/down at lower preview resolutions
+- Validation:
+  - `node --check app.js` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Refactored answer-sheet test-mode rendering to a bitmap composition pipeline:
+  - Added bitmap cache fields to `answerSheetEditor.testState` (`staticLayerBitmapCanvas`, `staticLayerBitmapKey`, `interactionLayerBitmapCanvas`, `tokenBitmapCache`).
+  - Added offscreen bitmap helpers for image-space rendering and viewport blitting.
+  - Added static-layer bitmap build keyed by sheet/layout/text inputs; static layer now includes slot outlines, labels, group boxes, checkbox outlines, and token-source masking (for image-backed sheets).
+  - Added per-token transparent bitmap generation keyed by token content/style/result/hover state; token rendering now blits token sprites instead of redrawing vector text/strokes per viewport scale.
+  - Added interaction-layer bitmap pass for hovered slot and checkbox checked/hover/result states.
+  - Replaced `drawAnswerSheetTestModeOverlays` direct vector branch logic with bitmap-layer composition (`static layer -> hovered-slot layer -> token sprites -> checkbox interaction layer`).
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Follow-up fix for bitmap preview regressions (group boxes/slots blurry, tokens flattening):
+  - Bitmap layer dimensions now use loaded answer-sheet image natural dimensions when available (instead of only persisted `answerSheet.width/height`), which keeps static/interaction layers aligned to the true source coordinate space.
+  - Overlay bitmap blits now render with smoothing disabled for crisper slot/group-box/checkbox edges in preview.
+  - Token rendering now draws token source art directly from the answer-sheet image at placement time, while cached token bitmaps contain only transparent overlay styling/text. This prevents tokens degrading into flat tinted rectangles if sprite-source baking fails.
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url http://127.0.0.1:4173/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Fixed severe bitmap upscaling regression in level-preview answer-sheet test mode:
+  - Root cause: some sheets run with small logical coordinate dimensions (for example `60x40`) and no loaded answer-sheet base image, so bitmap overlays were rendered at that tiny size then upscaled, producing huge/blocky group boxes, slots, labels, and token text.
+  - Added `getAnswerSheetBitmapRenderInfo(...)` to compute source dimensions + an internal render scale (at least current viewport scale when needed).
+  - Static and interaction bitmap layers now allocate at scaled bitmap dimensions (for example `888x592` instead of `60x40`) and render through a viewport using that scale.
+  - Token bitmap generation now also honors render scale so token overlays stay crisp at small logical sheet sizes.
+  - Updated static token-masking pass to map image-space rects through `answerSheetImageRectToCanvasRect(...)` during bitmap rendering, so masking aligns with scaled bitmap viewports.
+  - Restored high-quality smoothing for bitmap blits now that internal bitmap resolution is corrected.
+- Validation:
+  - runtime metrics check confirmed `staticLayerBitmapCanvas` and `interactionLayerBitmapCanvas` now track viewport-scaled dimensions (example: `888x592` instead of `60x40`)
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url http://127.0.0.1:4173/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Fixed remaining cross-resolution inconsistency in bitmap answer-sheet preview pipeline:
+  - Removed viewport-dependent bitmap raster scale fallback (this was causing overlays to be re-rasterized differently per selected preview resolution).
+  - Added canonical render-scale policy:
+    - if answer-sheet source image is loaded: use native source scale (`1x`)
+    - if no source image is loaded: use deterministic canonical upscale based on source dimensions (target short-edge 720 / long-edge 1080, clamped) so small logical sheets don't rasterize at tiny sizes.
+  - Static, interaction, and token-overlay bitmap caches now use this canonical render scale by default, making the same background bitmap reusable across preview resolutions.
+- Runtime verification:
+  - sampled preview at `2560x1440` and `1280x1200` in the same session
+  - `staticLayerBitmapCanvas` and `interactionLayerBitmapCanvas` remained identical (`1080x720`) across both resolutions for the same sheet while viewport draw sizes changed (as expected)
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url http://127.0.0.1:4173/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Clarified bitmap source policy for answer-sheet test preview:
+  - `getAnswerSheetBitmapSourceDimensions(...)` now always derives dimensions from the answer-sheet editor model (`answerSheet.width/height`) and does not use loaded answer-sheet image dimensions as a source.
+  - removed `hasAnswerSheetBitmapSourceImage(...)` branching.
+  - canonical render-scale now always comes from logical editor dimensions (`getAnswerSheetBitmapCanonicalRenderScale(sourceWidth, sourceHeight)`) unless explicitly overridden.
+- Effect:
+  - background/static preview bitmap generation is now editor-data-driven regardless of whether an answer-sheet background image exists.
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed

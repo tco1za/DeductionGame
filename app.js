@@ -123,12 +123,60 @@ const HOTSPOT_BACKGROUND_FIELDS = {
 const LEVEL_PREVIEW_SIZE_PRESETS = [
   { value: "1536x864", width: 1536, height: 864 },
   { value: "1280x1200", width: 1280, height: 1200 },
-  { value: "1920x720", width: 1920, height: 720 },
+  { value: "1920x1080", width: 1920, height: 1080 },
   { value: "2560x1440", width: 2560, height: 1440 },
+  { value: "3440x1440", width: 3440, height: 1440 },
 ];
 const LEVEL_PREVIEW_SIZE_PRESET_MAP = new Map(
   LEVEL_PREVIEW_SIZE_PRESETS.map((preset) => [preset.value, preset])
 );
+const LEVEL_PREVIEW_EVIDENCE_COLUMNS = 3;
+const LEVEL_PREVIEW_STAGE_BORDER_COLOR = "rgba(105, 255, 215, 0.72)";
+const LEVEL_PREVIEW_STAGE_LABEL_COLOR = "#69ffd7";
+const LEVEL_PREVIEW_BOXING_COLOR = "#2a2a2a";
+const LEVEL_PREVIEW_GAME_NATIVE_WIDTH = 1920;
+const LEVEL_PREVIEW_GAME_NATIVE_HEIGHT = 1080;
+const LEVEL_PREVIEW_STAGE_TEXT_SHADOW_1 = "rgba(129, 255, 224, 0.72)";
+const LEVEL_PREVIEW_STAGE_TEXT_SHADOW_2 = "rgba(84, 247, 219, 0.5)";
+const LEVEL_PREVIEW_STAGE_TEXT_SHADOW_3 = "rgba(52, 206, 186, 0.3)";
+const ANSWER_SHEET_CANONICAL_BITMAP_MAX_WIDTH = 1658;
+const ANSWER_SHEET_CANONICAL_BITMAP_MAX_HEIGHT = 1024;
+const LEVEL_PREVIEW_STAGE_SECTION_ORDER = ["evidence", "answers", "settings"];
+const LEVEL_PREVIEW_STAGE_SECTION_LABELS = {
+  evidence: "Evidence",
+  answers: "Answer Sheet",
+  settings: "Settings",
+};
+const LEVEL_PREVIEW_STAGE_SECTION_IMAGE_KEYWORDS = {
+  evidence: ["evidence", "photo", "photos"],
+  answers: ["answer sheet", "answers", "answer", "sheet"],
+  settings: ["settings", "setting", "config", "configuration"],
+};
+const GUI_IMAGE_SLOT_DEFINITIONS = [
+  { key: "checkmark", label: "Checkbox checkmark", kind: "asset" },
+  { key: "sliderFill", label: "Slider fill", kind: "asset" },
+  { key: "sliderHandle", label: "Slider handle", kind: "asset" },
+  { key: "settingsBackground", label: "Settings background", kind: "background", sectionId: "settings" },
+  { key: "evidenceBackground", label: "Evidence background", kind: "background", sectionId: "evidence" },
+  { key: "answersBackground", label: "Answers background", kind: "background", sectionId: "answers" },
+];
+const GUI_IMAGE_SLOT_DEFINITION_MAP = new Map(GUI_IMAGE_SLOT_DEFINITIONS.map((definition) => [definition.key, definition]));
+const SETTINGS_GUI_ASSET_SLOT_ORDER = ["sliderFill", "sliderHandle", "checkmark"];
+const SETTINGS_GUI_ASSET_SLOT_LABELS = {
+  sliderFill: "Slider Fill",
+  sliderHandle: "Slider Handle",
+  checkmark: "Checkbox Checkmark",
+};
+const GUI_BACKGROUND_SLOT_SECTION_BY_KEY = {
+  settingsBackground: "settings",
+  evidenceBackground: "evidence",
+  answersBackground: "answers",
+};
+const GUI_BACKGROUND_SLOT_KEY_BY_SECTION = {
+  settings: "settingsBackground",
+  evidence: "evidenceBackground",
+  answers: "answersBackground",
+};
 
 const elements = {
   levelList: document.getElementById("level-list"),
@@ -138,10 +186,11 @@ const elements = {
   sidebarTabLevelsBtn: document.getElementById("sidebar-tab-levels"),
   sidebarTabComputerUseBtn: document.getElementById("sidebar-tab-computer-use"),
   sidebarTabInventoryImagesBtn: document.getElementById("sidebar-tab-inventory-images"),
+  sidebarTabGuiImagesBtn: document.getElementById("sidebar-tab-gui-images"),
   sidebarPaneLevels: document.getElementById("sidebar-pane-levels"),
   sidebarPaneComputerUse: document.getElementById("sidebar-pane-computer-use"),
   sidebarPaneInventoryImages: document.getElementById("sidebar-pane-inventory-images"),
-  answerSheetUploadInput: document.getElementById("answer-sheet-upload-input"),
+  sidebarPaneGuiImages: document.getElementById("sidebar-pane-gui-images"),
   answerSheetSummary: document.getElementById("answer-sheet-summary"),
   answerSheetGroupMaskUploadInput: document.getElementById("answer-sheet-group-mask-upload-input"),
   answerSheetGroupMaskSummary: document.getElementById("answer-sheet-group-mask-summary"),
@@ -174,6 +223,9 @@ const elements = {
   inventoryLibraryUploadInput: document.getElementById("inventory-library-upload-input"),
   inventoryLibraryReplaceInput: document.getElementById("inventory-library-replace-input"),
   inventoryLibraryList: document.getElementById("inventory-library-list"),
+  guiLibraryUploadInput: document.getElementById("gui-library-upload-input"),
+  guiLibraryReplaceInput: document.getElementById("gui-library-replace-input"),
+  guiLibraryList: document.getElementById("gui-library-list"),
   interfaceLibraryUploadInput: document.getElementById("interface-library-upload-input"),
   interfaceLibraryReplaceInput: document.getElementById("interface-library-replace-input"),
   interfaceLibraryList: document.getElementById("interface-library-list"),
@@ -204,26 +256,18 @@ const elements = {
   closeLevelPreviewBtn: document.getElementById("close-level-preview-btn"),
   levelPreviewSizeSelect: document.getElementById("level-preview-size-select"),
   levelPreviewSummary: document.getElementById("level-preview-summary"),
-  levelPreviewSideLabels: document.getElementById("level-preview-side-labels"),
-  levelPreviewEvidenceList: document.getElementById("level-preview-evidence-list"),
-  levelPreviewAnswerSheetPreview: document.getElementById("level-preview-answer-sheet-preview"),
-  levelPreviewAnswerSheetCanvasHost: document.getElementById("level-preview-answer-sheet-canvas-host"),
-  levelPreviewAnswerSheetImage: document.getElementById("level-preview-answer-sheet-image"),
-  levelPreviewAnswerSheetEmpty: document.getElementById("level-preview-answer-sheet-empty"),
-  levelPreviewViewer: document.getElementById("level-preview-viewer"),
-  closeLevelPreviewViewerBtn: document.getElementById("close-level-preview-viewer-btn"),
-  levelPreviewImage: document.getElementById("level-preview-image"),
-  levelPreviewHotspotLayer: document.getElementById("level-preview-hotspot-layer"),
-  levelPreviewDialogOverlay: document.getElementById("level-preview-dialog-overlay"),
-  closeLevelPreviewDialogBtn: document.getElementById("close-level-preview-dialog-btn"),
-  levelPreviewDialogImage: document.getElementById("level-preview-dialog-image"),
-  levelPreviewDialogMessage: document.getElementById("level-preview-dialog-message"),
+  levelPreviewStageCanvas: document.getElementById("level-preview-stage-canvas"),
 
   computerInterfaceRectModal: document.getElementById("computer-interface-rect-modal"),
   computerInterfaceRectCanvas: document.getElementById("computer-interface-rect-canvas"),
   computerInterfaceRectHint: document.getElementById("computer-interface-rect-hint"),
   closeComputerInterfaceRectBtn: document.getElementById("close-computer-interface-rect-btn"),
   clearComputerInterfaceRectBtn: document.getElementById("clear-computer-interface-rect-btn"),
+  guiBackgroundRectModal: document.getElementById("gui-background-rect-modal"),
+  guiBackgroundRectCanvas: document.getElementById("gui-background-rect-canvas"),
+  guiBackgroundRectHint: document.getElementById("gui-background-rect-hint"),
+  closeGuiBackgroundRectBtn: document.getElementById("close-gui-background-rect-btn"),
+  clearGuiBackgroundRectBtn: document.getElementById("clear-gui-background-rect-btn"),
 
   answerSheetEditorModal: document.getElementById("answer-sheet-editor-modal"),
   closeAnswerSheetEditorBtn: document.getElementById("close-answer-sheet-editor-btn"),
@@ -265,9 +309,17 @@ const elements = {
 
 const ctx = elements.canvas.getContext("2d");
 const computerInterfaceRectCtx = elements.computerInterfaceRectCanvas.getContext("2d");
-const answerSheetCtx = elements.answerSheetCanvas.getContext("2d");
-const answerSheetCanvasShell = elements.answerSheetCanvas
-  ? elements.answerSheetCanvas.closest(".answer-sheet-canvas-shell")
+const guiBackgroundRectCtx = elements.guiBackgroundRectCanvas
+  ? elements.guiBackgroundRectCanvas.getContext("2d")
+  : null;
+const levelPreviewStageCtx = elements.levelPreviewStageCanvas
+  ? elements.levelPreviewStageCanvas.getContext("2d")
+  : null;
+const answerSheetEditorCanvas = elements.answerSheetCanvas;
+const answerSheetEditorCtx = answerSheetEditorCanvas ? answerSheetEditorCanvas.getContext("2d") : null;
+let answerSheetCtx = answerSheetEditorCtx;
+const answerSheetCanvasShell = answerSheetEditorCanvas
+  ? answerSheetEditorCanvas.closest(".answer-sheet-canvas-shell")
   : null;
 const answerSheetCanvasShellHomeParent = answerSheetCanvasShell ? answerSheetCanvasShell.parentElement : null;
 
@@ -275,6 +327,7 @@ let state = loadState();
 let canvasViewport = null;
 const imageCache = new Map();
 const answerSheetImageSourceCache = new Map();
+let activeAnswerSheetCanvas = answerSheetEditorCanvas;
 let answerSheetCanvasRedrawRafId = null;
 let storageWarningShown = false;
 let disableLocalStorageSaves = false;
@@ -303,6 +356,8 @@ let evidenceDragState = {
 };
 let suppressEvidenceClickUntil = 0;
 let pendingInventoryLibraryReplacementId = "";
+let pendingGuiSlotSetKey = "";
+let pendingGuiSlotReplaceKey = "";
 let pendingInterfaceLibraryReplacementId = "";
 let pendingEvidenceReplacementId = "";
 let dialogModalState = {
@@ -317,6 +372,11 @@ let levelPreviewState = {
   isViewerOpen: false,
   activeSection: "evidence",
   dialogHotspotId: null,
+  backgroundImageIdsBySection: {
+    evidence: null,
+    answers: null,
+    settings: null,
+  },
 };
 let levelPreviewDialogDragState = {
   active: false,
@@ -325,10 +385,20 @@ let levelPreviewDialogDragState = {
   startLeft: 16,
   startTop: 16,
 };
-let levelPreviewThumbLayoutObserver = null;
-let levelPreviewThumbLayoutRafId = null;
-let levelPreviewNameMeasureCtx = null;
+let levelPreviewStageCanvasRafId = null;
+let levelPreviewStageHitRegions = [];
+let levelPreviewStageHoveredHotspotId = "";
+let levelPreviewLayoutObserver = null;
 let computerInterfaceRectEditor = {
+  imageId: null,
+  image: null,
+  viewport: null,
+  draftRect: null,
+  drawing: false,
+  startX: 0,
+  startY: 0,
+};
+let guiBackgroundRectEditor = {
   imageId: null,
   image: null,
   viewport: null,
@@ -339,7 +409,6 @@ let computerInterfaceRectEditor = {
 };
 let answerSheetEditor = {
   levelId: null,
-  image: null,
   viewport: null,
   previewOnly: false,
   drawMode: ANSWER_SHEET_DRAW_MODE_NONE,
@@ -398,23 +467,54 @@ let answerSheetEditor = {
 };
 let activeSidebarTab = "levels";
 
+function setActiveAnswerSheetCanvasTarget(canvasElement) {
+  const fallbackCanvas = answerSheetEditorCanvas;
+  const targetCanvas = canvasElement || fallbackCanvas;
+  if (!targetCanvas || typeof targetCanvas.getContext !== "function") {
+    return;
+  }
+  if (activeAnswerSheetCanvas === targetCanvas && elements.answerSheetCanvas === targetCanvas && answerSheetCtx) {
+    return;
+  }
+  activeAnswerSheetCanvas = targetCanvas;
+  elements.answerSheetCanvas = targetCanvas;
+  answerSheetCtx = targetCanvas.getContext("2d");
+}
+
+function attachAnswerSheetCanvasListeners(canvasElement) {
+  if (!canvasElement) {
+    return;
+  }
+  canvasElement.addEventListener("mousedown", handleAnswerSheetPointerDown);
+  canvasElement.addEventListener("mousemove", handleAnswerSheetPointerMove);
+  canvasElement.addEventListener("mouseup", handleAnswerSheetPointerUp);
+  canvasElement.addEventListener("mouseleave", handleAnswerSheetPointerUp);
+  canvasElement.addEventListener("wheel", handleAnswerSheetCanvasWheel, { passive: false });
+  canvasElement.addEventListener("contextmenu", (event) => {
+    if (!elements.answerSheetEditorModal.classList.contains("hidden") || answerSheetEditor.previewOnly) {
+      event.preventDefault();
+    }
+  });
+}
+
 initialize();
 hydrateStateFromIndexedDb();
 renderAll();
 
 function initialize() {
+  setActiveAnswerSheetCanvasTarget(answerSheetEditorCanvas);
   elements.addLevelBtn.addEventListener("click", addLevel);
   elements.removeLevelBtn.addEventListener("click", removeSelectedLevel);
   elements.levelNameInput.addEventListener("input", renameSelectedLevel);
   elements.sidebarTabLevelsBtn.addEventListener("click", () => switchSidebarTab("levels"));
   elements.sidebarTabComputerUseBtn.addEventListener("click", () => switchSidebarTab("computer_use"));
   elements.sidebarTabInventoryImagesBtn.addEventListener("click", () => switchSidebarTab("inventory_images"));
+  elements.sidebarTabGuiImagesBtn.addEventListener("click", () => switchSidebarTab("gui_images"));
   elements.levelList.addEventListener("click", selectLevelFromList);
   elements.levelList.addEventListener("dragstart", handleLevelDragStart);
   elements.levelList.addEventListener("dragover", handleLevelDragOver);
   elements.levelList.addEventListener("drop", handleLevelDrop);
   elements.levelList.addEventListener("dragend", handleLevelDragEnd);
-  elements.answerSheetUploadInput.addEventListener("change", uploadLevelAnswerSheetImage);
   elements.answerSheetGroupMaskUploadInput.addEventListener("change", uploadLevelAnswerSheetGroupMaskImage);
   elements.editAnswerSheetBtn.addEventListener("click", openAnswerSheetEditorModalForSelectedLevel);
   elements.removeAnswerSheetBtn.addEventListener("click", removeSelectedLevelAnswerSheetImage);
@@ -446,6 +546,9 @@ function initialize() {
   elements.inventoryLibraryUploadInput.addEventListener("change", uploadInventoryLibraryImages);
   elements.inventoryLibraryReplaceInput.addEventListener("change", replaceInventoryLibraryImageFromPicker);
   elements.inventoryLibraryList.addEventListener("click", handleInventoryLibraryListClick);
+  elements.guiLibraryUploadInput.addEventListener("change", handleGuiSlotSetInputChange);
+  elements.guiLibraryReplaceInput.addEventListener("change", handleGuiSlotReplaceInputChange);
+  elements.guiLibraryList.addEventListener("click", handleGuiLibraryListClick);
   elements.interfaceLibraryUploadInput.addEventListener("change", uploadInterfaceLibraryImages);
   elements.interfaceLibraryReplaceInput.addEventListener("change", replaceInterfaceLibraryImageFromPicker);
   elements.interfaceLibraryList.addEventListener("click", handleInterfaceLibraryListClick);
@@ -481,27 +584,10 @@ function initialize() {
     }
     elements.levelPreviewSizeSelect.addEventListener("change", handleLevelPreviewSizePresetChange);
   }
-  if (elements.levelPreviewSideLabels) {
-    elements.levelPreviewSideLabels.addEventListener("click", handleLevelPreviewSideLabelsClick);
-  }
-  if (elements.levelPreviewEvidenceList) {
-    elements.levelPreviewEvidenceList.addEventListener("click", handleLevelPreviewEvidenceListClick);
-  }
-  if (elements.closeLevelPreviewViewerBtn) {
-    elements.closeLevelPreviewViewerBtn.addEventListener("click", closeLevelPreviewViewer);
-  }
-  if (elements.levelPreviewHotspotLayer) {
-    elements.levelPreviewHotspotLayer.addEventListener("click", handleLevelPreviewHotspotLayerClick);
-  }
-  if (elements.closeLevelPreviewDialogBtn) {
-    elements.closeLevelPreviewDialogBtn.addEventListener("click", closeLevelPreviewHotspotOverlay);
-  }
-  if (elements.levelPreviewDialogOverlay) {
-    elements.levelPreviewDialogOverlay.addEventListener("click", (event) => {
-      if (event.target === elements.levelPreviewDialogOverlay) {
-        closeLevelPreviewHotspotOverlay();
-      }
-    });
+  if (elements.levelPreviewStageCanvas) {
+    elements.levelPreviewStageCanvas.addEventListener("click", handleLevelPreviewStageCanvasClick);
+    elements.levelPreviewStageCanvas.addEventListener("mousemove", handleLevelPreviewStageCanvasMouseMove);
+    elements.levelPreviewStageCanvas.addEventListener("mouseleave", handleLevelPreviewStageCanvasMouseLeave);
   }
   initializeLevelPreviewDialogDrag();
   initializeLevelPreviewThumbLayoutObserver();
@@ -516,6 +602,25 @@ function initialize() {
   elements.computerInterfaceRectCanvas.addEventListener("mousemove", handleComputerInterfaceRectPointerMove);
   elements.computerInterfaceRectCanvas.addEventListener("mouseup", handleComputerInterfaceRectPointerUp);
   elements.computerInterfaceRectCanvas.addEventListener("mouseleave", handleComputerInterfaceRectPointerUp);
+  if (elements.closeGuiBackgroundRectBtn) {
+    elements.closeGuiBackgroundRectBtn.addEventListener("click", closeGuiBackgroundRectModal);
+  }
+  if (elements.clearGuiBackgroundRectBtn) {
+    elements.clearGuiBackgroundRectBtn.addEventListener("click", clearGuiBackgroundRectForCurrentImage);
+  }
+  if (elements.guiBackgroundRectModal) {
+    elements.guiBackgroundRectModal.addEventListener("click", (event) => {
+      if (event.target === elements.guiBackgroundRectModal) {
+        closeGuiBackgroundRectModal();
+      }
+    });
+  }
+  if (elements.guiBackgroundRectCanvas) {
+    elements.guiBackgroundRectCanvas.addEventListener("mousedown", handleGuiBackgroundRectPointerDown);
+    elements.guiBackgroundRectCanvas.addEventListener("mousemove", handleGuiBackgroundRectPointerMove);
+    elements.guiBackgroundRectCanvas.addEventListener("mouseup", handleGuiBackgroundRectPointerUp);
+    elements.guiBackgroundRectCanvas.addEventListener("mouseleave", handleGuiBackgroundRectPointerUp);
+  }
 
   elements.closeAnswerSheetEditorBtn.addEventListener("click", closeAnswerSheetEditorModal);
   elements.answerSheetEditorModal.addEventListener("click", (event) => {
@@ -544,16 +649,8 @@ function initialize() {
   elements.duplicateAnswerTokenBtn.addEventListener("click", duplicateSelectedAnswerSheetTokens);
   elements.answerSheetModeLabelBtn.addEventListener("click", toggleAnswerSheetLabelDrawMode);
   elements.answerSheetModeGroupBoxBtn.addEventListener("click", toggleAnswerSheetGroupBoxDrawMode);
-  elements.answerSheetCanvas.addEventListener("mousedown", handleAnswerSheetPointerDown);
-  elements.answerSheetCanvas.addEventListener("mousemove", handleAnswerSheetPointerMove);
-  elements.answerSheetCanvas.addEventListener("mouseup", handleAnswerSheetPointerUp);
-  elements.answerSheetCanvas.addEventListener("mouseleave", handleAnswerSheetPointerUp);
-  elements.answerSheetCanvas.addEventListener("wheel", handleAnswerSheetCanvasWheel, { passive: false });
-  elements.answerSheetCanvas.addEventListener("contextmenu", (event) => {
-    if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
-      event.preventDefault();
-    }
-  });
+  attachAnswerSheetCanvasListeners(answerSheetEditorCanvas);
+  attachAnswerSheetCanvasListeners(elements.levelPreviewStageCanvas);
   elements.answerSlotList.addEventListener("click", handleAnswerSlotListClick);
   elements.answerSlotList.addEventListener("input", handleAnswerSlotListInput);
   elements.answerSlotList.addEventListener("change", handleAnswerSlotListChange);
@@ -580,6 +677,7 @@ function initialize() {
       closeDialogModal();
       closeLevelPreviewModal();
       closeComputerInterfaceRectModal();
+      closeGuiBackgroundRectModal();
       closeAnswerSheetEditorModal();
     }
   });
@@ -587,6 +685,7 @@ function initialize() {
   window.addEventListener("resize", () => {
     drawCanvas();
     drawComputerInterfaceRectCanvas();
+    drawGuiBackgroundRectCanvas();
     drawAnswerSheetCanvas();
   });
 }
@@ -596,6 +695,9 @@ function buildDefaultState() {
   return {
     levels: [level],
     inventoryImageLibrary: [],
+    guiImageLibrary: [],
+    settingsGuiAssets: createDefaultSettingsGuiAssets(),
+    guiBackgroundSlots: createDefaultGuiBackgroundSlots(),
     interfaceImageLibrary: [],
     selectedLevelId: level.id,
     selectedEvidenceId: null,
@@ -662,6 +764,15 @@ function normalizeLoadedState(parsed, fallback) {
     inventoryImageLibrary: Array.isArray(parsed.inventoryImageLibrary)
       ? parsed.inventoryImageLibrary.map(normalizeInventoryImageLibraryEntry).filter(Boolean)
       : [],
+    guiImageLibrary: Array.isArray(parsed.guiImageLibrary)
+      ? parsed.guiImageLibrary.map(normalizeGuiImageLibraryEntry).filter(Boolean)
+      : [],
+    settingsGuiAssets: normalizeSettingsGuiAssets(
+      parsed.settingsGuiAssets || parsed.guiSettingsAssets || parsed.settingsAssets
+    ),
+    guiBackgroundSlots: normalizeGuiBackgroundSlots(
+      parsed.guiBackgroundSlots || parsed.guiSectionBackgrounds || parsed.backgroundGuiSlots
+    ),
     interfaceImageLibrary: Array.isArray(parsed.interfaceImageLibrary)
       ? parsed.interfaceImageLibrary.map(normalizeInterfaceImageLibraryEntry).filter(Boolean)
       : [],
@@ -672,6 +783,8 @@ function normalizeLoadedState(parsed, fallback) {
   };
   migrateLegacyInventoryImagesInState(loaded);
   migrateLegacyInterfaceImagesInState(loaded);
+  pruneMissingSettingsGuiAssetIds(loaded);
+  pruneMissingGuiBackgroundSlotIds(loaded);
   ensureSelections(loaded);
   return loaded;
 }
@@ -777,8 +890,6 @@ function loadFromIndexedDb(key) {
 
 function createEmptyAnswerSheet() {
   return {
-    image: "",
-    fileName: "",
     groupMaskImage: "",
     groupMaskFileName: "",
     groupMaskWidth: ANSWER_SHEET_DEFAULT_WIDTH,
@@ -816,6 +927,10 @@ function createAnswerSheetEditorTestState() {
     hoveredSlotId: "",
     hoveredTokenId: "",
     hoveredCheckboxId: "",
+    staticLayerBitmapCanvas: null,
+    staticLayerBitmapKey: "",
+    interactionLayerBitmapCanvas: null,
+    tokenBitmapCache: new Map(),
   };
 }
 
@@ -1369,13 +1484,12 @@ async function regenerateAnswerSheetMappingsFromSource(answerSheet, source, opti
   const preserveCorrectAnswers = options.preserveCorrectAnswers !== false;
   const previousSheetSnapshot = preserveCorrectAnswers ? normalizeAnswerSheet(answerSheet) : null;
   const extracted = await extractAnswerSheetMappingsFromImageSource(source);
-  const hasDisplayImage = Boolean(answerSheet.image);
   const targetWidth =
-    hasDisplayImage && Number.isFinite(Number(answerSheet.width)) && Number(answerSheet.width) > 0
+    Number.isFinite(Number(answerSheet.width)) && Number(answerSheet.width) > 0
       ? Number(answerSheet.width)
       : extracted.width;
   const targetHeight =
-    hasDisplayImage && Number.isFinite(Number(answerSheet.height)) && Number(answerSheet.height) > 0
+    Number.isFinite(Number(answerSheet.height)) && Number(answerSheet.height) > 0
       ? Number(answerSheet.height)
       : extracted.height;
   const remappedSheet = {
@@ -1386,10 +1500,8 @@ async function regenerateAnswerSheetMappingsFromSource(answerSheet, source, opti
   if (targetWidth !== extracted.width || targetHeight !== extracted.height) {
     remapAnswerSheetRectsForImageResize(remappedSheet, extracted.width, extracted.height, targetWidth, targetHeight);
   }
-  if (!hasDisplayImage) {
-    answerSheet.width = targetWidth;
-    answerSheet.height = targetHeight;
-  }
+  answerSheet.width = targetWidth;
+  answerSheet.height = targetHeight;
   answerSheet.slots = remappedSheet.slots;
   answerSheet.tokens = remappedSheet.tokens.map((token) => {
     const rect = normalizeAnswerSheetRect(token && token.rect);
@@ -1643,6 +1755,27 @@ function getAnswerSheetPreviewRenderScale() {
   const widthScale = canvasWidth / 1920;
   const heightScale = canvasHeight / 1080;
   return clamp(Math.min(widthScale, heightScale), 0.2, 4);
+}
+
+function getAnswerSheetPreviewTextCompensationFactor() {
+  if (!answerSheetEditor.previewOnly) {
+    return 1;
+  }
+  const previewScale = getAnswerSheetPreviewRenderScale();
+  if (!Number.isFinite(previewScale) || previewScale <= 0) {
+    return 1;
+  }
+  // Lower-resolution previews can make rasterized text read a bit undersized
+  // even when the geometry matches, so nudge the glyph fit upward slightly.
+  return clamp(1 + (0.64 - previewScale) * 0.24, 1, 1.08);
+}
+
+function getAnswerSheetPreviewTextWidthAllowanceFactor() {
+  if (!answerSheetEditor.previewOnly) {
+    return 1;
+  }
+  const previewTextCompensation = getAnswerSheetPreviewTextCompensationFactor();
+  return clamp(1 + (previewTextCompensation - 1) * 0.75, 1, 1.06);
 }
 
 function scaleAnswerSheetCanvasValue(baseValue, options = {}) {
@@ -2134,8 +2267,6 @@ function normalizeAnswerSheet(rawSheet) {
     .filter((group) => group.checkboxIds.length);
 
   return {
-    image: rawSheet.image ? String(rawSheet.image) : "",
-    fileName: String(rawSheet.fileName || rawSheet.imageFileName || ""),
     groupMaskImage: rawSheet.groupMaskImage ? String(rawSheet.groupMaskImage) : "",
     groupMaskFileName: String(rawSheet.groupMaskFileName || rawSheet.maskFileName || ""),
     groupMaskWidth: Number.isFinite(Number(rawSheet.groupMaskWidth)) && Number(rawSheet.groupMaskWidth) > 0
@@ -2353,6 +2484,63 @@ function normalizeInventoryImageLibraryEntry(rawEntry) {
     id: String(rawEntry.id || createId("inventory_library")),
     image: String(rawEntry.image),
     fileName: String(rawEntry.fileName || "Inventory image"),
+  };
+}
+
+function normalizeGuiImageLibraryEntry(rawEntry) {
+  if (!rawEntry || typeof rawEntry !== "object" || !rawEntry.image) {
+    return null;
+  }
+  const triggerRect = normalizeInterfaceTriggerRect(
+    rawEntry.triggerRect || rawEntry.clickRect || rawEntry.hitRect || rawEntry.backgroundTriggerRect
+  );
+  const isBackground = Boolean(rawEntry.isBackground || rawEntry.background);
+  return {
+    id: String(rawEntry.id || createId("gui_library")),
+    image: String(rawEntry.image),
+    fileName: String(rawEntry.fileName || "GUI image"),
+    isBackground,
+    triggerRect: isBackground ? triggerRect : null,
+  };
+}
+
+function createDefaultSettingsGuiAssets() {
+  return {
+    sliderFill: "",
+    sliderHandle: "",
+    checkmark: "",
+  };
+}
+
+function normalizeSettingsGuiAssets(rawAssets) {
+  const fallback = createDefaultSettingsGuiAssets();
+  if (!rawAssets || typeof rawAssets !== "object") {
+    return fallback;
+  }
+  return {
+    sliderFill: String(rawAssets.sliderFill || rawAssets.sliderFillImageId || "").trim(),
+    sliderHandle: String(rawAssets.sliderHandle || rawAssets.sliderHandleImageId || "").trim(),
+    checkmark: String(rawAssets.checkmark || rawAssets.checkmarkImageId || "").trim(),
+  };
+}
+
+function createDefaultGuiBackgroundSlots() {
+  return {
+    settings: "",
+    evidence: "",
+    answers: "",
+  };
+}
+
+function normalizeGuiBackgroundSlots(rawSlots) {
+  const fallback = createDefaultGuiBackgroundSlots();
+  if (!rawSlots || typeof rawSlots !== "object") {
+    return fallback;
+  }
+  return {
+    settings: String(rawSlots.settings || rawSlots.settingsBackground || rawSlots.settingsBackgroundImageId || "").trim(),
+    evidence: String(rawSlots.evidence || rawSlots.evidenceBackground || rawSlots.evidenceBackgroundImageId || "").trim(),
+    answers: String(rawSlots.answers || rawSlots.answersBackground || rawSlots.answersBackgroundImageId || "").trim(),
   };
 }
 
@@ -2620,6 +2808,8 @@ function ensureSelections(targetState = state) {
     targetState.levels = [fallbackLevel];
     targetState.selectedLevelId = fallbackLevel.id;
   }
+  pruneMissingSettingsGuiAssetIds(targetState);
+  pruneMissingGuiBackgroundSlotIds(targetState);
   for (const level of targetState.levels) {
     if (!level || typeof level !== "object") {
       continue;
@@ -2715,6 +2905,205 @@ function createOrReuseInventoryImageLibraryEntry(imageSource, fileName, targetSt
     id: createId("inventory_library"),
     image: String(imageSource),
     fileName: String(fileName || "Inventory image"),
+  };
+  library.push(created);
+  return created;
+}
+
+function getGuiImageLibrary(targetState = state) {
+  if (!targetState || !Array.isArray(targetState.guiImageLibrary)) {
+    if (targetState) {
+      targetState.guiImageLibrary = [];
+    }
+    return [];
+  }
+  return targetState.guiImageLibrary;
+}
+
+function getSettingsGuiAssets(targetState = state) {
+  if (!targetState || typeof targetState !== "object") {
+    return createDefaultSettingsGuiAssets();
+  }
+  targetState.settingsGuiAssets = normalizeSettingsGuiAssets(targetState.settingsGuiAssets);
+  return targetState.settingsGuiAssets;
+}
+
+function getSettingsGuiAssetSlotLabel(slotKey) {
+  return SETTINGS_GUI_ASSET_SLOT_LABELS[slotKey] || slotKey;
+}
+
+function setSettingsGuiAssetSelection(slotKey, imageId, targetState = state) {
+  if (!SETTINGS_GUI_ASSET_SLOT_ORDER.includes(slotKey)) {
+    return false;
+  }
+  const settingsAssets = getSettingsGuiAssets(targetState);
+  const nextId = String(imageId || "").trim();
+  if (nextId && !getGuiImageById(nextId, targetState)) {
+    return false;
+  }
+  if (settingsAssets[slotKey] === nextId) {
+    return false;
+  }
+  settingsAssets[slotKey] = nextId;
+  return true;
+}
+
+function getSettingsGuiAssetSlotsForImage(imageId, targetState = state) {
+  const normalizedId = String(imageId || "").trim();
+  if (!normalizedId) {
+    return [];
+  }
+  const settingsAssets = getSettingsGuiAssets(targetState);
+  return SETTINGS_GUI_ASSET_SLOT_ORDER.filter((slotKey) => settingsAssets[slotKey] === normalizedId);
+}
+
+function getSettingsGuiAssetImageBySlot(slotKey, targetState = state) {
+  if (!SETTINGS_GUI_ASSET_SLOT_ORDER.includes(slotKey)) {
+    return null;
+  }
+  const settingsAssets = getSettingsGuiAssets(targetState);
+  const imageId = String(settingsAssets[slotKey] || "");
+  if (!imageId) {
+    return null;
+  }
+  return getGuiImageById(imageId, targetState);
+}
+
+function pruneMissingSettingsGuiAssetIds(targetState = state) {
+  const settingsAssets = getSettingsGuiAssets(targetState);
+  const libraryIds = new Set(getGuiImageLibrary(targetState).map((entry) => String(entry && entry.id ? entry.id : "")));
+  let changed = false;
+  SETTINGS_GUI_ASSET_SLOT_ORDER.forEach((slotKey) => {
+    const currentId = String(settingsAssets[slotKey] || "");
+    if (!currentId) {
+      return;
+    }
+    if (!libraryIds.has(currentId)) {
+      settingsAssets[slotKey] = "";
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function getGuiBackgroundSlots(targetState = state) {
+  if (!targetState || typeof targetState !== "object") {
+    return createDefaultGuiBackgroundSlots();
+  }
+  targetState.guiBackgroundSlots = normalizeGuiBackgroundSlots(targetState.guiBackgroundSlots);
+  return targetState.guiBackgroundSlots;
+}
+
+function setGuiBackgroundSlotSelection(sectionId, imageId, targetState = state) {
+  if (!LEVEL_PREVIEW_STAGE_SECTION_ORDER.includes(sectionId)) {
+    return false;
+  }
+  const slots = getGuiBackgroundSlots(targetState);
+  const nextId = String(imageId || "").trim();
+  if (nextId && !getGuiImageById(nextId, targetState)) {
+    return false;
+  }
+  if (slots[sectionId] === nextId) {
+    return false;
+  }
+  slots[sectionId] = nextId;
+  return true;
+}
+
+function getGuiBackgroundImageBySection(sectionId, targetState = state) {
+  if (!LEVEL_PREVIEW_STAGE_SECTION_ORDER.includes(sectionId)) {
+    return null;
+  }
+  const slots = getGuiBackgroundSlots(targetState);
+  const imageId = String(slots[sectionId] || "");
+  if (!imageId) {
+    return null;
+  }
+  return getGuiImageById(imageId, targetState);
+}
+
+function pruneMissingGuiBackgroundSlotIds(targetState = state) {
+  const slots = getGuiBackgroundSlots(targetState);
+  const libraryIds = new Set(getGuiImageLibrary(targetState).map((entry) => String(entry && entry.id ? entry.id : "")));
+  let changed = false;
+  LEVEL_PREVIEW_STAGE_SECTION_ORDER.forEach((sectionId) => {
+    const currentId = String(slots[sectionId] || "");
+    if (!currentId) {
+      return;
+    }
+    if (!libraryIds.has(currentId)) {
+      slots[sectionId] = "";
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function getGuiImageSlotDefinition(slotKey) {
+  return GUI_IMAGE_SLOT_DEFINITION_MAP.get(String(slotKey || "")) || null;
+}
+
+function getGuiSlotAssignedImageId(slotKey, targetState = state) {
+  const definition = getGuiImageSlotDefinition(slotKey);
+  if (!definition) {
+    return "";
+  }
+  if (definition.kind === "background") {
+    const sectionId = String(definition.sectionId || "");
+    const slots = getGuiBackgroundSlots(targetState);
+    return String(slots[sectionId] || "");
+  }
+  const settingsAssets = getSettingsGuiAssets(targetState);
+  return String(settingsAssets[definition.key] || "");
+}
+
+function getGuiSlotAssignedImage(slotKey, targetState = state) {
+  const imageId = getGuiSlotAssignedImageId(slotKey, targetState);
+  if (!imageId) {
+    return null;
+  }
+  return getGuiImageById(imageId, targetState);
+}
+
+function setGuiSlotAssignedImageId(slotKey, imageId, targetState = state) {
+  const definition = getGuiImageSlotDefinition(slotKey);
+  if (!definition) {
+    return false;
+  }
+  if (definition.kind === "background") {
+    return setGuiBackgroundSlotSelection(definition.sectionId, imageId, targetState);
+  }
+  return setSettingsGuiAssetSelection(definition.key, imageId, targetState);
+}
+
+function getGuiImageById(imageId, targetState = state) {
+  if (!imageId) {
+    return null;
+  }
+  const library = getGuiImageLibrary(targetState);
+  return library.find((entry) => entry.id === imageId) || null;
+}
+
+function createOrReuseGuiImageLibraryEntry(imageSource, fileName, targetState = state) {
+  if (!imageSource) {
+    return null;
+  }
+  const library = getGuiImageLibrary(targetState);
+  const existing = library.find((entry) => entry.image === imageSource);
+  if (existing) {
+    if ((!existing.fileName || existing.fileName === "GUI image") && fileName) {
+      existing.fileName = String(fileName);
+    }
+    existing.isBackground = Boolean(existing.isBackground);
+    existing.triggerRect = existing.isBackground ? normalizeInterfaceTriggerRect(existing.triggerRect) : null;
+    return existing;
+  }
+  const created = {
+    id: createId("gui_library"),
+    image: String(imageSource),
+    fileName: String(fileName || "GUI image"),
+    isBackground: false,
+    triggerRect: null,
   };
   library.push(created);
   return created;
@@ -2882,6 +3271,40 @@ function replaceInventoryImageInLibrary(imageId, imageSource, fileName, targetSt
       }
     }
   }
+  return true;
+}
+
+function replaceGuiImageInLibrary(
+  imageId,
+  imageSource,
+  fileName,
+  previousDimensions,
+  nextDimensions,
+  targetState = state
+) {
+  const entry = getGuiImageById(imageId, targetState);
+  if (!entry || !imageSource) {
+    return false;
+  }
+  const previousRect = Boolean(entry.isBackground) && entry.triggerRect ? { ...entry.triggerRect } : null;
+  entry.image = String(imageSource);
+  entry.fileName = String(fileName || entry.fileName || "GUI image");
+  entry.isBackground = Boolean(entry.isBackground);
+  if (!entry.isBackground) {
+    entry.triggerRect = null;
+    return true;
+  }
+  if (!previousRect) {
+    entry.triggerRect = normalizeInterfaceTriggerRect(entry.triggerRect);
+    return true;
+  }
+  entry.triggerRect = remapInterfaceTriggerRectForImageResize(
+    previousRect,
+    previousDimensions ? previousDimensions.width : null,
+    previousDimensions ? previousDimensions.height : null,
+    nextDimensions ? nextDimensions.width : null,
+    nextDimensions ? nextDimensions.height : null
+  );
   return true;
 }
 
@@ -3843,6 +4266,231 @@ function removeInventoryImageFromLibrary(imageId) {
   return true;
 }
 
+function getDefaultGuiBackgroundTriggerRectForSection(sectionId, imageWidth, imageHeight) {
+  const safeWidth = Math.max(1, Math.round(Number(imageWidth) || 1));
+  const safeHeight = Math.max(1, Math.round(Number(imageHeight) || 1));
+  const rowHeight = safeHeight / LEVEL_PREVIEW_STAGE_SECTION_ORDER.length;
+  const sectionIndex = Math.max(0, LEVEL_PREVIEW_STAGE_SECTION_ORDER.indexOf(sectionId));
+  const defaultWidth = clamp(Math.round(safeWidth * 0.18), 60, Math.max(60, Math.round(safeWidth * 0.45)));
+  const y = Math.max(0, Math.round(sectionIndex * rowHeight));
+  const height = Math.max(1, Math.round(rowHeight));
+  return clampInterfaceTriggerRectToImageBounds(
+    {
+      x: 0,
+      y,
+      width: defaultWidth,
+      height,
+    },
+    safeWidth,
+    safeHeight
+  );
+}
+
+async function assignGuiImageFileToSlot(slotKey, file, mode = "set") {
+  const definition = getGuiImageSlotDefinition(slotKey);
+  if (!definition || !file) {
+    return false;
+  }
+  const normalizedMode = mode === "replace" ? "replace" : "set";
+  const currentEntry = getGuiSlotAssignedImage(slotKey);
+  const currentImageId = currentEntry ? currentEntry.id : "";
+  const currentImageSource = currentEntry ? currentEntry.image : "";
+
+  const imageSource = await readFileAsDataUrl(file);
+  const nextDimensions = await getImageDimensions(imageSource);
+
+  if (normalizedMode === "replace" && currentEntry) {
+    const previousDimensions = currentImageSource ? await getImageDimensions(currentImageSource).catch(() => null) : null;
+    const replaced = replaceGuiImageInLibrary(
+      currentImageId,
+      imageSource,
+      file.name,
+      previousDimensions,
+      nextDimensions
+    );
+    if (!replaced) {
+      throw new Error("GUI image not found for replace.");
+    }
+    if (definition.kind === "background") {
+      setGuiLibraryImageBackgroundFlag(currentImageId, true);
+    }
+    if (
+      elements.guiBackgroundRectModal &&
+      !elements.guiBackgroundRectModal.classList.contains("hidden") &&
+      guiBackgroundRectEditor.imageId === currentImageId
+    ) {
+      openGuiBackgroundRectModal(currentImageId);
+    }
+    return true;
+  }
+
+  const createdEntry = createOrReuseGuiImageLibraryEntry(imageSource, file.name);
+  if (!createdEntry) {
+    throw new Error("Could not create GUI image.");
+  }
+
+  const changed = setGuiSlotAssignedImageId(slotKey, createdEntry.id);
+  if (!changed) {
+    return false;
+  }
+
+  if (definition.kind === "background") {
+    const sectionId = definition.sectionId;
+    const previousRect = currentEntry && currentEntry.triggerRect ? { ...currentEntry.triggerRect } : null;
+    const previousDimensions = currentImageSource ? await getImageDimensions(currentImageSource).catch(() => null) : null;
+    setGuiLibraryImageBackgroundFlag(createdEntry.id, true);
+    if (previousRect) {
+      createdEntry.triggerRect = remapInterfaceTriggerRectForImageResize(
+        previousRect,
+        previousDimensions ? previousDimensions.width : null,
+        previousDimensions ? previousDimensions.height : null,
+        nextDimensions.width,
+        nextDimensions.height
+      );
+    } else if (!normalizeInterfaceTriggerRect(createdEntry.triggerRect)) {
+      createdEntry.triggerRect = getDefaultGuiBackgroundTriggerRectForSection(
+        sectionId,
+        nextDimensions.width,
+        nextDimensions.height
+      );
+    } else {
+      createdEntry.triggerRect = clampInterfaceTriggerRectToImageBounds(
+        createdEntry.triggerRect,
+        nextDimensions.width,
+        nextDimensions.height
+      );
+    }
+  }
+  return true;
+}
+
+function triggerGuiSlotSetFromDisk(slotKey) {
+  if (!getGuiImageSlotDefinition(slotKey)) {
+    return;
+  }
+  pendingGuiSlotSetKey = slotKey;
+  if (elements.guiLibraryUploadInput) {
+    elements.guiLibraryUploadInput.value = "";
+    elements.guiLibraryUploadInput.click();
+  }
+}
+
+function triggerGuiSlotReplaceFromDisk(slotKey) {
+  if (!getGuiImageSlotDefinition(slotKey)) {
+    return;
+  }
+  pendingGuiSlotReplaceKey = slotKey;
+  if (elements.guiLibraryReplaceInput) {
+    elements.guiLibraryReplaceInput.value = "";
+    elements.guiLibraryReplaceInput.click();
+  }
+}
+
+async function handleGuiSlotSetInputChange(event) {
+  const slotKey = String(pendingGuiSlotSetKey || "");
+  pendingGuiSlotSetKey = "";
+  const file = event.target.files && event.target.files.length ? event.target.files[0] : null;
+  if (!slotKey || !file) {
+    event.target.value = "";
+    return;
+  }
+  try {
+    await assignGuiImageFileToSlot(slotKey, file, "set");
+    saveState();
+    renderAll();
+  } catch (error) {
+    console.error("Set GUI slot image failed:", error);
+    window.alert(`Could not set "${file.name}" for this GUI element.`);
+  }
+  event.target.value = "";
+}
+
+async function handleGuiSlotReplaceInputChange(event) {
+  const slotKey = String(pendingGuiSlotReplaceKey || "");
+  pendingGuiSlotReplaceKey = "";
+  const file = event.target.files && event.target.files.length ? event.target.files[0] : null;
+  if (!slotKey || !file) {
+    event.target.value = "";
+    return;
+  }
+  try {
+    await assignGuiImageFileToSlot(slotKey, file, "replace");
+    saveState();
+    renderAll();
+  } catch (error) {
+    console.error("Replace GUI slot image failed:", error);
+    window.alert(`Could not replace image with "${file.name}" for this GUI element.`);
+  }
+  event.target.value = "";
+}
+
+function handleGuiLibraryListClick(event) {
+  const setButton = event.target.closest("button[data-set-gui-slot-key]");
+  if (setButton) {
+    const slotKey = String(setButton.dataset.setGuiSlotKey || "");
+    if (!slotKey) {
+      return;
+    }
+    triggerGuiSlotSetFromDisk(slotKey);
+    return;
+  }
+  const replaceButton = event.target.closest("button[data-replace-gui-slot-key]");
+  if (replaceButton) {
+    const slotKey = String(replaceButton.dataset.replaceGuiSlotKey || "");
+    if (!slotKey) {
+      return;
+    }
+    triggerGuiSlotReplaceFromDisk(slotKey);
+  }
+}
+
+function setGuiLibraryImageBackgroundFlag(imageId, isBackground) {
+  const entry = getGuiImageById(imageId);
+  if (!entry) {
+    return false;
+  }
+  const nextIsBackground = Boolean(isBackground);
+  const previousIsBackground = Boolean(entry.isBackground);
+  entry.isBackground = nextIsBackground;
+  if (!nextIsBackground) {
+    entry.triggerRect = null;
+  } else {
+    entry.triggerRect = normalizeInterfaceTriggerRect(entry.triggerRect);
+  }
+  if (
+    !nextIsBackground &&
+    elements.guiBackgroundRectModal &&
+    !elements.guiBackgroundRectModal.classList.contains("hidden") &&
+    guiBackgroundRectEditor.imageId === imageId
+  ) {
+    closeGuiBackgroundRectModal();
+  }
+  return previousIsBackground !== nextIsBackground;
+}
+
+function toggleGuiLibraryImageBackgroundFlag(imageId) {
+  const entry = getGuiImageById(imageId);
+  if (!entry) {
+    return false;
+  }
+  return setGuiLibraryImageBackgroundFlag(entry.id, !entry.isBackground);
+}
+
+function removeGuiImageFromLibrary(imageId) {
+  if (!imageId) {
+    return false;
+  }
+  const library = getGuiImageLibrary();
+  const nextLibrary = library.filter((entry) => entry.id !== imageId);
+  if (nextLibrary.length === library.length) {
+    return false;
+  }
+  state.guiImageLibrary = nextLibrary;
+  pruneMissingSettingsGuiAssetIds();
+  pruneMissingGuiBackgroundSlotIds();
+  return true;
+}
+
 function assignSelectedInventoryImageToHotspot() {
   const hotspot = getSelectedHotspot();
   if (!hotspot || hotspot.type !== HOTSPOT_TYPE_INVENTORY) {
@@ -4410,6 +5058,282 @@ function toComputerInterfaceRectImageSpace(event, options = {}) {
   };
 }
 
+function openGuiBackgroundRectModal(imageId) {
+  if (!elements.guiBackgroundRectModal || !elements.guiBackgroundRectCanvas) {
+    return;
+  }
+  if (!imageId) {
+    return;
+  }
+  const imageEntry = getGuiImageById(imageId);
+  if (!imageEntry) {
+    return;
+  }
+  if (!imageEntry.isBackground) {
+    window.alert("Mark this GUI image as a background first.");
+    return;
+  }
+
+  guiBackgroundRectEditor.imageId = imageEntry.id;
+  guiBackgroundRectEditor.image = null;
+  guiBackgroundRectEditor.viewport = null;
+  guiBackgroundRectEditor.drawing = false;
+  guiBackgroundRectEditor.startX = 0;
+  guiBackgroundRectEditor.startY = 0;
+  guiBackgroundRectEditor.draftRect = imageEntry.triggerRect ? { ...imageEntry.triggerRect } : null;
+  elements.guiBackgroundRectModal.classList.remove("hidden");
+  setGuiBackgroundRectHint("Loading image...");
+  drawGuiBackgroundRectCanvas();
+
+  const image = new Image();
+  image.onload = () => {
+    if (
+      guiBackgroundRectEditor.imageId !== imageId ||
+      elements.guiBackgroundRectModal.classList.contains("hidden")
+    ) {
+      return;
+    }
+    guiBackgroundRectEditor.image = image;
+    drawGuiBackgroundRectCanvas();
+    setGuiBackgroundRectHint();
+  };
+  image.onerror = () => {
+    window.alert("Could not render this GUI image for rectangle editing.");
+    closeGuiBackgroundRectModal();
+  };
+  image.src = imageEntry.image;
+}
+
+function closeGuiBackgroundRectModal() {
+  if (elements.guiBackgroundRectModal) {
+    elements.guiBackgroundRectModal.classList.add("hidden");
+  }
+  guiBackgroundRectEditor = {
+    imageId: null,
+    image: null,
+    viewport: null,
+    draftRect: null,
+    drawing: false,
+    startX: 0,
+    startY: 0,
+  };
+}
+
+function clearGuiBackgroundRectForCurrentImage() {
+  const imageEntry = getGuiImageById(guiBackgroundRectEditor.imageId);
+  if (!imageEntry || !imageEntry.isBackground) {
+    return;
+  }
+  imageEntry.triggerRect = null;
+  guiBackgroundRectEditor.draftRect = null;
+  saveState();
+  renderGuiImageLibraryPanel();
+  drawGuiBackgroundRectCanvas();
+  setGuiBackgroundRectHint();
+}
+
+function handleGuiBackgroundRectPointerDown(event) {
+  if (!elements.guiBackgroundRectModal || elements.guiBackgroundRectModal.classList.contains("hidden")) {
+    return;
+  }
+  const imagePoint = toGuiBackgroundRectImageSpace(event);
+  if (!imagePoint) {
+    return;
+  }
+
+  guiBackgroundRectEditor.drawing = true;
+  guiBackgroundRectEditor.startX = imagePoint.x;
+  guiBackgroundRectEditor.startY = imagePoint.y;
+  guiBackgroundRectEditor.draftRect = {
+    x: imagePoint.x,
+    y: imagePoint.y,
+    width: 1,
+    height: 1,
+  };
+  drawGuiBackgroundRectCanvas();
+  setGuiBackgroundRectHint();
+  event.preventDefault();
+}
+
+function handleGuiBackgroundRectPointerMove(event) {
+  if (!guiBackgroundRectEditor.drawing) {
+    return;
+  }
+  const imagePoint = toGuiBackgroundRectImageSpace(event, { allowOutside: true });
+  if (!imagePoint) {
+    return;
+  }
+
+  guiBackgroundRectEditor.draftRect = buildRectFromPoints(
+    guiBackgroundRectEditor.startX,
+    guiBackgroundRectEditor.startY,
+    imagePoint.x,
+    imagePoint.y
+  );
+  drawGuiBackgroundRectCanvas();
+  setGuiBackgroundRectHint();
+  event.preventDefault();
+}
+
+function handleGuiBackgroundRectPointerUp(event) {
+  if (!guiBackgroundRectEditor.drawing) {
+    return;
+  }
+  guiBackgroundRectEditor.drawing = false;
+  const normalized = normalizeInterfaceTriggerRect(guiBackgroundRectEditor.draftRect);
+  guiBackgroundRectEditor.draftRect = normalized ? normalized : null;
+
+  const imageEntry = getGuiImageById(guiBackgroundRectEditor.imageId);
+  if (imageEntry && imageEntry.isBackground) {
+    imageEntry.triggerRect = guiBackgroundRectEditor.draftRect ? { ...guiBackgroundRectEditor.draftRect } : null;
+    saveState();
+    renderGuiImageLibraryPanel();
+  }
+
+  drawGuiBackgroundRectCanvas();
+  setGuiBackgroundRectHint();
+  if (event) {
+    event.preventDefault();
+  }
+}
+
+function setGuiBackgroundRectHint(overrideText = "") {
+  if (!elements.guiBackgroundRectHint) {
+    return;
+  }
+  if (overrideText) {
+    elements.guiBackgroundRectHint.textContent = overrideText;
+    return;
+  }
+  const rect = normalizeInterfaceTriggerRect(guiBackgroundRectEditor.draftRect);
+  if (!rect) {
+    elements.guiBackgroundRectHint.textContent =
+      "Drag on the image to define where players must click to open this background.";
+    return;
+  }
+  elements.guiBackgroundRectHint.textContent = `Click rect x:${Math.round(rect.x)} y:${Math.round(rect.y)} w:${Math.round(
+    rect.width
+  )} h:${Math.round(rect.height)}`;
+}
+
+function syncGuiBackgroundRectCanvasResolution() {
+  if (!elements.guiBackgroundRectCanvas || !guiBackgroundRectCtx) {
+    return null;
+  }
+  const rect = elements.guiBackgroundRectCanvas.getBoundingClientRect();
+  const cssWidth = Math.max(1, Math.round(rect.width || elements.guiBackgroundRectCanvas.clientWidth || 960));
+  const cssHeight = Math.max(1, Math.round(rect.height || elements.guiBackgroundRectCanvas.clientHeight || 580));
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+  const pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+  if (elements.guiBackgroundRectCanvas.width !== pixelWidth || elements.guiBackgroundRectCanvas.height !== pixelHeight) {
+    elements.guiBackgroundRectCanvas.width = pixelWidth;
+    elements.guiBackgroundRectCanvas.height = pixelHeight;
+  }
+  guiBackgroundRectCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  guiBackgroundRectCtx.imageSmoothingEnabled = true;
+  guiBackgroundRectCtx.imageSmoothingQuality = "high";
+  return { width: cssWidth, height: cssHeight };
+}
+
+function drawGuiBackgroundRectCanvas() {
+  if (
+    !elements.guiBackgroundRectModal ||
+    elements.guiBackgroundRectModal.classList.contains("hidden") ||
+    !guiBackgroundRectCtx
+  ) {
+    return;
+  }
+  const resolution = syncGuiBackgroundRectCanvasResolution();
+  if (!resolution) {
+    return;
+  }
+  const { width, height } = resolution;
+  guiBackgroundRectCtx.clearRect(0, 0, width, height);
+  guiBackgroundRectCtx.fillStyle = "#fff";
+  guiBackgroundRectCtx.fillRect(0, 0, width, height);
+  guiBackgroundRectEditor.viewport = null;
+
+  const image = guiBackgroundRectEditor.image;
+  if (!image || !image.naturalWidth) {
+    drawEmptyGuiBackgroundRectCanvasState("Loading GUI image...", width, height);
+    return;
+  }
+
+  const padding = 20;
+  const availableWidth = width - padding * 2;
+  const availableHeight = height - padding * 2;
+  const scale = Math.min(availableWidth / image.naturalWidth, availableHeight / image.naturalHeight);
+  const drawWidth = image.naturalWidth * scale;
+  const drawHeight = image.naturalHeight * scale;
+  const drawX = (width - drawWidth) / 2;
+  const drawY = (height - drawHeight) / 2;
+  guiBackgroundRectEditor.viewport = {
+    drawX,
+    drawY,
+    drawWidth,
+    drawHeight,
+    scale,
+    imageWidth: image.naturalWidth,
+    imageHeight: image.naturalHeight,
+  };
+
+  guiBackgroundRectCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  guiBackgroundRectCtx.strokeStyle = "rgba(20, 70, 79, 0.9)";
+  guiBackgroundRectCtx.lineWidth = 1.5;
+  guiBackgroundRectCtx.strokeRect(drawX, drawY, drawWidth, drawHeight);
+
+  const triggerRect = normalizeInterfaceTriggerRect(guiBackgroundRectEditor.draftRect);
+  if (!triggerRect) {
+    return;
+  }
+
+  const canvasRect = {
+    x: drawX + triggerRect.x * scale,
+    y: drawY + triggerRect.y * scale,
+    width: triggerRect.width * scale,
+    height: triggerRect.height * scale,
+  };
+  guiBackgroundRectCtx.fillStyle = "rgba(30, 107, 117, 0.25)";
+  guiBackgroundRectCtx.strokeStyle = "rgba(8, 64, 71, 0.96)";
+  guiBackgroundRectCtx.lineWidth = 2;
+  guiBackgroundRectCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  guiBackgroundRectCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+}
+
+function drawEmptyGuiBackgroundRectCanvasState(message, width, height) {
+  if (!guiBackgroundRectCtx) {
+    return;
+  }
+  guiBackgroundRectCtx.fillStyle = "#f4efe4";
+  guiBackgroundRectCtx.fillRect(0, 0, width, height);
+  guiBackgroundRectCtx.fillStyle = "#5f6970";
+  guiBackgroundRectCtx.font = '600 20px "Space Grotesk", sans-serif';
+  guiBackgroundRectCtx.textAlign = "center";
+  guiBackgroundRectCtx.fillText(message, width / 2, height / 2);
+}
+
+function toGuiBackgroundRectImageSpace(event, options = {}) {
+  const viewport = guiBackgroundRectEditor.viewport;
+  if (!viewport || !elements.guiBackgroundRectCanvas) {
+    return null;
+  }
+  const allowOutside = Boolean(options.allowOutside);
+  const point = getCanvasPoint(event, elements.guiBackgroundRectCanvas);
+  const isOutsideImage =
+    point.x < viewport.drawX ||
+    point.x > viewport.drawX + viewport.drawWidth ||
+    point.y < viewport.drawY ||
+    point.y > viewport.drawY + viewport.drawHeight;
+  if (!allowOutside && isOutsideImage) {
+    return null;
+  }
+  return {
+    x: clamp((point.x - viewport.drawX) / viewport.scale, 0, viewport.imageWidth),
+    y: clamp((point.y - viewport.drawY) / viewport.scale, 0, viewport.imageHeight),
+  };
+}
+
 function buildRectFromPoints(startX, startY, endX, endY) {
   const left = Math.min(startX, endX);
   const top = Math.min(startY, endY);
@@ -4490,67 +5414,6 @@ function remapAnswerSheetRectsForImageResize(answerSheet, previousWidth, previou
       return mappedRect ? { ...placedImage, rect: mappedRect } : placedImage;
     })
     .filter(Boolean);
-}
-
-async function uploadLevelAnswerSheetImage(event) {
-  const level = getSelectedLevel();
-  const file = event.target.files && event.target.files[0];
-  if (!level || !file) {
-    event.target.value = "";
-    return;
-  }
-
-  const answerSheet = getAnswerSheetForLevel(level);
-  const hasMappings = Boolean(
-    answerSheet.slots.length ||
-      answerSheet.tokens.length ||
-      answerSheet.labels.length ||
-      (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes.length : 0) ||
-      (Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes.length : 0) ||
-      (Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages.length : 0) ||
-      answerSheet.groups.length ||
-      (Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0)
-  );
-  if (hasMappings) {
-    const accepted = window.confirm(
-      "Replace this level's answer sheet image and keep existing answer slots, tokens, checkboxes, text labels, group boxes, overlay images, group rules, and correct answers? Rectangle mappings will be resized to fit the new image."
-    );
-    if (!accepted) {
-      event.target.value = "";
-      return;
-    }
-  }
-
-  try {
-    const image = await readFileAsDataUrl(file);
-    const dimensions = await getImageDimensions(image);
-    const previousWidth = answerSheet.width;
-    const previousHeight = answerSheet.height;
-    answerSheet.image = image;
-    answerSheet.fileName = file.name;
-    answerSheet.width = dimensions.width;
-    answerSheet.height = dimensions.height;
-    if (hasMappings) {
-      remapAnswerSheetRectsForImageResize(
-        answerSheet,
-        previousWidth,
-        previousHeight,
-        dimensions.width,
-        dimensions.height
-      );
-      pruneAnswerSheetLinks(answerSheet);
-    }
-    if (answerSheetEditor.levelId === level.id && !elements.answerSheetEditorModal.classList.contains("hidden")) {
-      closeAnswerSheetEditorModal();
-    }
-    saveState();
-    renderAll();
-  } catch (error) {
-    console.error("Answer sheet upload failed:", error);
-    window.alert(`Could not load "${file.name}" as an answer sheet image.`);
-  }
-
-  event.target.value = "";
 }
 
 async function uploadLevelAnswerSheetGroupMaskImage(event) {
@@ -4642,8 +5505,7 @@ function removeSelectedLevelAnswerSheetImage() {
   }
   const answerSheet = getAnswerSheetForLevel(level);
   const hasData = Boolean(
-    answerSheet.image ||
-      answerSheet.groupMaskImage ||
+    answerSheet.groupMaskImage ||
       answerSheet.slots.length ||
       answerSheet.tokens.length ||
       answerSheet.labels.length ||
@@ -4657,7 +5519,7 @@ function removeSelectedLevelAnswerSheetImage() {
     return;
   }
   const accepted = window.confirm(
-    "Remove this level's answer sheet image, group mask PNG, and all answer slot/token/checkbox/label/group-box/image mappings?"
+    "Remove this level's group mask PNG and all answer slot/token/checkbox/label/group-box/image mappings?"
   );
   if (!accepted) {
     return;
@@ -4683,7 +5545,6 @@ function openAnswerSheetEditorModalForLevel(level, options = {}) {
   answerSheet.height = sheetDimensions.height;
 
   answerSheetEditor.levelId = level.id;
-  answerSheetEditor.image = null;
   answerSheetEditor.viewport = null;
   answerSheetEditor.previewOnly = previewOnly;
   answerSheetEditor.drawMode = ANSWER_SHEET_DRAW_MODE_NONE;
@@ -4747,34 +5608,8 @@ function openAnswerSheetEditorModalForLevel(level, options = {}) {
     setAnswerSheetDrawMode(answerSheetEditor.drawMode);
   }
   setAnswerSheetEditorHint();
-  drawAnswerSheetCanvas();
-
-  if (!answerSheet.image) {
-    resetAnswerSheetView();
-    setAnswerSheetEditorHint();
-    return;
-  }
-
-  const image = new Image();
-  image.onload = () => {
-    if (elements.answerSheetEditorModal.classList.contains("hidden") || answerSheetEditor.levelId !== level.id) {
-      return;
-    }
-    answerSheetEditor.image = image;
-    answerSheet.width = image.naturalWidth || answerSheet.width;
-    answerSheet.height = image.naturalHeight || answerSheet.height;
-    if (previewOnly) {
-      answerSheetEditor.testMode = true;
-      resetAnswerSheetTestState(answerSheet);
-    }
-    resetAnswerSheetView();
-    setAnswerSheetEditorHint();
-  };
-  image.onerror = () => {
-    window.alert("Could not render this answer sheet image for slot/token mapping.");
-    closeAnswerSheetEditorModal();
-  };
-  image.src = answerSheet.image;
+  resetAnswerSheetView();
+  setAnswerSheetEditorHint();
 }
 
 function openAnswerSheetEditorModalForSelectedLevel(options = {}) {
@@ -4793,7 +5628,6 @@ function closeAnswerSheetEditorModal() {
   elements.answerSheetCanvas.style.cursor = "crosshair";
   answerSheetEditor = {
     levelId: null,
-    image: null,
     viewport: null,
     previewOnly: false,
     drawMode: ANSWER_SHEET_DRAW_MODE_NONE,
@@ -5401,13 +6235,6 @@ function handleAnswerSheetDimensionInputChange(event) {
     return;
   }
   const answerSheet = getAnswerSheetForLevel(level);
-  const current = getAnswerSheetSheetDimensions(answerSheet);
-  if (answerSheet.image) {
-    elements.answerSheetWidthInput.value = String(current.width);
-    elements.answerSheetHeightInput.value = String(current.height);
-    return;
-  }
-
   const targetIsWidth = event.target === elements.answerSheetWidthInput;
   const targetIsHeight = event.target === elements.answerSheetHeightInput;
   if (!targetIsWidth && !targetIsHeight) {
@@ -5469,7 +6296,12 @@ function applyAnswerSheetZoom(nextZoom, anchorCanvasPoint = null) {
     return;
   }
 
-  const anchor = anchorCanvasPoint || { x: currentViewport.canvasWidth / 2, y: currentViewport.canvasHeight / 2 };
+  const viewportOffsetX = Number(currentViewport.canvasOffsetX) || 0;
+  const viewportOffsetY = Number(currentViewport.canvasOffsetY) || 0;
+  const anchor = anchorCanvasPoint || {
+    x: viewportOffsetX + currentViewport.canvasWidth / 2,
+    y: viewportOffsetY + currentViewport.canvasHeight / 2,
+  };
   const imageX = clamp((anchor.x - currentViewport.drawX) / currentViewport.scale, 0, currentViewport.imageWidth);
   const imageY = clamp((anchor.y - currentViewport.drawY) / currentViewport.scale, 0, currentViewport.imageHeight);
 
@@ -5477,8 +6309,8 @@ function applyAnswerSheetZoom(nextZoom, anchorCanvasPoint = null) {
   const scale = fitScale * targetZoom;
   const drawWidth = currentViewport.imageWidth * scale;
   const drawHeight = currentViewport.imageHeight * scale;
-  const centeredX = (currentViewport.canvasWidth - drawWidth) / 2;
-  const centeredY = (currentViewport.canvasHeight - drawHeight) / 2;
+  const centeredX = viewportOffsetX + (currentViewport.canvasWidth - drawWidth) / 2;
+  const centeredY = viewportOffsetY + (currentViewport.canvasHeight - drawHeight) / 2;
   const nextPanX = anchor.x - imageX * scale - centeredX;
   const nextPanY = anchor.y - imageY * scale - centeredY;
   const clampedPan = clampAnswerSheetPanOffsets(
@@ -5533,49 +6365,89 @@ function drawAnswerSheetCanvas() {
   if (!isAnswerSheetCanvasActive()) {
     return;
   }
-  const { width, height } = syncAnswerSheetCanvasResolution();
+  const previewStageActive =
+    answerSheetEditor.previewOnly &&
+    elements.answerSheetCanvas === elements.levelPreviewStageCanvas &&
+    levelPreviewState.activeSection === "answers";
+  const resolution = previewStageActive
+    ? syncLevelPreviewStageCanvasResolution()
+    : syncAnswerSheetCanvasResolution();
+  if (!resolution) {
+    return;
+  }
+  const { width, height } = resolution;
   const useDarkGridTheme = Boolean(answerSheetEditor.darkGridTheme);
   const useBlackTestBackground = Boolean(answerSheetEditor.testMode);
   answerSheetCtx.clearRect(0, 0, width, height);
-  answerSheetCtx.fillStyle = useBlackTestBackground ? "#000" : useDarkGridTheme ? "#0b0c10" : "#fff";
-  answerSheetCtx.fillRect(0, 0, width, height);
+  const previewGameRect = previewStageActive ? getLevelPreviewFittedGameRect(width, height) : null;
+  let previewBackgroundRender = null;
+  if (previewStageActive && previewGameRect) {
+    answerSheetCtx.fillStyle = LEVEL_PREVIEW_BOXING_COLOR;
+    answerSheetCtx.fillRect(0, 0, width, height);
+    previewBackgroundRender = drawLevelPreviewBackgroundForSection(answerSheetCtx, previewGameRect, "answers");
+    if (!previewBackgroundRender || previewBackgroundRender.status !== "ready") {
+      answerSheetCtx.fillStyle = "#000";
+      answerSheetCtx.fillRect(previewGameRect.x, previewGameRect.y, previewGameRect.width, previewGameRect.height);
+    }
+  } else {
+    answerSheetCtx.fillStyle = useBlackTestBackground ? "#000" : useDarkGridTheme ? "#0b0c10" : "#fff";
+    answerSheetCtx.fillRect(0, 0, width, height);
+  }
   answerSheetEditor.viewport = null;
   updateAnswerSheetZoomLabel();
+  const previewStageLayout =
+    previewStageActive && previewGameRect
+      ? getLevelPreviewStageLayout(
+          previewGameRect.width,
+          previewGameRect.height,
+          previewGameRect.x,
+          previewGameRect.y,
+          { backgroundTargetRects: previewBackgroundRender ? previewBackgroundRender.targetRects : [] }
+        )
+      : null;
+  const drawAreaRect = previewStageLayout
+    ? previewStageLayout.contentRect
+    : { x: 0, y: 0, width, height };
+  if (previewStageActive && (!previewBackgroundRender || previewBackgroundRender.status !== "ready")) {
+    answerSheetCtx.fillStyle = "#000";
+    answerSheetCtx.fillRect(drawAreaRect.x, drawAreaRect.y, drawAreaRect.width, drawAreaRect.height);
+  }
+  const finalizePreviewStageFrame = () => {
+    if (!previewStageLayout) {
+      return;
+    }
+    clearLevelPreviewStageHitRegions();
+    drawLevelPreviewStageSections(answerSheetCtx, previewStageLayout, {
+      activeSection: "answers",
+      interactive: true,
+    });
+    addLevelPreviewBackgroundTargetHitRegions(previewBackgroundRender ? previewBackgroundRender.targetRects : []);
+  };
 
   const level = getAnswerSheetEditorLevel();
   const answerSheet = level ? getAnswerSheetForLevel(level) : createEmptyAnswerSheet();
   const answerSheetFontFamily = normalizeAnswerSheetFontFamily(answerSheet.fontFamily);
   const answerSheetFontWeight = normalizeAnswerSheetFontWeight(answerSheet.fontWeight);
   const answerSheetTextColor = normalizeAnswerSheetTextColor(answerSheet.textColor);
-  const image = answerSheetEditor.image;
-  const hasUploadedImage = Boolean(answerSheet.image);
-  const hasLoadedImage = Boolean(image && image.naturalWidth);
-  if (hasUploadedImage && !hasLoadedImage) {
-    elements.answerSheetCanvas.style.cursor = "default";
-    drawEmptyAnswerSheetCanvas(
-      "Loading answer sheet image...",
-      width,
-      height,
-      useBlackTestBackground || useDarkGridTheme
-    );
-    syncAnswerSheetInlineTokenEditorLayout();
-    return;
-  }
-
-  const sheetDimensions = hasLoadedImage
-    ? { width: image.naturalWidth, height: image.naturalHeight }
-    : getAnswerSheetSheetDimensions(answerSheet);
+  const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
 
   const viewPadding = answerSheetEditor.previewOnly ? 0 : ANSWER_SHEET_VIEW_PADDING;
-  const availableWidth = Math.max(1, width - viewPadding * 2);
-  const availableHeight = Math.max(1, height - viewPadding * 2);
+  const availableWidth = Math.max(1, drawAreaRect.width - viewPadding * 2);
+  const availableHeight = Math.max(1, drawAreaRect.height - viewPadding * 2);
   const fitScale = Math.min(availableWidth / sheetDimensions.width, availableHeight / sheetDimensions.height);
   const scale = fitScale * answerSheetEditor.zoom;
   const drawWidth = sheetDimensions.width * scale;
   const drawHeight = sheetDimensions.height * scale;
-  const centeredX = (width - drawWidth) / 2;
-  const centeredY = (height - drawHeight) / 2;
-  const clampedPan = clampAnswerSheetPanOffsets(answerSheetEditor.panX, answerSheetEditor.panY, drawWidth, drawHeight, width, height);
+  const centeredX = drawAreaRect.x + (drawAreaRect.width - drawWidth) / 2;
+  const centeredY = drawAreaRect.y + (drawAreaRect.height - drawHeight) / 2;
+  const clampedPan = clampAnswerSheetPanOffsets(
+    answerSheetEditor.panX,
+    answerSheetEditor.panY,
+    drawWidth,
+    drawHeight,
+    drawAreaRect.width,
+    drawAreaRect.height
+  );
   answerSheetEditor.panX = clampedPan.x;
   answerSheetEditor.panY = clampedPan.y;
   const drawX = centeredX + answerSheetEditor.panX;
@@ -5590,17 +6462,15 @@ function drawAnswerSheetCanvas() {
     fitScale,
     imageWidth: sheetDimensions.width,
     imageHeight: sheetDimensions.height,
-    canvasWidth: width,
-    canvasHeight: height,
+    canvasWidth: drawAreaRect.width,
+    canvasHeight: drawAreaRect.height,
+    canvasOffsetX: drawAreaRect.x,
+    canvasOffsetY: drawAreaRect.y,
   };
   updateAnswerSheetZoomLabel();
 
-  if (hasLoadedImage) {
-    answerSheetCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
-  } else {
-    answerSheetCtx.fillStyle = useBlackTestBackground ? "#000" : useDarkGridTheme ? "#000" : "#fffdf7";
-    answerSheetCtx.fillRect(drawX, drawY, drawWidth, drawHeight);
-  }
+  answerSheetCtx.fillStyle = useBlackTestBackground ? "#000" : useDarkGridTheme ? "#000" : "#fffdf7";
+  answerSheetCtx.fillRect(drawX, drawY, drawWidth, drawHeight);
   if (!answerSheetEditor.testMode) {
     drawAnswerSheetDesignGrid(
       drawX,
@@ -5648,6 +6518,7 @@ function drawAnswerSheetCanvas() {
     drawAnswerSheetTestModeOverlays(answerSheet, answerSheetFontFamily, answerSheetFontWeight, answerSheetTextColor);
     drawAnswerSheetTestResultsButton();
     syncAnswerSheetInlineTokenEditorLayout();
+    finalizePreviewStageFrame();
     return;
   }
   if (answerSheetEditor.testState && typeof answerSheetEditor.testState === "object") {
@@ -5826,12 +6697,14 @@ function drawAnswerSheetCanvas() {
   if (!groupSelectRect) {
     drawAnswerSheetSelectedPlacedImageControls(singleSelection);
     syncAnswerSheetInlineTokenEditorLayout();
+    finalizePreviewStageFrame();
     return;
   }
   const groupCanvasRect = answerSheetImageRectToCanvasRect(groupSelectRect);
   if (!groupCanvasRect) {
     drawAnswerSheetSelectedPlacedImageControls(singleSelection);
     syncAnswerSheetInlineTokenEditorLayout();
+    finalizePreviewStageFrame();
     return;
   }
   answerSheetCtx.save();
@@ -5844,6 +6717,7 @@ function drawAnswerSheetCanvas() {
   answerSheetCtx.restore();
   drawAnswerSheetSelectedPlacedImageControls(singleSelection);
   syncAnswerSheetInlineTokenEditorLayout();
+  finalizePreviewStageFrame();
 }
 
 function drawAnswerSheetDesignGrid(drawX, drawY, drawWidth, drawHeight, scale, unitWidth, unitHeight, lightOnDark = false) {
@@ -6431,11 +7305,13 @@ function getAnswerSheetTokenTextMetrics(canvasRect, lineCount = 1) {
   const safeLineCount = Math.max(1, Math.round(Number(lineCount) || 1));
   const lineHeightRatio = 0.96;
   const usableHeight = Math.max(8, canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height - 1 : 8);
-  const computedSize = Math.floor(usableHeight / Math.max(1, safeLineCount * lineHeightRatio));
+  const previewTextCompensation = getAnswerSheetPreviewTextCompensationFactor();
+  const computedSize = (usableHeight / Math.max(1, safeLineCount * lineHeightRatio)) * previewTextCompensation;
   const minimumFontSize = answerSheetEditor.previewOnly ? 1 : 11;
   const maximumFontSize = Math.max(
     answerSheetEditor.previewOnly ? 1 : 13,
-    Math.round((canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height : 13) * 0.98)
+    (canvasRect && Number.isFinite(canvasRect.height) ? canvasRect.height : 13) *
+      (answerSheetEditor.previewOnly ? Math.max(1.02, previewTextCompensation) : 0.98)
   );
   const canvasFontSize = clamp(
     computedSize,
@@ -6450,6 +7326,79 @@ function getAnswerSheetTokenTextMetrics(canvasRect, lineCount = 1) {
     lineHeight,
     verticalOffset,
   };
+}
+
+function fitAnswerSheetCanvasFontSizeToWidth(
+  lines,
+  fontFamily,
+  fontWeight,
+  baseFontSize,
+  maxTextWidth,
+  minimumFontSize = 1
+) {
+  const safeMinimumFontSize = Math.max(1, Number(minimumFontSize) || 1);
+  const safeBaseFontSize = Math.max(safeMinimumFontSize, Number(baseFontSize) || safeMinimumFontSize);
+  const safeMaxTextWidth = Number(maxTextWidth);
+  const allowedMaxTextWidth =
+    Number.isFinite(safeMaxTextWidth) && safeMaxTextWidth > 0
+      ? safeMaxTextWidth * getAnswerSheetPreviewTextWidthAllowanceFactor()
+      : safeMaxTextWidth;
+  if (
+    !answerSheetCtx ||
+    !Array.isArray(lines) ||
+    !lines.length ||
+    !Number.isFinite(allowedMaxTextWidth) ||
+    allowedMaxTextWidth <= 0
+  ) {
+    return safeBaseFontSize;
+  }
+  answerSheetCtx.save();
+  answerSheetCtx.font = `${fontWeight} ${safeBaseFontSize}px ${fontFamily}`;
+  const widestLine = lines.reduce((maxWidth, line) => {
+    const measuredWidth = answerSheetCtx.measureText(String(line || "")).width;
+    return Number.isFinite(measuredWidth) ? Math.max(maxWidth, measuredWidth) : maxWidth;
+  }, 0);
+  answerSheetCtx.restore();
+  if (!Number.isFinite(widestLine) || widestLine <= 0 || widestLine <= allowedMaxTextWidth) {
+    return safeBaseFontSize;
+  }
+  return Math.max(safeMinimumFontSize, safeBaseFontSize * (allowedMaxTextWidth / widestLine));
+}
+
+function measureAnswerSheetCanvasTextBlock(lines, fontFamily, fontWeight, fontSize) {
+  const safeFontSize = Math.max(1, Number(fontSize) || 1);
+  if (!answerSheetCtx || !Array.isArray(lines) || !lines.length) {
+    return {
+      maxAscent: safeFontSize * 0.72,
+      maxDescent: safeFontSize * 0.22,
+    };
+  }
+  answerSheetCtx.save();
+  answerSheetCtx.font = `${fontWeight} ${safeFontSize}px ${fontFamily}`;
+  let maxAscent = 0;
+  let maxDescent = 0;
+  lines.forEach((line) => {
+    const metrics = answerSheetCtx.measureText(String(line || ""));
+    const ascent = Number(metrics.actualBoundingBoxAscent);
+    const descent = Number(metrics.actualBoundingBoxDescent);
+    if (Number.isFinite(ascent) && ascent > 0) {
+      maxAscent = Math.max(maxAscent, ascent);
+    }
+    if (Number.isFinite(descent) && descent > 0) {
+      maxDescent = Math.max(maxDescent, descent);
+    }
+  });
+  answerSheetCtx.restore();
+  if (maxAscent <= 0) {
+    maxAscent = safeFontSize * 0.72;
+  }
+  if (maxDescent < 0) {
+    maxDescent = 0;
+  }
+  if (maxDescent === 0) {
+    maxDescent = safeFontSize * 0.22;
+  }
+  return { maxAscent, maxDescent };
 }
 
 function ensureAnswerSheetInlineTokenInput() {
@@ -7086,6 +8035,26 @@ function syncAnswerSheetTestState(answerSheet) {
     !Number.isFinite(Number(testState.resultsButtonRect.height))
   ) {
     testState.resultsButtonRect = null;
+  }
+  if (
+    !testState.staticLayerBitmapCanvas ||
+    typeof testState.staticLayerBitmapCanvas !== "object" ||
+    !Number.isFinite(Number(testState.staticLayerBitmapCanvas.width)) ||
+    !Number.isFinite(Number(testState.staticLayerBitmapCanvas.height))
+  ) {
+    testState.staticLayerBitmapCanvas = null;
+    testState.staticLayerBitmapKey = "";
+  }
+  if (
+    !testState.interactionLayerBitmapCanvas ||
+    typeof testState.interactionLayerBitmapCanvas !== "object" ||
+    !Number.isFinite(Number(testState.interactionLayerBitmapCanvas.width)) ||
+    !Number.isFinite(Number(testState.interactionLayerBitmapCanvas.height))
+  ) {
+    testState.interactionLayerBitmapCanvas = null;
+  }
+  if (!(testState.tokenBitmapCache instanceof Map)) {
+    testState.tokenBitmapCache = new Map();
   }
   const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
   const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
@@ -7779,102 +8748,257 @@ function drawAnswerSheetTestResultHighlights(answerSheet) {
   }
 }
 
-function drawAnswerSheetTestModeOverlays(
+function createAnswerSheetBitmapCanvas(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(Number(width) || 1));
+  canvas.height = Math.max(1, Math.round(Number(height) || 1));
+  return canvas;
+}
+
+function createAnswerSheetBitmapViewport(imageWidth, imageHeight, renderScale = 1) {
+  const normalizedWidth = Math.max(1, Math.round(Number(imageWidth) || 1));
+  const normalizedHeight = Math.max(1, Math.round(Number(imageHeight) || 1));
+  const normalizedRenderScale = Math.max(0.0001, Number(renderScale) || 1);
+  const drawWidth = normalizedWidth * normalizedRenderScale;
+  const drawHeight = normalizedHeight * normalizedRenderScale;
+  return {
+    drawX: 0,
+    drawY: 0,
+    drawWidth,
+    drawHeight,
+    scale: normalizedRenderScale,
+    fitScale: normalizedRenderScale,
+    imageWidth: normalizedWidth,
+    imageHeight: normalizedHeight,
+    canvasWidth: drawWidth,
+    canvasHeight: drawHeight,
+    canvasOffsetX: 0,
+    canvasOffsetY: 0,
+  };
+}
+
+function getAnswerSheetBitmapSourceDimensions(answerSheet, options = {}) {
+  void options;
+  return getAnswerSheetSheetDimensions(answerSheet);
+}
+
+function getAnswerSheetBitmapCanonicalRenderScale(sourceWidth, sourceHeight) {
+  const safeWidth = Math.max(1, Number(sourceWidth) || 1);
+  const safeHeight = Math.max(1, Number(sourceHeight) || 1);
+  const scaleByWidth = ANSWER_SHEET_CANONICAL_BITMAP_MAX_WIDTH / safeWidth;
+  const scaleByHeight = ANSWER_SHEET_CANONICAL_BITMAP_MAX_HEIGHT / safeHeight;
+  const canonicalScale = Math.min(scaleByWidth, scaleByHeight);
+  if (!Number.isFinite(canonicalScale) || canonicalScale <= 0) {
+    return 1;
+  }
+  return canonicalScale;
+}
+
+function getAnswerSheetBitmapRenderInfo(answerSheet, options = {}) {
+  const sourceDimensions = getAnswerSheetBitmapSourceDimensions(answerSheet, options);
+  const sourceWidth = Math.max(1, Math.round(Number(sourceDimensions.width) || 1));
+  const sourceHeight = Math.max(1, Math.round(Number(sourceDimensions.height) || 1));
+  const requestedRenderScale = Number(options && options.renderScale);
+  const renderScale =
+    Number.isFinite(requestedRenderScale) && requestedRenderScale > 0
+      ? Math.max(0.0001, requestedRenderScale)
+      : getAnswerSheetBitmapCanonicalRenderScale(sourceWidth, sourceHeight);
+  const bitmapWidth = Math.max(1, Math.round(sourceWidth * renderScale));
+  const bitmapHeight = Math.max(1, Math.round(sourceHeight * renderScale));
+  const exactScale = Math.max(0.0001, Math.min(bitmapWidth / sourceWidth, bitmapHeight / sourceHeight));
+  return {
+    sourceWidth,
+    sourceHeight,
+    renderScale: exactScale,
+    bitmapWidth: Math.max(1, Math.round(sourceWidth * exactScale)),
+    bitmapHeight: Math.max(1, Math.round(sourceHeight * exactScale)),
+  };
+}
+
+function withAnswerSheetBitmapRenderTarget(targetContext, imageWidth, imageHeight, renderScale = 1, callback) {
+  if (!targetContext || typeof callback !== "function") {
+    return null;
+  }
+  const previousContext = answerSheetCtx;
+  const previousViewport = answerSheetEditor.viewport;
+  const previousPreviewOnly = answerSheetEditor.previewOnly;
+  answerSheetCtx = targetContext;
+  answerSheetEditor.viewport = createAnswerSheetBitmapViewport(imageWidth, imageHeight, renderScale);
+  // Bitmap generation always happens in native image space so text and strokes
+  // are rasterized once, then scaled uniformly as a bitmap.
+  answerSheetEditor.previewOnly = false;
+  try {
+    return callback();
+  } finally {
+    answerSheetEditor.previewOnly = previousPreviewOnly;
+    answerSheetEditor.viewport = previousViewport;
+    answerSheetCtx = previousContext;
+  }
+}
+
+function drawAnswerSheetBitmapToViewport(bitmapCanvas) {
+  const viewport = answerSheetEditor.viewport;
+  if (!bitmapCanvas || !viewport || !answerSheetCtx) {
+    return;
+  }
+  answerSheetCtx.save();
+  answerSheetCtx.imageSmoothingEnabled = true;
+  answerSheetCtx.imageSmoothingQuality = "high";
+  answerSheetCtx.drawImage(
+    bitmapCanvas,
+    viewport.drawX,
+    viewport.drawY,
+    viewport.drawWidth,
+    viewport.drawHeight
+  );
+  answerSheetCtx.restore();
+}
+
+function drawAnswerSheetBitmapAtImageRect(bitmapCanvas, imageRect) {
+  if (!bitmapCanvas || !answerSheetCtx) {
+    return;
+  }
+  const normalizedImageRect = normalizeAnswerSheetRect(imageRect);
+  const targetCanvasRect = answerSheetImageRectToCanvasRect(normalizedImageRect);
+  if (!normalizedImageRect || !targetCanvasRect) {
+    return;
+  }
+  answerSheetCtx.save();
+  answerSheetCtx.imageSmoothingEnabled = true;
+  answerSheetCtx.imageSmoothingQuality = "high";
+  answerSheetCtx.drawImage(
+    bitmapCanvas,
+    targetCanvasRect.x,
+    targetCanvasRect.y,
+    targetCanvasRect.width,
+    targetCanvasRect.height
+  );
+  answerSheetCtx.restore();
+}
+
+function serializeAnswerSheetBitmapRect(rect) {
+  const normalizedRect = normalizeAnswerSheetRect(rect);
+  if (!normalizedRect) {
+    return null;
+  }
+  return {
+    x: normalizedRect.x,
+    y: normalizedRect.y,
+    width: normalizedRect.width,
+    height: normalizedRect.height,
+  };
+}
+
+function getAnswerSheetTestStaticLayerBitmapKey(
   answerSheet,
   answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
   answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
-  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  options = {}
+) {
+  const renderInfo =
+    options && options.renderInfo ? options.renderInfo : getAnswerSheetBitmapRenderInfo(answerSheet, options);
+  const slots = Array.isArray(answerSheet && answerSheet.slots) ? answerSheet.slots : [];
+  const labels = Array.isArray(answerSheet && answerSheet.labels) ? answerSheet.labels : [];
+  const groupBoxes = Array.isArray(answerSheet && answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+  const checkboxes = Array.isArray(answerSheet && answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  return JSON.stringify({
+    sourceWidth: renderInfo.sourceWidth,
+    sourceHeight: renderInfo.sourceHeight,
+    bitmapWidth: renderInfo.bitmapWidth,
+    bitmapHeight: renderInfo.bitmapHeight,
+    renderScale: Number(renderInfo.renderScale.toFixed(4)),
+    fontFamily: normalizeAnswerSheetFontFamily(answerSheetFontFamily),
+    fontWeight: normalizeAnswerSheetFontWeight(answerSheetFontWeight),
+    textColor: normalizeAnswerSheetTextColor(answerSheetTextColor),
+    slotSignature: slots.map((slot) => ({
+      id: String(slot && slot.id ? slot.id : ""),
+      rect: serializeAnswerSheetBitmapRect(slot && slot.rect),
+      textColor: normalizeAnswerSheetTextColor((slot && slot.textColor) || ANSWER_SHEET_TEST_SLOT_OUTLINE_DEFAULT_COLOR),
+      textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(slot),
+      textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(slot),
+    })),
+    labelSignature: labels.map((label) => ({
+      id: String(label && label.id ? label.id : ""),
+      rect: serializeAnswerSheetBitmapRect(label && label.rect),
+      text: normalizeAnswerSheetItemText((label && label.text) || "", ""),
+      textAlign: normalizeAnswerSheetTextAlign((label && label.textAlign) || ANSWER_SHEET_TEXT_DEFAULT_ALIGN),
+      textColor: normalizeAnswerSheetTextColor((label && label.textColor) || answerSheetTextColor),
+      textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(label),
+      textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(label),
+    })),
+    groupBoxSignature: groupBoxes.map((groupBox) => ({
+      id: String(groupBox && groupBox.id ? groupBox.id : ""),
+      rect: serializeAnswerSheetBitmapRect(groupBox && groupBox.rect),
+      text: normalizeAnswerSheetItemText((groupBox && groupBox.text) || "", ""),
+      fontSize:
+        Number.isFinite(Number(groupBox && groupBox.fontSize)) && Number(groupBox.fontSize) > 0
+          ? normalizeAnswerSheetFontSize(groupBox.fontSize)
+          : null,
+      textAlign: normalizeAnswerSheetTextAlign((groupBox && groupBox.textAlign) || ANSWER_SHEET_TEXT_DEFAULT_ALIGN),
+      textColor: normalizeAnswerSheetTextColor((groupBox && groupBox.textColor) || answerSheetTextColor),
+      textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(groupBox),
+      textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(groupBox),
+    })),
+    checkboxSignature: checkboxes.map((checkbox) => ({
+      id: String(checkbox && checkbox.id ? checkbox.id : ""),
+      rect: serializeAnswerSheetBitmapRect(checkbox && checkbox.rect),
+      textColor: normalizeAnswerSheetCheckboxOutlineColor((checkbox && checkbox.textColor) || ""),
+      textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(checkbox),
+      textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(checkbox),
+    })),
+  });
+}
+
+function getOrBuildAnswerSheetTestStaticLayerBitmap(
+  answerSheet,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  options = {}
 ) {
   syncAnswerSheetTestState(answerSheet);
   const testState = answerSheetEditor.testState;
-  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
-  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
-  const checkedCheckboxIdSet = new Set(normalizeInterfaceImageIdArray(testState.checkedCheckboxIds));
-  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
-  const labels = Array.isArray(answerSheet.labels) ? answerSheet.labels : [];
-  const groupBoxes = Array.isArray(answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
-  const reusableTokenIdSet = getAnswerSheetReusableTokenIdSet(answerSheet);
-  const tokenById = new Map(tokens.map((token) => [token.id, token]));
-  const slotToTokenEntries = Object.entries(testState.slotToToken || {}).filter(([slotId, tokenId]) => {
-    return Boolean(getAnswerSheetSlotById(answerSheet, slotId) && tokenById.has(tokenId));
-  });
-  const resultStatusMaps = testState.showResults
-    ? getAnswerSheetTestResultStatusMaps(answerSheet)
-    : { slotStatusById: {}, checkboxStatusById: {} };
-  const slotStatusById = resultStatusMaps.slotStatusById;
-  const checkboxStatusById = resultStatusMaps.checkboxStatusById;
-  const hoveredSlotId = testState.draggingTokenId ? String(testState.hoveredSlotId || "") : "";
-  const hoveredTokenId = testState.draggingTokenId ? "" : String(testState.hoveredTokenId || "");
-  const hoveredCheckboxId = testState.draggingTokenId ? "" : String(testState.hoveredCheckboxId || "");
-  const image = answerSheetEditor.image;
-  const hasImage = Boolean(image && image.naturalWidth);
+  const renderInfo = getAnswerSheetBitmapRenderInfo(answerSheet, options);
+  const staticLayerKey = getAnswerSheetTestStaticLayerBitmapKey(
+    answerSheet,
+    answerSheetFontFamily,
+    answerSheetFontWeight,
+    answerSheetTextColor,
+    { ...options, renderInfo }
+  );
+  if (
+    testState.staticLayerBitmapCanvas &&
+    testState.staticLayerBitmapKey === staticLayerKey &&
+    testState.staticLayerBitmapCanvas.width === renderInfo.bitmapWidth &&
+    testState.staticLayerBitmapCanvas.height === renderInfo.bitmapHeight
+  ) {
+    return testState.staticLayerBitmapCanvas;
+  }
 
-  if (!hasImage) {
+  const staticLayerCanvas = createAnswerSheetBitmapCanvas(renderInfo.bitmapWidth, renderInfo.bitmapHeight);
+  const staticLayerContext = staticLayerCanvas.getContext("2d");
+  if (!staticLayerContext) {
+    testState.staticLayerBitmapCanvas = null;
+    testState.staticLayerBitmapKey = "";
+    return null;
+  }
+
+  staticLayerContext.clearRect(0, 0, staticLayerCanvas.width, staticLayerCanvas.height);
+  withAnswerSheetBitmapRenderTarget(
+    staticLayerContext,
+    renderInfo.sourceWidth,
+    renderInfo.sourceHeight,
+    renderInfo.renderScale,
+    () => {
+    const slots = Array.isArray(answerSheet && answerSheet.slots) ? answerSheet.slots : [];
+    const labels = Array.isArray(answerSheet && answerSheet.labels) ? answerSheet.labels : [];
+    const checkboxes = Array.isArray(answerSheet && answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+    const groupBoxes = Array.isArray(answerSheet && answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
+
     slots.forEach((slot) => {
-      drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect, {
-        hoverHighlight: hoveredSlotId === slot.id,
-      });
+      drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect);
     });
-    tokens.forEach((token) => {
-      const tokenReusable = reusableTokenIdSet.has(token.id);
-      const targetRect = tokenReusable
-        ? cloneAnswerSheetRect(token.rect)
-        : cloneAnswerSheetRect(testState.tokenRects[token.id]) || cloneAnswerSheetRect(token.rect);
-      if (!targetRect) {
-        return;
-      }
-      const slotIdForToken = tokenReusable ? "" : String(testState.tokenToSlot[token.id] || "");
-      const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slotIdForToken]);
-      drawAnswerSheetTestTokenRectAtImageRect(token, targetRect, answerSheetTextColor, {
-        hoverHighlight: hoveredTokenId === token.id,
-        resultColor,
-      });
-      drawAnswerSheetTestTokenTextAtImageRect(
-        token,
-        targetRect,
-        answerSheetFontFamily,
-        answerSheetFontWeight,
-        answerSheetTextColor,
-        { resultColor }
-      );
-    });
-    slotToTokenEntries.forEach(([slotId, tokenId]) => {
-      if (!reusableTokenIdSet.has(tokenId)) {
-        return;
-      }
-      const slot = getAnswerSheetSlotById(answerSheet, slotId);
-      const token = tokenById.get(tokenId);
-      if (!slot || !token) {
-        return;
-      }
-      const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slot.id]);
-      drawAnswerSheetTestTokenRectAtImageRect(token, slot.rect, answerSheetTextColor, {
-        hoverHighlight: hoveredTokenId === token.id,
-        resultColor,
-      });
-      drawAnswerSheetTestTokenTextAtImageRect(
-        token,
-        slot.rect,
-        answerSheetFontFamily,
-        answerSheetFontWeight,
-        answerSheetTextColor,
-        { resultColor }
-      );
-    });
-    if (testState.draggingTokenId && testState.draggingTokenReusable) {
-      const draggingToken = tokenById.get(testState.draggingTokenId) || null;
-      const dragRect = cloneAnswerSheetRect(testState.dragRect);
-      if (draggingToken && dragRect) {
-        drawAnswerSheetTestTokenRectAtImageRect(draggingToken, dragRect, answerSheetTextColor);
-        drawAnswerSheetTestTokenTextAtImageRect(
-          draggingToken,
-          dragRect,
-          answerSheetFontFamily,
-          answerSheetFontWeight,
-          answerSheetTextColor
-        );
-      }
-    }
     labels.forEach((label) => {
       drawAnswerSheetItemTextAtImageRect(
         label,
@@ -7885,11 +9009,7 @@ function drawAnswerSheetTestModeOverlays(
       );
     });
     checkboxes.forEach((checkbox, index) => {
-      const resultColor = getAnswerSheetTestResultColorForStatus(checkboxStatusById[checkbox.id]);
-      drawAnswerSheetCheckboxRect(checkbox, index, false, false, checkedCheckboxIdSet.has(checkbox.id), {
-        hoverHighlight: hoveredCheckboxId === checkbox.id,
-        resultColor,
-      });
+      drawAnswerSheetCheckboxRect(checkbox, index, false, false, false);
     });
     groupBoxes.forEach((groupBox, index) => {
       drawAnswerSheetGroupBoxRect(
@@ -7904,53 +9024,241 @@ function drawAnswerSheetTestModeOverlays(
         false
       );
     });
-    return;
-  }
-
-  answerSheetCtx.save();
-  answerSheetCtx.fillStyle = "#000";
-  for (const token of tokens) {
-    const sourceRect = normalizeAnswerSheetRect(token.rect);
-    const sourceCanvasRect = answerSheetImageRectToCanvasRect(sourceRect);
-    if (!sourceRect || !sourceCanvasRect) {
-      continue;
     }
-    answerSheetCtx.fillRect(sourceCanvasRect.x, sourceCanvasRect.y, sourceCanvasRect.width, sourceCanvasRect.height);
-  }
-  answerSheetCtx.restore();
-  slots.forEach((slot) => {
-    drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect, {
-      hoverHighlight: hoveredSlotId === slot.id,
-    });
-  });
+  );
 
-  const drawImageTokenAtRect = (token, targetRect, options = {}) => {
-    const sourceRect = normalizeAnswerSheetRect(token.rect);
+  testState.staticLayerBitmapCanvas = staticLayerCanvas;
+  testState.staticLayerBitmapKey = staticLayerKey;
+  return staticLayerCanvas;
+}
+
+function getAnswerSheetTestTokenBitmapKey(
+  answerSheet,
+  token,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  options = {}
+) {
+  const normalizedResultColor =
+    options && typeof options.resultColor === "string" && options.resultColor.trim()
+      ? normalizeAnswerSheetTextColor(options.resultColor)
+      : "";
+  return JSON.stringify({
+    tokenId: String(token && token.id ? token.id : ""),
+    sourceRect: serializeAnswerSheetBitmapRect(token && token.rect),
+    tokenText: normalizeAnswerSheetItemText((token && token.text) || "", ""),
+    tokenTextAlign: normalizeAnswerSheetTextAlign((token && token.textAlign) || ANSWER_SHEET_TEXT_DEFAULT_ALIGN),
+    tokenTextColor: normalizeAnswerSheetTextColor(
+      (token && token.textColor) || answerSheetTextColor || ANSWER_SHEET_TEXT_DEFAULT_COLOR
+    ),
+    tokenTextGlowRadius: getEffectiveAnswerSheetTextGlowRadius(token),
+    tokenTextGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(token),
+    fontFamily: normalizeAnswerSheetFontFamily(answerSheetFontFamily),
+    fontWeight: normalizeAnswerSheetFontWeight(answerSheetFontWeight),
+    answerSheetTextColor: normalizeAnswerSheetTextColor(answerSheetTextColor),
+    renderScale: Number((Math.max(0.0001, Number(options && options.renderScale) || 1)).toFixed(4)),
+    hoverHighlight: Boolean(options && options.hoverHighlight),
+    resultColor: normalizedResultColor,
+  });
+}
+
+function getOrBuildAnswerSheetTestTokenBitmap(
+  answerSheet,
+  token,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR,
+  options = {}
+) {
+  if (!token || typeof token !== "object") {
+    return null;
+  }
+  const sourceRect = normalizeAnswerSheetRect(token.rect);
+  if (!sourceRect) {
+    return null;
+  }
+  syncAnswerSheetTestState(answerSheet);
+  const testState = answerSheetEditor.testState;
+  if (!(testState.tokenBitmapCache instanceof Map)) {
+    testState.tokenBitmapCache = new Map();
+  }
+  const cacheKey = getAnswerSheetTestTokenBitmapKey(
+    answerSheet,
+    token,
+    answerSheetFontFamily,
+    answerSheetFontWeight,
+    answerSheetTextColor,
+    options
+  );
+  const cachedBitmap = testState.tokenBitmapCache.get(cacheKey);
+  if (cachedBitmap) {
+    return cachedBitmap;
+  }
+
+  const requestedRenderScale = Number(options && options.renderScale);
+  const tokenRenderScale = Math.max(0.0001, Number.isFinite(requestedRenderScale) ? requestedRenderScale : 1);
+  const tokenBitmapCanvas = createAnswerSheetBitmapCanvas(
+    sourceRect.width * tokenRenderScale,
+    sourceRect.height * tokenRenderScale
+  );
+  const tokenBitmapContext = tokenBitmapCanvas.getContext("2d");
+  if (!tokenBitmapContext) {
+    return null;
+  }
+
+  tokenBitmapContext.clearRect(0, 0, tokenBitmapCanvas.width, tokenBitmapCanvas.height);
+  withAnswerSheetBitmapRenderTarget(
+    tokenBitmapContext,
+    sourceRect.width,
+    sourceRect.height,
+    tokenRenderScale,
+    () => {
+      const localRect = {
+        x: 0,
+        y: 0,
+        width: sourceRect.width,
+        height: sourceRect.height,
+      };
+      drawAnswerSheetTestTokenRectAtImageRect(token, localRect, answerSheetTextColor, options);
+      drawAnswerSheetTestTokenTextAtImageRect(
+        token,
+        localRect,
+        answerSheetFontFamily,
+        answerSheetFontWeight,
+        answerSheetTextColor,
+        options
+      );
+    }
+  );
+
+  if (testState.tokenBitmapCache.size >= 480) {
+    testState.tokenBitmapCache.clear();
+  }
+  testState.tokenBitmapCache.set(cacheKey, tokenBitmapCanvas);
+  return tokenBitmapCanvas;
+}
+
+function renderAnswerSheetTestInteractionLayerBitmap(answerSheet, options = {}) {
+  syncAnswerSheetTestState(answerSheet);
+  const testState = answerSheetEditor.testState;
+  const renderInfo = getAnswerSheetBitmapRenderInfo(answerSheet, options);
+  if (
+    !testState.interactionLayerBitmapCanvas ||
+    testState.interactionLayerBitmapCanvas.width !== renderInfo.bitmapWidth ||
+    testState.interactionLayerBitmapCanvas.height !== renderInfo.bitmapHeight
+  ) {
+    testState.interactionLayerBitmapCanvas = createAnswerSheetBitmapCanvas(
+      renderInfo.bitmapWidth,
+      renderInfo.bitmapHeight
+    );
+  }
+  const interactionCanvas = testState.interactionLayerBitmapCanvas;
+  const interactionContext = interactionCanvas.getContext("2d");
+  if (!interactionContext) {
+    return null;
+  }
+
+  const hoveredSlotId = String(options && options.hoveredSlotId ? options.hoveredSlotId : "");
+  const hoveredCheckboxId = String(options && options.hoveredCheckboxId ? options.hoveredCheckboxId : "");
+  const checkedCheckboxIdSet =
+    options && options.checkedCheckboxIdSet instanceof Set ? options.checkedCheckboxIdSet : new Set();
+  const checkboxStatusById =
+    options && options.checkboxStatusById && typeof options.checkboxStatusById === "object"
+      ? options.checkboxStatusById
+      : {};
+
+  let drewSomething = false;
+  interactionContext.clearRect(0, 0, interactionCanvas.width, interactionCanvas.height);
+  withAnswerSheetBitmapRenderTarget(
+    interactionContext,
+    renderInfo.sourceWidth,
+    renderInfo.sourceHeight,
+    renderInfo.renderScale,
+    () => {
+    if (hoveredSlotId) {
+      const hoveredSlot = getAnswerSheetSlotById(answerSheet, hoveredSlotId);
+      if (hoveredSlot) {
+        drawAnswerSheetTestSlotRectAtImageRect(hoveredSlot, hoveredSlot.rect, { hoverHighlight: true });
+        drewSomething = true;
+      }
+    }
+    const checkboxes = Array.isArray(answerSheet && answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+    checkboxes.forEach((checkbox, index) => {
+      const resultColor = getAnswerSheetTestResultColorForStatus(checkboxStatusById[checkbox.id]);
+      const isChecked = checkedCheckboxIdSet.has(checkbox.id);
+      const isHovered = hoveredCheckboxId === checkbox.id;
+      if (!resultColor && !isChecked && !isHovered) {
+        return;
+      }
+      drawAnswerSheetCheckboxRect(checkbox, index, false, false, isChecked, {
+        hoverHighlight: isHovered,
+        resultColor,
+      });
+      drewSomething = true;
+    });
+    }
+  );
+  return drewSomething ? interactionCanvas : null;
+}
+
+function drawAnswerSheetTestModeOverlays(
+  answerSheet,
+  answerSheetFontFamily = ANSWER_SHEET_TEXT_DEFAULT_FAMILY,
+  answerSheetFontWeight = ANSWER_SHEET_TEXT_DEFAULT_WEIGHT,
+  answerSheetTextColor = ANSWER_SHEET_TEXT_DEFAULT_COLOR
+) {
+  syncAnswerSheetTestState(answerSheet);
+  const testState = answerSheetEditor.testState;
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  const checkedCheckboxIdSet = new Set(normalizeInterfaceImageIdArray(testState.checkedCheckboxIds));
+  const reusableTokenIdSet = getAnswerSheetReusableTokenIdSet(answerSheet);
+  const tokenById = new Map(tokens.map((token) => [token.id, token]));
+  const slotToTokenEntries = Object.entries(testState.slotToToken || {}).filter(([slotId, tokenId]) => {
+    return Boolean(getAnswerSheetSlotById(answerSheet, slotId) && tokenById.has(tokenId));
+  });
+  const resultStatusMaps = testState.showResults
+    ? getAnswerSheetTestResultStatusMaps(answerSheet)
+    : { slotStatusById: {}, checkboxStatusById: {} };
+  const slotStatusById = resultStatusMaps.slotStatusById;
+  const checkboxStatusById = resultStatusMaps.checkboxStatusById;
+  const hoveredSlotId = testState.draggingTokenId ? String(testState.hoveredSlotId || "") : "";
+  const hoveredTokenId = testState.draggingTokenId ? "" : String(testState.hoveredTokenId || "");
+  const hoveredCheckboxId = testState.draggingTokenId ? "" : String(testState.hoveredCheckboxId || "");
+  const renderInfo = getAnswerSheetBitmapRenderInfo(answerSheet);
+  const staticLayerBitmap = getOrBuildAnswerSheetTestStaticLayerBitmap(
+    answerSheet,
+    answerSheetFontFamily,
+    answerSheetFontWeight,
+    answerSheetTextColor,
+    { renderScale: renderInfo.renderScale }
+  );
+  drawAnswerSheetBitmapToViewport(staticLayerBitmap);
+
+  const hoveredSlotLayerBitmap = renderAnswerSheetTestInteractionLayerBitmap(answerSheet, {
+    hoveredSlotId,
+    renderScale: renderInfo.renderScale,
+  });
+  drawAnswerSheetBitmapToViewport(hoveredSlotLayerBitmap);
+
+  const drawTokenBitmapAtRect = (token, targetRect, options = {}) => {
     const normalizedTargetRect = normalizeAnswerSheetRect(targetRect);
-    const targetCanvasRect = answerSheetImageRectToCanvasRect(normalizedTargetRect);
-    if (!sourceRect || !normalizedTargetRect || !targetCanvasRect) {
+    if (!normalizedTargetRect) {
       return;
     }
-    answerSheetCtx.drawImage(
-      image,
-      sourceRect.x,
-      sourceRect.y,
-      sourceRect.width,
-      sourceRect.height,
-      targetCanvasRect.x,
-      targetCanvasRect.y,
-      targetCanvasRect.width,
-      targetCanvasRect.height
-    );
-    drawAnswerSheetTestTokenRectAtImageRect(token, normalizedTargetRect, answerSheetTextColor, options);
-    drawAnswerSheetTestTokenTextAtCanvasRect(
+    const tokenBitmap = getOrBuildAnswerSheetTestTokenBitmap(
+      answerSheet,
       token,
-      targetCanvasRect,
       answerSheetFontFamily,
       answerSheetFontWeight,
       answerSheetTextColor,
-      options
+      {
+        renderScale: renderInfo.renderScale,
+        hoverHighlight: Boolean(options.hoverHighlight),
+        resultColor: options.resultColor || "",
+      }
     );
+    drawAnswerSheetBitmapAtImageRect(tokenBitmap, normalizedTargetRect);
   };
 
   for (const token of tokens) {
@@ -7960,7 +9268,7 @@ function drawAnswerSheetTestModeOverlays(
       : cloneAnswerSheetRect(testState.tokenRects[token.id]) || cloneAnswerSheetRect(token.rect);
     const slotIdForToken = tokenReusable ? "" : String(testState.tokenToSlot[token.id] || "");
     const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slotIdForToken]);
-    drawImageTokenAtRect(token, targetRect, {
+    drawTokenBitmapAtRect(token, targetRect, {
       hoverHighlight: hoveredTokenId === token.id,
       resultColor,
     });
@@ -7975,7 +9283,7 @@ function drawAnswerSheetTestModeOverlays(
       return;
     }
     const resultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[slot.id]);
-    drawImageTokenAtRect(token, slot.rect, {
+    drawTokenBitmapAtRect(token, slot.rect, {
       hoverHighlight: hoveredTokenId === token.id,
       resultColor,
     });
@@ -7984,38 +9292,17 @@ function drawAnswerSheetTestModeOverlays(
     const draggingToken = tokenById.get(testState.draggingTokenId) || null;
     const draggingRect = cloneAnswerSheetRect(testState.dragRect);
     if (draggingToken && draggingRect) {
-      drawImageTokenAtRect(draggingToken, draggingRect);
+      drawTokenBitmapAtRect(draggingToken, draggingRect);
     }
   }
-  labels.forEach((label) => {
-    drawAnswerSheetItemTextAtImageRect(
-      label,
-      label.rect,
-      answerSheetFontFamily,
-      answerSheetFontWeight,
-      answerSheetTextColor
-    );
+
+  const checkboxLayerBitmap = renderAnswerSheetTestInteractionLayerBitmap(answerSheet, {
+    hoveredCheckboxId,
+    checkedCheckboxIdSet,
+    checkboxStatusById,
+    renderScale: renderInfo.renderScale,
   });
-  checkboxes.forEach((checkbox, index) => {
-    const resultColor = getAnswerSheetTestResultColorForStatus(checkboxStatusById[checkbox.id]);
-    drawAnswerSheetCheckboxRect(checkbox, index, false, false, checkedCheckboxIdSet.has(checkbox.id), {
-      hoverHighlight: hoveredCheckboxId === checkbox.id,
-      resultColor,
-    });
-  });
-  groupBoxes.forEach((groupBox, index) => {
-    drawAnswerSheetGroupBoxRect(
-      groupBox,
-      index,
-      false,
-      false,
-      false,
-      answerSheetFontFamily,
-      answerSheetFontWeight,
-      answerSheetTextColor,
-      false
-    );
-  });
+  drawAnswerSheetBitmapToViewport(checkboxLayerBitmap);
 }
 
 function toggleAnswerSheetTestMode() {
@@ -8221,24 +9508,43 @@ function drawAnswerSheetItemText(
   if (!lines.length) {
     return;
   }
-  const metrics = getAnswerSheetTokenTextMetrics(canvasRect, lines.length);
-  const canvasFontSize = metrics.canvasFontSize;
-  const lineHeight = metrics.lineHeight;
-  const totalHeight = lineHeight * lines.length;
-  const centerY = canvasRect.y + canvasRect.height / 2;
-  const verticalOffset = metrics.verticalOffset;
-  const textPaddingX = 5;
+  const textPaddingX = answerSheetEditor.previewOnly ? scaleAnswerSheetCanvasValue(5, { min: 0.8 }) : 5;
+  const clipInset = answerSheetEditor.previewOnly ? scaleAnswerSheetCanvasValue(1, { min: 0.15 }) : 1;
   const x = useLeftAlign
     ? canvasRect.x + textPaddingX
     : useRightAlign
     ? canvasRect.x + canvasRect.width - textPaddingX
     : canvasRect.x + canvasRect.width / 2;
   const maxTextWidth =
-    useLeftAlign || useRightAlign ? Math.max(8, canvasRect.width - textPaddingX * 2) : Math.max(8, canvasRect.width - 2);
+    useLeftAlign || useRightAlign
+      ? Math.max(8, canvasRect.width - textPaddingX * 2)
+      : Math.max(8, canvasRect.width - clipInset * 2);
+  const metrics = getAnswerSheetTokenTextMetrics(canvasRect, lines.length);
+  const canvasFontSize = fitAnswerSheetCanvasFontSizeToWidth(
+    lines,
+    fontFamily,
+    fontWeight,
+    metrics.canvasFontSize,
+    maxTextWidth,
+    answerSheetEditor.previewOnly ? 1 : ANSWER_SHEET_TEXT_MIN_SIZE
+  );
+  const lineHeight = canvasFontSize * metrics.lineHeightRatio;
+  const centerY = canvasRect.y + canvasRect.height / 2;
+  const verticalOffset = Math.max(answerSheetEditor.previewOnly ? 0 : 1, canvasFontSize * 0.08);
+  const textBlockMetrics = measureAnswerSheetCanvasTextBlock(lines, fontFamily, fontWeight, canvasFontSize);
+  const previewBaselineStartY =
+    centerY - (textBlockMetrics.maxAscent + textBlockMetrics.maxDescent + lineHeight * (lines.length - 1)) / 2 +
+    textBlockMetrics.maxAscent;
+  const totalHeight = lineHeight * lines.length;
 
   answerSheetCtx.save();
   answerSheetCtx.beginPath();
-  answerSheetCtx.rect(canvasRect.x + 1, canvasRect.y + 1, Math.max(1, canvasRect.width - 2), Math.max(1, canvasRect.height - 2));
+  answerSheetCtx.rect(
+    canvasRect.x + clipInset,
+    canvasRect.y + clipInset,
+    Math.max(1, canvasRect.width - clipInset * 2),
+    Math.max(1, canvasRect.height - clipInset * 2)
+  );
   answerSheetCtx.clip();
   answerSheetCtx.font = `${fontWeight} ${canvasFontSize}px ${fontFamily}`;
   answerSheetCtx.fillStyle = textColor;
@@ -8249,10 +9555,12 @@ function drawAnswerSheetItemText(
     answerSheetCtx.shadowOffsetY = 0;
   }
   answerSheetCtx.textAlign = useLeftAlign ? "left" : useRightAlign ? "right" : "center";
-  answerSheetCtx.textBaseline = "middle";
+  answerSheetCtx.textBaseline = answerSheetEditor.previewOnly ? "alphabetic" : "middle";
   lines.forEach((line, index) => {
-    const y = centerY - totalHeight / 2 + lineHeight * index + lineHeight / 2 - verticalOffset;
-    answerSheetCtx.fillText(line, x, y, maxTextWidth);
+    const y = answerSheetEditor.previewOnly
+      ? previewBaselineStartY + lineHeight * index
+      : centerY - totalHeight / 2 + lineHeight * index + lineHeight / 2 - verticalOffset;
+    answerSheetCtx.fillText(line, x, y);
   });
   answerSheetCtx.restore();
 }
@@ -8524,23 +9832,26 @@ function drawAnswerSheetTestTokenRectAtImageRect(
 }
 
 function getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect) {
+  const previewTextCompensation = getAnswerSheetPreviewTextCompensationFactor();
   const automaticFontSize = clamp(
-    Math.round(canvasRect.height * 0.17),
+    canvasRect.height * 0.17 * previewTextCompensation,
     answerSheetEditor.previewOnly ? 1 : 11,
     answerSheetEditor.previewOnly ? 320 : 28
   );
   const viewport = answerSheetEditor.viewport;
+  const useRelativeSizing = answerSheetEditor.previewOnly || answerSheetEditor.testMode;
   const explicitFontSize = Number(groupBox && groupBox.fontSize);
   if (Number.isFinite(explicitFontSize) && explicitFontSize > 0) {
     const normalizedFontSize = normalizeAnswerSheetFontSize(explicitFontSize);
-    if (answerSheetEditor.previewOnly) {
+    if (useRelativeSizing) {
       const sizeRatio = normalizedFontSize / ANSWER_SHEET_TEXT_DEFAULT_SIZE;
-      const referenceTextSize = getAnswerSheetPreviewReferenceTextFontSize();
+      const referenceTextSize = getAnswerSheetReferenceTextFontSize();
       if (Number.isFinite(Number(referenceTextSize)) && Number(referenceTextSize) > 0) {
         const previewFontSize = Number(referenceTextSize) * sizeRatio * 1.08;
         return clamp(previewFontSize, 1, 320);
       }
-      return clamp(normalizedFontSize * getAnswerSheetGroupBoxRenderScale(), 1, 320);
+      const fallbackScale = answerSheetEditor.previewOnly ? getAnswerSheetGroupBoxRenderScale() : 1;
+      return clamp(normalizedFontSize * fallbackScale, 1, 320);
     }
     const zoomScale =
       viewport &&
@@ -8564,8 +9875,8 @@ function getAnswerSheetGroupBoxTitleLayoutMetrics() {
   };
 }
 
-function getAnswerSheetPreviewReferenceTextFontSize() {
-  if (!answerSheetEditor.previewOnly || !answerSheetEditor.viewport) {
+function getAnswerSheetReferenceTextFontSize() {
+  if (!answerSheetEditor.viewport) {
     return null;
   }
   const level = getAnswerSheetEditorLevel();
@@ -8638,8 +9949,6 @@ function drawAnswerSheetGroupBoxTitle(
   }
   const canvasFontSize = getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect);
   const layout = getAnswerSheetGroupBoxTitleLayoutMetrics();
-  const lineHeight = Math.max(canvasFontSize + 1, Math.round(canvasFontSize * 1.08));
-  const totalHeight = lineHeight * lines.length;
   const textX = useLeftAlign
     ? canvasRect.x + layout.leftPadding
     : useRightAlign
@@ -8647,6 +9956,18 @@ function drawAnswerSheetGroupBoxTitle(
     : canvasRect.x + canvasRect.width / 2;
   const textCenterY = canvasRect.y;
   const maxTextWidth = Math.max(layout.minTextWidth, canvasRect.width - layout.leftPadding - layout.rightPadding);
+  const fittedCanvasFontSize = fitAnswerSheetCanvasFontSizeToWidth(
+    lines,
+    fontFamily,
+    fontWeight,
+    canvasFontSize,
+    maxTextWidth,
+    answerSheetEditor.previewOnly ? 1 : ANSWER_SHEET_TEXT_MIN_SIZE
+  );
+  const lineHeight = Math.max(fittedCanvasFontSize + 1, Math.round(fittedCanvasFontSize * 1.08));
+  const textBlockMetrics = measureAnswerSheetCanvasTextBlock(lines, fontFamily, fontWeight, fittedCanvasFontSize);
+  const totalHeight = textBlockMetrics.maxAscent + textBlockMetrics.maxDescent + lineHeight * (lines.length - 1);
+  const baselineStartY = textCenterY - totalHeight / 2 + textBlockMetrics.maxAscent;
 
   answerSheetCtx.save();
   answerSheetCtx.beginPath();
@@ -8657,7 +9978,7 @@ function drawAnswerSheetGroupBoxTitle(
     Math.max(1, lineHeight * 4)
   );
   answerSheetCtx.clip();
-  answerSheetCtx.font = `${fontWeight} ${canvasFontSize}px ${fontFamily}`;
+  answerSheetCtx.font = `${fontWeight} ${fittedCanvasFontSize}px ${fontFamily}`;
   answerSheetCtx.fillStyle = textColor;
   if (textGlowRadius > 0 && textGlowOpacity > 0) {
     answerSheetCtx.shadowColor = textGlowColor;
@@ -8666,10 +9987,10 @@ function drawAnswerSheetGroupBoxTitle(
     answerSheetCtx.shadowOffsetY = 0;
   }
   answerSheetCtx.textAlign = useLeftAlign ? "left" : useRightAlign ? "right" : "center";
-  answerSheetCtx.textBaseline = "middle";
+  answerSheetCtx.textBaseline = "alphabetic";
   lines.forEach((line, index) => {
-    const y = textCenterY - totalHeight / 2 + lineHeight * index + lineHeight / 2;
-    answerSheetCtx.fillText(line, textX, y, maxTextWidth);
+    const y = baselineStartY + lineHeight * index;
+    answerSheetCtx.fillText(line, textX, y);
   });
   answerSheetCtx.restore();
 }
@@ -8703,10 +10024,18 @@ function getAnswerSheetGroupBoxTopEdgeGapRange(
   const canvasFontSize = getAnswerSheetGroupBoxLabelFontSize(groupBox, canvasRect);
   const layout = getAnswerSheetGroupBoxTitleLayoutMetrics();
   const maxTextWidth = Math.max(layout.minTextWidth, canvasRect.width - layout.leftPadding - layout.rightPadding);
+  const fittedCanvasFontSize = fitAnswerSheetCanvasFontSizeToWidth(
+    lines,
+    fontFamily,
+    fontWeight,
+    canvasFontSize,
+    maxTextWidth,
+    answerSheetEditor.previewOnly ? 1 : ANSWER_SHEET_TEXT_MIN_SIZE
+  );
   answerSheetCtx.save();
-  answerSheetCtx.font = `${fontWeight} ${canvasFontSize}px ${fontFamily}`;
+  answerSheetCtx.font = `${fontWeight} ${fittedCanvasFontSize}px ${fontFamily}`;
   const measuredTextWidth = lines.reduce(
-    (maxWidth, line) => Math.max(maxWidth, Math.min(maxTextWidth, answerSheetCtx.measureText(line).width)),
+    (maxWidth, line) => Math.max(maxWidth, answerSheetCtx.measureText(line).width),
     0
   );
   answerSheetCtx.restore();
@@ -10888,7 +12217,6 @@ function renderLevelAnswerSheetPanel() {
   const level = getSelectedLevel();
   const hasLevel = Boolean(level);
   const answerSheet = hasLevel ? getAnswerSheetForLevel(level) : createEmptyAnswerSheet();
-  const hasImage = Boolean(answerSheet.image);
   const hasGroupMaskImage = Boolean(answerSheet.groupMaskImage);
   const slotCount = answerSheet.slots.length;
   const tokenCount = answerSheet.tokens.length;
@@ -10899,13 +12227,11 @@ function renderLevelAnswerSheetPanel() {
   const groupCount = answerSheet.groups.length;
   const checkboxGroupCount = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0;
 
-  elements.answerSheetUploadInput.disabled = !hasLevel;
   elements.answerSheetGroupMaskUploadInput.disabled = !hasLevel;
   elements.editAnswerSheetBtn.disabled = !hasLevel;
   elements.removeAnswerSheetBtn.disabled =
     !hasLevel ||
-    (!hasImage &&
-      !hasGroupMaskImage &&
+    (!hasGroupMaskImage &&
       !slotCount &&
       !tokenCount &&
       !checkboxCount &&
@@ -10919,19 +12245,13 @@ function renderLevelAnswerSheetPanel() {
     elements.answerSheetGroupMaskSummary.textContent = "No level selected.";
     return;
   }
-  if (!hasImage) {
-    const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
-    if (slotCount || tokenCount || checkboxCount || labelCount || groupBoxCount || placedImageCount) {
-      elements.answerSheetSummary.textContent =
-        `Manual sheet (${sheetDimensions.width}x${sheetDimensions.height}) | ${slotCount} slot(s), ${tokenCount} token(s), ${checkboxCount} checkbox(es), ${labelCount} label(s), ${groupBoxCount} group box(es), ${placedImageCount} image overlay(s), ${groupCount} color group(s), ${checkboxGroupCount} checkbox group(s)`;
-    } else {
-      elements.answerSheetSummary.textContent =
-        `No answer sheet image yet. Blank sheet ready (${sheetDimensions.width}x${sheetDimensions.height}).`;
-    }
-  } else {
-    const fileName = answerSheet.fileName || "Answer sheet image";
+  const sheetDimensions = getAnswerSheetSheetDimensions(answerSheet);
+  if (slotCount || tokenCount || checkboxCount || labelCount || groupBoxCount || placedImageCount) {
     elements.answerSheetSummary.textContent =
-      `${fileName} | ${slotCount} slot(s), ${tokenCount} token(s), ${checkboxCount} checkbox(es), ${labelCount} label(s), ${groupBoxCount} group box(es), ${placedImageCount} image overlay(s), ${groupCount} color group(s), ${checkboxGroupCount} checkbox group(s)`;
+      `Sheet ${sheetDimensions.width}x${sheetDimensions.height} | ${slotCount} slot(s), ${tokenCount} token(s), ${checkboxCount} checkbox(es), ${labelCount} label(s), ${groupBoxCount} group box(es), ${placedImageCount} image overlay(s), ${groupCount} color group(s), ${checkboxGroupCount} checkbox group(s)`;
+  } else {
+    elements.answerSheetSummary.textContent =
+      `Blank sheet ready (${sheetDimensions.width}x${sheetDimensions.height}).`;
   }
 
   if (!hasGroupMaskImage) {
@@ -11172,14 +12492,10 @@ function renderAnswerSheetEditorPanels() {
     selectedTokens.length > 0 ? "Duplicate selected token(s)." : "Select one or more tokens to duplicate.";
   elements.answerSheetWidthInput.value = String(sheetDimensions.width);
   elements.answerSheetHeightInput.value = String(sheetDimensions.height);
-  elements.answerSheetWidthInput.disabled = !level || Boolean(answerSheet.image);
-  elements.answerSheetHeightInput.disabled = !level || Boolean(answerSheet.image);
-  elements.answerSheetWidthInput.title = answerSheet.image
-    ? "Sheet size comes from the uploaded answer-sheet image."
-    : "Set the blank answer-sheet width in design units.";
-  elements.answerSheetHeightInput.title = answerSheet.image
-    ? "Sheet size comes from the uploaded answer-sheet image."
-    : "Set the blank answer-sheet height in design units.";
+  elements.answerSheetWidthInput.disabled = !level;
+  elements.answerSheetHeightInput.disabled = !level;
+  elements.answerSheetWidthInput.title = "Set the answer-sheet width in design units.";
+  elements.answerSheetHeightInput.title = "Set the answer-sheet height in design units.";
   elements.addAnswerSheetOverlayBtn.title = "Upload an image from disk and place it on this answer sheet.";
 
   if (!level) {
@@ -11446,6 +12762,9 @@ function exportLevelsJson() {
     exportedAt: new Date().toISOString(),
     levels: state.levels,
     inventoryImageLibrary: state.inventoryImageLibrary,
+    guiImageLibrary: state.guiImageLibrary,
+    settingsGuiAssets: state.settingsGuiAssets,
+    guiBackgroundSlots: state.guiBackgroundSlots,
     interfaceImageLibrary: state.interfaceImageLibrary,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -11477,6 +12796,7 @@ function openHotspotEditorModal() {
 function closeHotspotEditorModal() {
   elements.hotspotEditorModal.classList.add("hidden");
   closeComputerInterfaceRectModal();
+  closeGuiBackgroundRectModal();
 }
 
 async function importLevelsJson(event) {
@@ -11498,6 +12818,10 @@ async function importLevelsJson(event) {
         inventoryImageLibrary: Array.isArray(importedPayload.inventoryImageLibrary)
           ? importedPayload.inventoryImageLibrary
           : [],
+        guiImageLibrary: Array.isArray(importedPayload.guiImageLibrary) ? importedPayload.guiImageLibrary : [],
+        settingsGuiAssets: importedPayload.settingsGuiAssets || importedPayload.guiSettingsAssets || null,
+        guiBackgroundSlots:
+          importedPayload.guiBackgroundSlots || importedPayload.guiSectionBackgrounds || importedPayload.backgroundGuiSlots || null,
         interfaceImageLibrary: Array.isArray(importedPayload.interfaceImageLibrary)
           ? importedPayload.interfaceImageLibrary
           : [],
@@ -11517,6 +12841,7 @@ async function importLevelsJson(event) {
     state.previewMode = false;
     closeLevelPreviewModal();
     closeDialogModal();
+    closeGuiBackgroundRectModal();
     ensureSelections();
     saveState();
     renderAll();
@@ -11536,13 +12861,14 @@ function resetAllData() {
   state = buildDefaultState();
   closeLevelPreviewModal();
   closeDialogModal();
+  closeGuiBackgroundRectModal();
   closeAnswerSheetEditorModal();
   saveState();
   renderAll();
 }
 
 function switchSidebarTab(tabId) {
-  if (tabId !== "levels" && tabId !== "computer_use" && tabId !== "inventory_images") {
+  if (tabId !== "levels" && tabId !== "computer_use" && tabId !== "inventory_images" && tabId !== "gui_images") {
     return;
   }
   activeSidebarTab = tabId;
@@ -11553,15 +12879,19 @@ function renderSidebarTabs() {
   const showLevels = activeSidebarTab === "levels";
   const showComputerUse = activeSidebarTab === "computer_use";
   const showInventoryImages = activeSidebarTab === "inventory_images";
+  const showGuiImages = activeSidebarTab === "gui_images";
   elements.sidebarTabLevelsBtn.classList.toggle("active", showLevels);
   elements.sidebarTabComputerUseBtn.classList.toggle("active", showComputerUse);
   elements.sidebarTabInventoryImagesBtn.classList.toggle("active", showInventoryImages);
+  elements.sidebarTabGuiImagesBtn.classList.toggle("active", showGuiImages);
   elements.sidebarTabLevelsBtn.setAttribute("aria-selected", showLevels ? "true" : "false");
   elements.sidebarTabComputerUseBtn.setAttribute("aria-selected", showComputerUse ? "true" : "false");
   elements.sidebarTabInventoryImagesBtn.setAttribute("aria-selected", showInventoryImages ? "true" : "false");
+  elements.sidebarTabGuiImagesBtn.setAttribute("aria-selected", showGuiImages ? "true" : "false");
   elements.sidebarPaneLevels.hidden = !showLevels;
   elements.sidebarPaneComputerUse.hidden = !showComputerUse;
   elements.sidebarPaneInventoryImages.hidden = !showInventoryImages;
+  elements.sidebarPaneGuiImages.hidden = !showGuiImages;
 }
 
 function renderAll() {
@@ -11571,6 +12901,7 @@ function renderAll() {
   renderLevelAnswerSheetPanel();
   renderEvidenceList();
   renderInventoryImageLibraryPanel();
+  renderGuiImageLibraryPanel();
   renderInterfaceImageLibraryPanel();
   renderToolbar();
   renderLevelPreviewModal();
@@ -11639,6 +12970,26 @@ function renderInventoryImageLibraryPanel() {
       );
     })
     .join("");
+}
+
+function renderGuiImageLibraryPanel() {
+  elements.guiLibraryList.innerHTML = GUI_IMAGE_SLOT_DEFINITIONS.map((definition) => {
+    const assignedImage = getGuiSlotAssignedImage(definition.key);
+    const fileLabel = assignedImage ? assignedImage.fileName || "Assigned image" : "No image set";
+    const replaceDisabled = assignedImage ? "" : ' disabled="disabled"';
+    return (
+      '<div class="gui-element-slot-row">' +
+      '<div class="gui-element-slot-meta">' +
+      `<span class="gui-element-slot-name">${escapeHtml(definition.label)}</span>` +
+      `<span class="gui-element-slot-file">${escapeHtml(fileLabel)}</span>` +
+      "</div>" +
+      '<div class="gui-element-slot-actions">' +
+      `<button type="button" class="btn" data-set-gui-slot-key="${escapeHtml(definition.key)}">Set</button>` +
+      `<button type="button" class="btn" data-replace-gui-slot-key="${escapeHtml(definition.key)}"${replaceDisabled}>Replace</button>` +
+      "</div>" +
+      "</div>"
+    );
+  }).join("");
 }
 
 function renderInterfaceImageLibraryPanel() {
@@ -12368,26 +13719,43 @@ function applyLevelPreviewDialogSizePreset(presetValue) {
     return;
   }
 
+  // Resolution presets are expressed in display pixels. Convert to CSS pixels
+  // using hardware scale only, so browser/app zoom does not distort preset size.
+  const dpr = Math.max(1, Number(window.devicePixelRatio) || 1);
+  const viewportScale =
+    window.visualViewport && Number.isFinite(Number(window.visualViewport.scale)) && Number(window.visualViewport.scale) > 0
+      ? Number(window.visualViewport.scale)
+      : 1;
+  const displayScale = Math.max(1, dpr / viewportScale);
+  const targetStageWidth = Math.max(1, preset.width / displayScale);
+  const targetStageHeight = Math.max(1, preset.height / displayScale);
+
   const cardRect = card.getBoundingClientRect();
   const stageRect = stage.getBoundingClientRect();
   const chromeWidth = Math.max(0, cardRect.width - stageRect.width);
   const chromeHeight = Math.max(0, cardRect.height - stageRect.height);
 
   const computedCardStyles = window.getComputedStyle(card);
-  const minWidth = Number.parseFloat(computedCardStyles.minWidth) || 0;
-  const minHeight = Number.parseFloat(computedCardStyles.minHeight) || 0;
+  const baseMinWidth = Number.parseFloat(card.dataset.baseMinWidth || computedCardStyles.minWidth) || 0;
+  const baseMinHeight = Number.parseFloat(card.dataset.baseMinHeight || computedCardStyles.minHeight) || 0;
+  card.dataset.baseMinWidth = String(baseMinWidth);
+  card.dataset.baseMinHeight = String(baseMinHeight);
+  const minWidth = Math.min(baseMinWidth, targetStageWidth + chromeWidth);
+  const minHeight = Math.min(baseMinHeight, targetStageHeight + chromeHeight);
   const parsedMaxWidth = Number.parseFloat(computedCardStyles.maxWidth);
   const parsedMaxHeight = Number.parseFloat(computedCardStyles.maxHeight);
   const maxWidth = Number.isFinite(parsedMaxWidth) && parsedMaxWidth > 0 ? parsedMaxWidth : Number.POSITIVE_INFINITY;
   const maxHeight = Number.isFinite(parsedMaxHeight) && parsedMaxHeight > 0 ? parsedMaxHeight : Number.POSITIVE_INFINITY;
 
-  const nextCardWidth = clamp(preset.width + chromeWidth, minWidth, maxWidth);
-  const nextCardHeight = clamp(preset.height + chromeHeight, minHeight, maxHeight);
+  const nextCardWidth = clamp(targetStageWidth + chromeWidth, minWidth, maxWidth);
+  const nextCardHeight = clamp(targetStageHeight + chromeHeight, minHeight, maxHeight);
 
+  card.style.minWidth = `${Math.round(minWidth)}px`;
+  card.style.minHeight = `${Math.round(minHeight)}px`;
   card.style.width = `${Math.round(nextCardWidth)}px`;
   card.style.height = `${Math.round(nextCardHeight)}px`;
   clampLevelPreviewCardToModalBounds();
-  queueLevelPreviewThumbLayoutUpdate();
+  queueLevelPreviewStageCanvasRedraw();
   queueLevelPreviewAnswerSheetLayoutUpdate();
 }
 
@@ -12482,14 +13850,997 @@ function endLevelPreviewDialogDrag() {
   window.removeEventListener("mouseup", endLevelPreviewDialogDrag);
 }
 
-function queueLevelPreviewThumbLayoutUpdate() {
-  if (levelPreviewThumbLayoutRafId) {
-    window.cancelAnimationFrame(levelPreviewThumbLayoutRafId);
+function queueLevelPreviewStageCanvasRedraw() {
+  if (levelPreviewStageCanvasRafId) {
+    return;
   }
-  levelPreviewThumbLayoutRafId = window.requestAnimationFrame(() => {
-    levelPreviewThumbLayoutRafId = null;
-    updateLevelPreviewThumbLayout();
+  levelPreviewStageCanvasRafId = window.requestAnimationFrame(() => {
+    levelPreviewStageCanvasRafId = null;
+    if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+      return;
+    }
+    if (levelPreviewState.activeSection !== "evidence") {
+      return;
+    }
+    renderLevelPreviewModal();
   });
+}
+
+function syncLevelPreviewStageCanvasResolution() {
+  if (!elements.levelPreviewStageCanvas || !levelPreviewStageCtx) {
+    return null;
+  }
+  const rect = elements.levelPreviewStageCanvas.getBoundingClientRect();
+  const cssWidth = Math.max(1, Math.round(rect.width || elements.levelPreviewStageCanvas.clientWidth || 960));
+  const cssHeight = Math.max(1, Math.round(rect.height || elements.levelPreviewStageCanvas.clientHeight || 540));
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+  const pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+  if (elements.levelPreviewStageCanvas.width !== pixelWidth || elements.levelPreviewStageCanvas.height !== pixelHeight) {
+    elements.levelPreviewStageCanvas.width = pixelWidth;
+    elements.levelPreviewStageCanvas.height = pixelHeight;
+  }
+  levelPreviewStageCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  levelPreviewStageCtx.imageSmoothingEnabled = true;
+  levelPreviewStageCtx.imageSmoothingQuality = "high";
+  return { width: cssWidth, height: cssHeight };
+}
+
+function clearLevelPreviewStageHitRegions() {
+  levelPreviewStageHitRegions = [];
+}
+
+function addLevelPreviewStageRectHitRegion(type, rect, data = null) {
+  if (!rect || !Number.isFinite(rect.x) || !Number.isFinite(rect.y) || !Number.isFinite(rect.width) || !Number.isFinite(rect.height)) {
+    return;
+  }
+  levelPreviewStageHitRegions.push({
+    shape: "rect",
+    type,
+    data,
+    x: rect.x,
+    y: rect.y,
+    width: rect.width,
+    height: rect.height,
+  });
+}
+
+function addLevelPreviewStageCircleHitRegion(type, circle, data = null) {
+  if (!circle || !Number.isFinite(circle.cx) || !Number.isFinite(circle.cy) || !Number.isFinite(circle.radius)) {
+    return;
+  }
+  levelPreviewStageHitRegions.push({
+    shape: "circle",
+    type,
+    data,
+    cx: circle.cx,
+    cy: circle.cy,
+    radius: circle.radius,
+  });
+}
+
+function isPointInLevelPreviewStageRegion(point, region) {
+  if (!point || !region) {
+    return false;
+  }
+  if (region.shape === "circle") {
+    const dx = point.x - region.cx;
+    const dy = point.y - region.cy;
+    return dx * dx + dy * dy <= region.radius * region.radius;
+  }
+  return (
+    point.x >= region.x &&
+    point.x <= region.x + region.width &&
+    point.y >= region.y &&
+    point.y <= region.y + region.height
+  );
+}
+
+function findLevelPreviewStageHitRegion(point) {
+  for (let index = levelPreviewStageHitRegions.length - 1; index >= 0; index -= 1) {
+    const region = levelPreviewStageHitRegions[index];
+    if (isPointInLevelPreviewStageRegion(point, region)) {
+      return region;
+    }
+  }
+  return null;
+}
+
+function drawLevelPreviewCanvasGlowText(stageCtx, text, x, y, sizePx, options = {}) {
+  const fontSize = Math.max(10, Number(sizePx) || 10);
+  const align = options.align || "center";
+  const baseline = options.baseline || "middle";
+  stageCtx.save();
+  stageCtx.font = `${fontSize}px VT323`;
+  stageCtx.textAlign = align;
+  stageCtx.textBaseline = baseline;
+  stageCtx.fillStyle = LEVEL_PREVIEW_STAGE_LABEL_COLOR;
+  stageCtx.shadowColor = LEVEL_PREVIEW_STAGE_TEXT_SHADOW_1;
+  stageCtx.shadowBlur = Math.max(2, fontSize * 0.18);
+  stageCtx.fillText(text, x, y);
+  stageCtx.shadowColor = LEVEL_PREVIEW_STAGE_TEXT_SHADOW_2;
+  stageCtx.shadowBlur = Math.max(3, fontSize * 0.3);
+  stageCtx.fillText(text, x, y);
+  stageCtx.shadowColor = LEVEL_PREVIEW_STAGE_TEXT_SHADOW_3;
+  stageCtx.shadowBlur = Math.max(4, fontSize * 0.45);
+  stageCtx.fillText(text, x, y);
+  stageCtx.restore();
+}
+
+function drawLevelPreviewCanvasMessage(stageCtx, width, height, message) {
+  const size = clamp(Math.round(Math.min(width, height) * 0.055), 16, 42);
+  drawLevelPreviewCanvasGlowText(stageCtx, message, width / 2, height / 2, size, { align: "center", baseline: "middle" });
+}
+
+function drawLevelPreviewCanvasMessageInRect(stageCtx, rect, message) {
+  if (!rect) {
+    return;
+  }
+  const size = clamp(Math.round(Math.min(rect.width, rect.height) * 0.055), 16, 42);
+  drawLevelPreviewCanvasGlowText(
+    stageCtx,
+    message,
+    rect.x + rect.width / 2,
+    rect.y + rect.height / 2,
+    size,
+    { align: "center", baseline: "middle" }
+  );
+}
+
+function getLevelPreviewFittedGameRect(canvasWidth, canvasHeight) {
+  const safeCanvasWidth = Math.max(1, Number(canvasWidth) || 1);
+  const safeCanvasHeight = Math.max(1, Number(canvasHeight) || 1);
+  const scale = Math.min(
+    safeCanvasWidth / LEVEL_PREVIEW_GAME_NATIVE_WIDTH,
+    safeCanvasHeight / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT
+  );
+  const width = Math.max(1, LEVEL_PREVIEW_GAME_NATIVE_WIDTH * scale);
+  const height = Math.max(1, LEVEL_PREVIEW_GAME_NATIVE_HEIGHT * scale);
+  const x = (safeCanvasWidth - width) / 2;
+  const y = (safeCanvasHeight - height) / 2;
+  return { x, y, width, height };
+}
+
+function getLevelPreviewStageLayout(width, height, offsetX = 0, offsetY = 0, options = {}) {
+  const safeWidth = Math.max(1, Number(width) || 1);
+  const safeHeight = Math.max(1, Number(height) || 1);
+  const safeOffsetX = Number.isFinite(Number(offsetX)) ? Number(offsetX) : 0;
+  const safeOffsetY = Number.isFinite(Number(offsetY)) ? Number(offsetY) : 0;
+  const targetRects =
+    options && Array.isArray(options.backgroundTargetRects) ? options.backgroundTargetRects : [];
+  const defaultRailWidth = clamp(Math.round(safeWidth * 0.18), 120, 280);
+  const railPadding = clamp(Math.round(safeWidth * 0.012), 8, 20);
+  const maxRailWidth = Math.max(defaultRailWidth, Math.round(safeWidth * 0.45));
+  let hotspotReservedWidth = 0;
+  targetRects.forEach((target) => {
+    const rect = target && target.rect ? target.rect : null;
+    if (!rect) {
+      return;
+    }
+    const rectX = Number(rect.x);
+    const rectWidth = Number(rect.width);
+    if (!Number.isFinite(rectX) || !Number.isFinite(rectWidth) || rectWidth <= 0) {
+      return;
+    }
+    const rightEdge = rectX + rectWidth;
+    hotspotReservedWidth = Math.max(hotspotReservedWidth, rightEdge - safeOffsetX);
+  });
+  const requestedRailWidth = Math.max(
+    defaultRailWidth,
+    hotspotReservedWidth > 0 ? hotspotReservedWidth + railPadding : 0
+  );
+  const railWidth = Math.max(0, Math.min(Math.round(requestedRailWidth), Math.min(maxRailWidth, safeWidth - 1)));
+  const contentGap = railWidth > 0 ? Math.max(0, Math.min(railPadding, safeWidth - railWidth - 1)) : 0;
+  const contentRect = {
+    x: safeOffsetX + railWidth + contentGap,
+    y: safeOffsetY,
+    width: Math.max(1, safeWidth - railWidth - contentGap),
+    height: safeHeight,
+  };
+  const thirdHeight = safeHeight / LEVEL_PREVIEW_STAGE_SECTION_ORDER.length;
+  const sections = LEVEL_PREVIEW_STAGE_SECTION_ORDER.map((sectionId, index) => ({
+    sectionId,
+    label: LEVEL_PREVIEW_STAGE_SECTION_LABELS[sectionId] || sectionId,
+    rect: {
+      x: safeOffsetX,
+      y: safeOffsetY + index * thirdHeight,
+      width: railWidth,
+      height:
+        index === LEVEL_PREVIEW_STAGE_SECTION_ORDER.length - 1
+          ? Math.max(1, safeHeight - index * thirdHeight)
+          : thirdHeight,
+    },
+  }));
+  return {
+    width: safeWidth,
+    height: safeHeight,
+    railRect: { x: safeOffsetX, y: safeOffsetY, width: railWidth, height: safeHeight },
+    contentRect,
+    sections,
+  };
+}
+
+function getLevelPreviewSectionLabelFontSize(stageCtx, layout) {
+  if (!stageCtx || !layout || !Array.isArray(layout.sections) || !layout.sections.length) {
+    return 12;
+  }
+  const sectionRect = layout.sections[0] && layout.sections[0].rect ? layout.sections[0].rect : null;
+  if (!sectionRect) {
+    return 12;
+  }
+  // Keep the rail label size tied to rail width so section switches cannot rescale text.
+  const baseByWidth = clamp(Math.round(sectionRect.width * 0.34), 10, 72);
+  const horizontalPadding = clamp(Math.round(sectionRect.width * 0.14), 6, 28);
+  const maxLabelWidth = Math.max(12, sectionRect.width - horizontalPadding * 2);
+  const longestLabelLength = layout.sections.reduce((maxLength, section) => {
+    const label = String(section && section.label ? section.label : "");
+    return Math.max(maxLength, label.length);
+  }, 0);
+  if (!longestLabelLength) {
+    return baseByWidth;
+  }
+  // Avoid runtime text measurement to keep sizing deterministic across renders.
+  const estimatedWidthLimitedSize = Math.floor(maxLabelWidth / (longestLabelLength * 0.56)); // VT323 avg glyph width
+  return clamp(Math.min(baseByWidth, estimatedWidthLimitedSize), 10, 72);
+}
+
+function normalizeLevelPreviewGuiImageName(value) {
+  return String(value || "").toLowerCase();
+}
+
+function getLevelPreviewSectionGuiImageMap() {
+  const mapping = new Map();
+  const guiLibrary = getGuiImageLibrary().filter((entry) => entry && entry.image && !entry.isBackground);
+  if (!guiLibrary.length) {
+    return mapping;
+  }
+
+  const usedIndices = new Set();
+  const unresolvedSections = [];
+
+  for (const sectionId of LEVEL_PREVIEW_STAGE_SECTION_ORDER) {
+    const keywords = Array.isArray(LEVEL_PREVIEW_STAGE_SECTION_IMAGE_KEYWORDS[sectionId])
+      ? LEVEL_PREVIEW_STAGE_SECTION_IMAGE_KEYWORDS[sectionId]
+      : [];
+    if (!keywords.length) {
+      unresolvedSections.push(sectionId);
+      continue;
+    }
+
+    let matchedIndex = -1;
+    for (let index = 0; index < guiLibrary.length; index += 1) {
+      if (usedIndices.has(index)) {
+        continue;
+      }
+      const entry = guiLibrary[index];
+      const fileName = normalizeLevelPreviewGuiImageName(entry.fileName);
+      if (keywords.some((keyword) => fileName.includes(keyword))) {
+        matchedIndex = index;
+        break;
+      }
+    }
+
+    if (matchedIndex >= 0) {
+      mapping.set(sectionId, guiLibrary[matchedIndex]);
+      usedIndices.add(matchedIndex);
+    } else {
+      unresolvedSections.push(sectionId);
+    }
+  }
+
+  let nextIndex = 0;
+  for (const sectionId of unresolvedSections) {
+    while (nextIndex < guiLibrary.length && usedIndices.has(nextIndex)) {
+      nextIndex += 1;
+    }
+    if (nextIndex >= guiLibrary.length) {
+      break;
+    }
+    mapping.set(sectionId, guiLibrary[nextIndex]);
+    usedIndices.add(nextIndex);
+    nextIndex += 1;
+  }
+
+  return mapping;
+}
+
+function getLevelPreviewBackgroundEntries() {
+  const slots = getGuiBackgroundSlots();
+  const entries = [];
+  const seenIds = new Set();
+  for (const sectionId of LEVEL_PREVIEW_STAGE_SECTION_ORDER) {
+    const imageId = String(slots[sectionId] || "");
+    if (!imageId || seenIds.has(imageId)) {
+      continue;
+    }
+    const entry = getGuiImageById(imageId);
+    if (!entry || !entry.image) {
+      continue;
+    }
+    entry.isBackground = true;
+    entries.push(entry);
+    seenIds.add(imageId);
+  }
+  if (entries.length) {
+    return entries;
+  }
+  return getGuiImageLibrary().filter((entry) => entry && entry.image && entry.isBackground);
+}
+
+function ensureLevelPreviewBackgroundImageStateMap() {
+  if (!levelPreviewState.backgroundImageIdsBySection || typeof levelPreviewState.backgroundImageIdsBySection !== "object") {
+    levelPreviewState.backgroundImageIdsBySection = {};
+  }
+  for (const sectionId of LEVEL_PREVIEW_STAGE_SECTION_ORDER) {
+    if (!Object.prototype.hasOwnProperty.call(levelPreviewState.backgroundImageIdsBySection, sectionId)) {
+      levelPreviewState.backgroundImageIdsBySection[sectionId] = null;
+    }
+  }
+  return levelPreviewState.backgroundImageIdsBySection;
+}
+
+function inferLevelPreviewSectionFromBackgroundEntry(entry) {
+  if (!entry) {
+    return null;
+  }
+  const slots = getGuiBackgroundSlots();
+  for (const sectionId of LEVEL_PREVIEW_STAGE_SECTION_ORDER) {
+    if (String(slots[sectionId] || "") === String(entry.id || "")) {
+      return sectionId;
+    }
+  }
+  const fileName = normalizeLevelPreviewGuiImageName(entry.fileName);
+  for (const sectionId of LEVEL_PREVIEW_STAGE_SECTION_ORDER) {
+    const keywords = Array.isArray(LEVEL_PREVIEW_STAGE_SECTION_IMAGE_KEYWORDS[sectionId])
+      ? LEVEL_PREVIEW_STAGE_SECTION_IMAGE_KEYWORDS[sectionId]
+      : [];
+    if (!keywords.length) {
+      continue;
+    }
+    if (keywords.some((keyword) => fileName.includes(keyword))) {
+      return sectionId;
+    }
+  }
+  return null;
+}
+
+function chooseLevelPreviewDefaultBackgroundIdForSection(sectionId, entries) {
+  if (!Array.isArray(entries) || !entries.length) {
+    return "";
+  }
+  const explicitEntry = getGuiBackgroundImageBySection(sectionId);
+  if (explicitEntry && explicitEntry.id && entries.some((entry) => entry && entry.id === explicitEntry.id)) {
+    return explicitEntry.id;
+  }
+  const sectionMatch = entries.find((entry) => inferLevelPreviewSectionFromBackgroundEntry(entry) === sectionId);
+  if (sectionMatch) {
+    return sectionMatch.id;
+  }
+  return entries[0].id;
+}
+
+function getLevelPreviewSelectedBackgroundEntryForSection(sectionId, entries) {
+  const availableEntries = Array.isArray(entries) ? entries : getLevelPreviewBackgroundEntries();
+  if (!availableEntries.length) {
+    const stateMap = ensureLevelPreviewBackgroundImageStateMap();
+    stateMap[sectionId] = null;
+    return null;
+  }
+  const stateMap = ensureLevelPreviewBackgroundImageStateMap();
+  const selectedId = String(stateMap[sectionId] || "");
+  let selected = availableEntries.find((entry) => entry.id === selectedId) || null;
+  if (selected) {
+    return selected;
+  }
+  const fallbackId = chooseLevelPreviewDefaultBackgroundIdForSection(sectionId, availableEntries);
+  stateMap[sectionId] = fallbackId || null;
+  selected = availableEntries.find((entry) => entry.id === fallbackId) || null;
+  return selected;
+}
+
+function buildLevelPreviewBackgroundTargetHitRects(selectedEntry, entries, drawnImageRect, imageWidth, imageHeight) {
+  if (!selectedEntry || !Array.isArray(entries) || !entries.length || !drawnImageRect) {
+    return [];
+  }
+  const safeImageWidth = Number(imageWidth) > 0 ? Number(imageWidth) : 1;
+  const safeImageHeight = Number(imageHeight) > 0 ? Number(imageHeight) : 1;
+  const scaleX = drawnImageRect.width / safeImageWidth;
+  const scaleY = drawnImageRect.height / safeImageHeight;
+  const targetRects = [];
+  const selectedTriggerRect = clampInterfaceTriggerRectToImageBounds(
+    selectedEntry.triggerRect,
+    safeImageWidth,
+    safeImageHeight
+  );
+  if (selectedTriggerRect) {
+    targetRects.push({
+      rect: {
+        x: drawnImageRect.x + selectedTriggerRect.x * scaleX,
+        y: drawnImageRect.y + selectedTriggerRect.y * scaleY,
+        width: selectedTriggerRect.width * scaleX,
+        height: selectedTriggerRect.height * scaleY,
+      },
+      data: null,
+    });
+  }
+  for (const targetEntry of entries) {
+    if (!targetEntry || !targetEntry.id || targetEntry.id === selectedEntry.id) {
+      continue;
+    }
+    const triggerRect = clampInterfaceTriggerRectToImageBounds(targetEntry.triggerRect, safeImageWidth, safeImageHeight);
+    if (!triggerRect) {
+      continue;
+    }
+    targetRects.push({
+      rect: {
+        x: drawnImageRect.x + triggerRect.x * scaleX,
+        y: drawnImageRect.y + triggerRect.y * scaleY,
+        width: triggerRect.width * scaleX,
+        height: triggerRect.height * scaleY,
+      },
+      data: { imageId: targetEntry.id },
+    });
+  }
+  return targetRects;
+}
+
+function addLevelPreviewBackgroundTargetHitRegions(targetRects) {
+  if (!Array.isArray(targetRects) || !targetRects.length) {
+    return;
+  }
+  for (const target of targetRects) {
+    if (!target || !target.rect || !target.data || !target.data.imageId) {
+      continue;
+    }
+    addLevelPreviewStageRectHitRegion("background-target", target.rect, target.data);
+  }
+}
+
+function drawLevelPreviewBackgroundForSection(stageCtx, gameRect, sectionId) {
+  const entries = getLevelPreviewBackgroundEntries();
+  const selectedEntry = getLevelPreviewSelectedBackgroundEntryForSection(sectionId, entries);
+  if (!selectedEntry || !selectedEntry.image) {
+    return { status: "missing", entries, selectedEntry: null, targetRects: [] };
+  }
+  const selectedImage = getLevelPreviewStageImage(selectedEntry.image);
+  if (!selectedImage) {
+    return { status: "loading", entries, selectedEntry, targetRects: [] };
+  }
+  const drawnImageRect = drawLevelPreviewContainedImage(stageCtx, selectedImage, gameRect, {
+    matteColor: LEVEL_PREVIEW_BOXING_COLOR,
+  });
+  if (!drawnImageRect) {
+    return { status: "error", entries, selectedEntry, targetRects: [] };
+  }
+  const imageWidth = selectedImage.naturalWidth || selectedImage.width || 1;
+  const imageHeight = selectedImage.naturalHeight || selectedImage.height || 1;
+  const targetRects = buildLevelPreviewBackgroundTargetHitRects(
+    selectedEntry,
+    entries,
+    drawnImageRect,
+    imageWidth,
+    imageHeight
+  );
+  return { status: "ready", entries, selectedEntry, targetRects };
+}
+
+function drawLevelPreviewStageSections(stageCtx, layout, options = {}) {
+  if (!stageCtx || !layout) {
+    return;
+  }
+  const interactive = options.interactive !== false;
+  if (!interactive) {
+    return;
+  }
+}
+
+function drawLevelPreviewContainedImage(stageCtx, image, rect, options = {}) {
+  if (!stageCtx || !image || !image.naturalWidth || !image.naturalHeight || !rect) {
+    return null;
+  }
+  const matteColor =
+    options && typeof options.matteColor === "string" ? options.matteColor.trim() : "";
+  if (matteColor) {
+    stageCtx.save();
+    stageCtx.fillStyle = matteColor;
+    stageCtx.fillRect(rect.x, rect.y, rect.width, rect.height);
+    stageCtx.restore();
+  }
+  const scale = Math.min(rect.width / image.naturalWidth, rect.height / image.naturalHeight);
+  const drawWidth = Math.max(1, image.naturalWidth * scale);
+  const drawHeight = Math.max(1, image.naturalHeight * scale);
+  const drawX = rect.x + (rect.width - drawWidth) / 2;
+  const drawY = rect.y + (rect.height - drawHeight) / 2;
+  stageCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  return { x: drawX, y: drawY, width: drawWidth, height: drawHeight };
+}
+
+function drawLevelPreviewCanvasCloseButton(stageCtx, rect) {
+  stageCtx.save();
+  stageCtx.beginPath();
+  stageCtx.fillStyle = "#b3261e";
+  stageCtx.strokeStyle = "#ffffff";
+  stageCtx.lineWidth = Math.max(2, rect.width * 0.06);
+  stageCtx.arc(rect.x + rect.width / 2, rect.y + rect.height / 2, rect.width / 2, 0, Math.PI * 2);
+  stageCtx.fill();
+  stageCtx.stroke();
+  stageCtx.font = `${Math.max(16, rect.width * 0.65)}px VT323`;
+  stageCtx.textAlign = "center";
+  stageCtx.textBaseline = "middle";
+  stageCtx.fillStyle = "#ffffff";
+  stageCtx.fillText("x", rect.x + rect.width / 2, rect.y + rect.height / 2 + 1);
+  stageCtx.restore();
+}
+
+function getLevelPreviewStageImage(source) {
+  const normalizedSource = String(source || "");
+  if (!normalizedSource) {
+    return null;
+  }
+  const readyImage = getOrLoadAnswerSheetImageSource(normalizedSource);
+  if (readyImage && readyImage.naturalWidth) {
+    return readyImage;
+  }
+  getOrLoadAnswerSheetImageSource(normalizedSource, () => {
+    queueLevelPreviewStageCanvasRedraw();
+  });
+  return null;
+}
+
+function drawLevelPreviewEvidenceGrid(stageCtx, contentRect, evidenceEntries) {
+  const outerPadding = clamp(Math.min(contentRect.width, contentRect.height) * 0.02, 8, 24);
+  const panelRect = {
+    x: contentRect.x + outerPadding,
+    y: contentRect.y + outerPadding,
+    width: Math.max(1, contentRect.width - outerPadding * 2),
+    height: Math.max(1, contentRect.height - outerPadding * 2),
+  };
+  stageCtx.save();
+  stageCtx.strokeStyle = LEVEL_PREVIEW_STAGE_BORDER_COLOR;
+  stageCtx.lineWidth = 1;
+  stageCtx.strokeRect(panelRect.x, panelRect.y, panelRect.width, panelRect.height);
+  stageCtx.restore();
+
+  if (!evidenceEntries.length) {
+    drawLevelPreviewCanvasMessageInRect(stageCtx, contentRect, "No evidence photos in this level yet.");
+    return;
+  }
+
+  const columns = LEVEL_PREVIEW_EVIDENCE_COLUMNS;
+  const rows = Math.max(1, Math.ceil(evidenceEntries.length / columns));
+  const gridPaddingX = clamp(panelRect.width * 0.012, 4, 18);
+  const gridPaddingY = clamp(panelRect.height * 0.012, 4, 18);
+  const gridRect = {
+    x: panelRect.x + gridPaddingX,
+    y: panelRect.y + gridPaddingY,
+    width: Math.max(1, panelRect.width - gridPaddingX * 2),
+    height: Math.max(1, panelRect.height - gridPaddingY * 2),
+  };
+  const gapX = clamp(gridRect.width * 0.008, 2, 14);
+  const gapY = clamp(gridRect.height * 0.008, 2, 14);
+  const cellWidth = Math.max(24, (gridRect.width - gapX * (columns - 1)) / columns);
+  const cellHeight = Math.max(24, (gridRect.height - gapY * (rows - 1)) / rows);
+
+  evidenceEntries.forEach((entry, index) => {
+    const col = index % columns;
+    const row = Math.floor(index / columns);
+    const cellX = gridRect.x + col * (cellWidth + gapX);
+    const cellY = gridRect.y + row * (cellHeight + gapY);
+    const label = String(entry.name || `Evidence ${index + 1}`);
+    const cellInset = clamp(Math.min(cellWidth, cellHeight) * 0.012, 1, 4);
+    const nameHeight = Math.max(8, cellHeight * 0.16);
+    const nameSize = Math.max(9, nameHeight * 0.78);
+    const nameLift = Math.max(1, nameHeight * 0.18);
+    const imageRect = {
+      x: cellX + cellInset,
+      y: cellY + cellInset,
+      width: Math.max(1, cellWidth - cellInset * 2),
+      height: Math.max(1, cellHeight - nameHeight - cellInset * 2),
+    };
+    const buttonRect = {
+      x: cellX,
+      y: cellY,
+      width: cellWidth,
+      height: cellHeight,
+    };
+    const isActive = entry.id === levelPreviewState.evidenceId;
+    const image = getLevelPreviewStageImage(entry.sourceImage);
+
+    stageCtx.save();
+    stageCtx.globalAlpha = isActive ? 1 : 0.82;
+    stageCtx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    stageCtx.fillRect(buttonRect.x, buttonRect.y, buttonRect.width, buttonRect.height);
+    if (imageRect.width > 2 && imageRect.height > 2) {
+      if (image) {
+        drawLevelPreviewContainedImage(stageCtx, image, imageRect);
+      } else {
+        stageCtx.fillStyle = "rgba(8, 13, 14, 0.95)";
+        stageCtx.fillRect(imageRect.x, imageRect.y, imageRect.width, imageRect.height);
+        drawLevelPreviewCanvasGlowText(
+          stageCtx,
+          "Loading...",
+          imageRect.x + imageRect.width / 2,
+          imageRect.y + imageRect.height / 2,
+          clamp(Math.round(nameSize * 0.85), 9, 24)
+        );
+      }
+    }
+    drawLevelPreviewCanvasGlowText(
+      stageCtx,
+      label,
+      buttonRect.x + buttonRect.width / 2,
+      buttonRect.y + buttonRect.height - nameHeight / 2 - nameLift,
+      nameSize
+    );
+    stageCtx.restore();
+    addLevelPreviewStageRectHitRegion("thumb", buttonRect, { evidenceId: entry.id });
+  });
+}
+
+function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot) {
+  if (!hotspot) {
+    return;
+  }
+  const payload = getLevelPreviewHotspotDialogPayload(hotspot);
+  const overlayRect = {
+    x: paneRect.x,
+    y: paneRect.y,
+    width: paneRect.width,
+    height: paneRect.height,
+  };
+  const contentPadding = clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.04), 12, 48);
+  const dialogRect = {
+    x: paneRect.x + contentPadding,
+    y: paneRect.y + contentPadding,
+    width: Math.max(1, paneRect.width - contentPadding * 2),
+    height: Math.max(1, paneRect.height - contentPadding * 2),
+  };
+  const closeSize = clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.05), 30, 42);
+  const closeRect = {
+    x: dialogRect.x + dialogRect.width - closeSize - 8,
+    y: dialogRect.y + 8,
+    width: closeSize,
+    height: closeSize,
+  };
+  const messageFontSize = clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.036), 15, 34);
+  const dialogImageRect = {
+    x: dialogRect.x + 8,
+    y: dialogRect.y + closeSize + 18,
+    width: dialogRect.width - 16,
+    height: dialogRect.height - closeSize - 28 - messageFontSize * 1.5,
+  };
+
+  stageCtx.save();
+  stageCtx.fillStyle = "rgba(0, 0, 0, 0.88)";
+  stageCtx.fillRect(overlayRect.x, overlayRect.y, overlayRect.width, overlayRect.height);
+
+  const image = getLevelPreviewStageImage(payload.image);
+  if (image && dialogImageRect.width > 6 && dialogImageRect.height > 6) {
+    stageCtx.strokeStyle = LEVEL_PREVIEW_STAGE_BORDER_COLOR;
+    stageCtx.lineWidth = 1;
+    stageCtx.strokeRect(dialogImageRect.x, dialogImageRect.y, dialogImageRect.width, dialogImageRect.height);
+    drawLevelPreviewContainedImage(stageCtx, image, dialogImageRect, {
+      matteColor: LEVEL_PREVIEW_BOXING_COLOR,
+    });
+  } else if (payload.image) {
+    drawLevelPreviewCanvasGlowText(
+      stageCtx,
+      "Loading hotspot preview...",
+      dialogRect.x + dialogRect.width / 2,
+      dialogRect.y + dialogRect.height / 2,
+      clamp(Math.round(messageFontSize * 0.9), 12, 30)
+    );
+  }
+
+  if (payload.message) {
+    drawLevelPreviewCanvasGlowText(
+      stageCtx,
+      payload.message,
+      dialogRect.x + dialogRect.width / 2,
+      dialogRect.y + dialogRect.height - messageFontSize * 0.7,
+      messageFontSize
+    );
+  }
+  drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
+  stageCtx.restore();
+
+  addLevelPreviewStageRectHitRegion("dialog-backdrop", overlayRect);
+  addLevelPreviewStageRectHitRegion("dialog-body", dialogRect);
+  addLevelPreviewStageRectHitRegion("dialog-close", closeRect);
+}
+
+function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence) {
+  const outerPadding = clamp(Math.round(Math.min(contentRect.width, contentRect.height) * 0.016), 8, 24);
+  const frameRect = {
+    x: contentRect.x + outerPadding,
+    y: contentRect.y + outerPadding,
+    width: Math.max(1, contentRect.width - outerPadding * 2),
+    height: Math.max(1, contentRect.height - outerPadding * 2),
+  };
+  const frameInnerPadding = clamp(Math.round(Math.min(contentRect.width, contentRect.height) * 0.012), 8, 20);
+  const mediaRect = {
+    x: frameRect.x + frameInnerPadding,
+    y: frameRect.y + frameInnerPadding,
+    width: Math.max(1, frameRect.width - frameInnerPadding * 2),
+    height: Math.max(1, frameRect.height - frameInnerPadding * 2),
+  };
+  const closeSize = clamp(Math.round(Math.min(mediaRect.width, mediaRect.height) * 0.05), 30, 42);
+  const closeRect = {
+    x: frameRect.x + frameRect.width - closeSize - 8,
+    y: frameRect.y + 8,
+    width: closeSize,
+    height: closeSize,
+  };
+
+  stageCtx.save();
+  stageCtx.strokeStyle = LEVEL_PREVIEW_STAGE_BORDER_COLOR;
+  stageCtx.lineWidth = 1;
+  stageCtx.strokeRect(frameRect.x, frameRect.y, frameRect.width, frameRect.height);
+  drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
+  stageCtx.restore();
+  addLevelPreviewStageRectHitRegion("viewer-close", closeRect);
+
+  const evidenceImage = getLevelPreviewStageImage(selectedEvidence ? selectedEvidence.sourceImage : "");
+  const imageRect = evidenceImage
+    ? drawLevelPreviewContainedImage(stageCtx, evidenceImage, mediaRect, {
+        matteColor: LEVEL_PREVIEW_BOXING_COLOR,
+      })
+    : null;
+  if (!evidenceImage || !imageRect) {
+    drawLevelPreviewCanvasGlowText(
+      stageCtx,
+      "Loading evidence image...",
+      mediaRect.x + mediaRect.width / 2,
+      mediaRect.y + mediaRect.height / 2,
+      clamp(Math.round(Math.min(mediaRect.width, mediaRect.height) * 0.04), 12, 34)
+    );
+    return;
+  }
+
+  const evidenceWidth = Number(selectedEvidence.width) > 0 ? Number(selectedEvidence.width) : evidenceImage.naturalWidth || 1;
+  const evidenceHeight = Number(selectedEvidence.height) > 0 ? Number(selectedEvidence.height) : evidenceImage.naturalHeight || 1;
+  const scaleX = imageRect.width / evidenceWidth;
+  const scaleY = imageRect.height / evidenceHeight;
+  const hotspotScale = Math.min(scaleX, scaleY);
+  const hotspots = Array.isArray(selectedEvidence.hotspots) ? selectedEvidence.hotspots.filter((entry) => Boolean(entry)) : [];
+  hotspots.forEach((hotspot) => {
+    const cx = Number(hotspot.x);
+    const cy = Number(hotspot.y);
+    const radius = Number(hotspot.radius);
+    if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(radius) || radius <= 0) {
+      return;
+    }
+    const canvasCx = imageRect.x + cx * scaleX;
+    const canvasCy = imageRect.y + cy * scaleY;
+    const canvasRadius = Math.max(6, radius * hotspotScale);
+    const isHovered = levelPreviewStageHoveredHotspotId && hotspot.id === levelPreviewStageHoveredHotspotId;
+    stageCtx.save();
+    stageCtx.beginPath();
+    stageCtx.arc(canvasCx, canvasCy, canvasRadius, 0, Math.PI * 2);
+    stageCtx.fillStyle = isHovered ? "rgba(30, 107, 117, 0.35)" : "rgba(30, 107, 117, 0.24)";
+    stageCtx.strokeStyle = isHovered ? "rgba(10, 57, 64, 0.95)" : "rgba(17, 75, 83, 0.9)";
+    stageCtx.lineWidth = 2;
+    stageCtx.fill();
+    stageCtx.stroke();
+    stageCtx.restore();
+    addLevelPreviewStageCircleHitRegion("hotspot", { cx: canvasCx, cy: canvasCy, radius: canvasRadius }, { hotspotId: hotspot.id });
+  });
+
+  if (levelPreviewState.dialogHotspotId) {
+    const dialogHotspot = hotspots.find((entry) => entry && entry.id === levelPreviewState.dialogHotspotId) || null;
+    if (dialogHotspot) {
+      drawLevelPreviewHotspotDialogOverlay(stageCtx, contentRect, dialogHotspot);
+    } else {
+      levelPreviewState.dialogHotspotId = null;
+    }
+  }
+}
+
+function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidence) {
+  if (!elements.levelPreviewStageCanvas || !levelPreviewStageCtx) {
+    return;
+  }
+  elements.levelPreviewStageCanvas.classList.remove("hidden");
+  const resolution = syncLevelPreviewStageCanvasResolution();
+  if (!resolution) {
+    return;
+  }
+  const { width, height } = resolution;
+  clearLevelPreviewStageHitRegions();
+  levelPreviewStageCtx.clearRect(0, 0, width, height);
+  const gameRect = getLevelPreviewFittedGameRect(width, height);
+  levelPreviewStageCtx.fillStyle = LEVEL_PREVIEW_BOXING_COLOR;
+  levelPreviewStageCtx.fillRect(0, 0, width, height);
+  const backgroundRender = drawLevelPreviewBackgroundForSection(levelPreviewStageCtx, gameRect, "evidence");
+  if (backgroundRender.status !== "ready") {
+    levelPreviewStageCtx.fillStyle = "#000";
+    levelPreviewStageCtx.fillRect(gameRect.x, gameRect.y, gameRect.width, gameRect.height);
+  }
+  const layout = getLevelPreviewStageLayout(gameRect.width, gameRect.height, gameRect.x, gameRect.y, {
+    backgroundTargetRects: backgroundRender.targetRects,
+  });
+  drawLevelPreviewStageSections(levelPreviewStageCtx, layout, {
+    activeSection: levelPreviewState.activeSection,
+    interactive: true,
+  });
+  addLevelPreviewBackgroundTargetHitRegions(backgroundRender.targetRects);
+
+  if (!Array.isArray(evidenceEntries) || !evidenceEntries.length) {
+    levelPreviewState.isViewerOpen = false;
+    levelPreviewState.dialogHotspotId = null;
+    levelPreviewStageHoveredHotspotId = "";
+    drawLevelPreviewCanvasMessageInRect(levelPreviewStageCtx, layout.contentRect, "No evidence photos in this level yet.");
+    return;
+  }
+
+  if (!selectedEvidence || !selectedEvidence.sourceImage) {
+    levelPreviewState.isViewerOpen = false;
+  }
+  if (!levelPreviewState.isViewerOpen) {
+    levelPreviewState.dialogHotspotId = null;
+    levelPreviewStageHoveredHotspotId = "";
+    drawLevelPreviewEvidenceGrid(levelPreviewStageCtx, layout.contentRect, evidenceEntries);
+    return;
+  }
+
+  drawLevelPreviewEvidenceViewer(levelPreviewStageCtx, layout.contentRect, selectedEvidence);
+}
+
+function renderLevelPreviewSettingsStage() {
+  if (!elements.levelPreviewStageCanvas || !levelPreviewStageCtx) {
+    return;
+  }
+  elements.levelPreviewStageCanvas.classList.remove("hidden");
+  const resolution = syncLevelPreviewStageCanvasResolution();
+  if (!resolution) {
+    return;
+  }
+  const { width, height } = resolution;
+  clearLevelPreviewStageHitRegions();
+  levelPreviewStageCtx.clearRect(0, 0, width, height);
+  const gameRect = getLevelPreviewFittedGameRect(width, height);
+  levelPreviewStageCtx.fillStyle = LEVEL_PREVIEW_BOXING_COLOR;
+  levelPreviewStageCtx.fillRect(0, 0, width, height);
+  const backgroundRender = drawLevelPreviewBackgroundForSection(levelPreviewStageCtx, gameRect, "settings");
+  if (backgroundRender.status !== "ready") {
+    levelPreviewStageCtx.fillStyle = "#000";
+    levelPreviewStageCtx.fillRect(gameRect.x, gameRect.y, gameRect.width, gameRect.height);
+  }
+  const layout = getLevelPreviewStageLayout(gameRect.width, gameRect.height, gameRect.x, gameRect.y, {
+    backgroundTargetRects: backgroundRender.targetRects,
+  });
+  drawLevelPreviewStageSections(levelPreviewStageCtx, layout, {
+    activeSection: "settings",
+    interactive: true,
+  });
+  addLevelPreviewBackgroundTargetHitRegions(backgroundRender.targetRects);
+  if (backgroundRender.status === "missing") {
+    drawLevelPreviewCanvasMessageInRect(
+      levelPreviewStageCtx,
+      layout.contentRect,
+      "No GUI background image is flagged yet."
+    );
+    return;
+  }
+}
+
+function handleLevelPreviewStageCanvasClick(event) {
+  if (
+    !elements.levelPreviewModal ||
+    elements.levelPreviewModal.classList.contains("hidden") ||
+    !elements.levelPreviewStageCanvas ||
+    elements.levelPreviewStageCanvas.classList.contains("hidden")
+  ) {
+    return;
+  }
+  const hit = findLevelPreviewStageHitRegion(getCanvasPoint(event, elements.levelPreviewStageCanvas));
+  if (!hit) {
+    return;
+  }
+  if (hit.type === "background-target" && hit.data && hit.data.imageId) {
+    const nextImageId = String(hit.data.imageId || "");
+    if (!nextImageId) {
+      return;
+    }
+    const backgroundEntries = getLevelPreviewBackgroundEntries();
+    const targetEntry = backgroundEntries.find((entry) => entry && entry.id === nextImageId);
+    if (!targetEntry) {
+      return;
+    }
+    const inferredSection = inferLevelPreviewSectionFromBackgroundEntry(targetEntry);
+    const targetSection = LEVEL_PREVIEW_STAGE_SECTION_ORDER.includes(inferredSection)
+      ? inferredSection
+      : levelPreviewState.activeSection;
+    const stateMap = ensureLevelPreviewBackgroundImageStateMap();
+    if (targetSection) {
+      stateMap[targetSection] = targetEntry.id;
+    }
+    if (targetSection && targetSection !== levelPreviewState.activeSection) {
+      levelPreviewState.activeSection = targetSection;
+      if (targetSection === "answers") {
+        preloadLevelPreviewAnswerSheetAssets(getLevelPreviewLevel());
+      }
+    }
+    levelPreviewState.isViewerOpen = false;
+    levelPreviewState.dialogHotspotId = null;
+    levelPreviewStageHoveredHotspotId = "";
+    renderLevelPreviewModal();
+    return;
+  }
+  if (levelPreviewState.activeSection !== "evidence") {
+    return;
+  }
+  if (hit.type === "thumb" && hit.data && hit.data.evidenceId) {
+    levelPreviewState.evidenceId = hit.data.evidenceId;
+    levelPreviewState.isViewerOpen = true;
+    levelPreviewState.dialogHotspotId = null;
+    renderLevelPreviewModal();
+    return;
+  }
+  if (hit.type === "viewer-close") {
+    closeLevelPreviewViewer();
+    return;
+  }
+  if (hit.type === "hotspot" && hit.data && hit.data.hotspotId) {
+    const level = getLevelPreviewLevel();
+    const evidence = getLevelPreviewEvidence(level);
+    if (!evidence || !Array.isArray(evidence.hotspots)) {
+      return;
+    }
+    const hotspot = evidence.hotspots.find((entry) => entry && entry.id === hit.data.hotspotId);
+    if (!hotspot) {
+      return;
+    }
+    openLevelPreviewHotspotOverlay(hotspot);
+    renderLevelPreviewModal();
+    return;
+  }
+  if (hit.type === "dialog-close" || hit.type === "dialog-backdrop") {
+    closeLevelPreviewHotspotOverlay();
+    renderLevelPreviewModal();
+  }
+}
+
+function handleLevelPreviewStageCanvasMouseMove(event) {
+  if (
+    !elements.levelPreviewModal ||
+    elements.levelPreviewModal.classList.contains("hidden") ||
+    !elements.levelPreviewStageCanvas ||
+    elements.levelPreviewStageCanvas.classList.contains("hidden")
+  ) {
+    return;
+  }
+  const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
+  const hit = findLevelPreviewStageHitRegion(point);
+  const pointerTypes = new Set([
+    "thumb",
+    "viewer-close",
+    "hotspot",
+    "dialog-close",
+    "dialog-backdrop",
+    "background-target",
+  ]);
+  elements.levelPreviewStageCanvas.style.cursor = hit && pointerTypes.has(hit.type) ? "pointer" : "default";
+
+  const hoveredHotspotId =
+    levelPreviewState.activeSection === "evidence" && hit && hit.type === "hotspot" && hit.data
+      ? String(hit.data.hotspotId || "")
+      : "";
+  if (hoveredHotspotId !== levelPreviewStageHoveredHotspotId) {
+    levelPreviewStageHoveredHotspotId = hoveredHotspotId;
+    queueLevelPreviewStageCanvasRedraw();
+  }
+}
+
+function handleLevelPreviewStageCanvasMouseLeave() {
+  if (!elements.levelPreviewStageCanvas) {
+    return;
+  }
+  elements.levelPreviewStageCanvas.style.cursor = "default";
+  if (levelPreviewStageHoveredHotspotId) {
+    levelPreviewStageHoveredHotspotId = "";
+    queueLevelPreviewStageCanvasRedraw();
+  }
 }
 
 function queueLevelPreviewAnswerSheetLayoutUpdate() {
@@ -12502,87 +14853,6 @@ function queueLevelPreviewAnswerSheetLayoutUpdate() {
   queueAnswerSheetCanvasRedraw();
 }
 
-function updateLevelPreviewThumbLayout() {
-  if (!elements.levelPreviewEvidenceList || !elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
-    return;
-  }
-  if (levelPreviewState.activeSection !== "evidence" || elements.levelPreviewEvidenceList.hidden) {
-    return;
-  }
-  const buttons = Array.from(
-    elements.levelPreviewEvidenceList.querySelectorAll("button[data-level-preview-evidence-id]")
-  );
-  const itemCount = buttons.length;
-  if (!itemCount) {
-    return;
-  }
-  const labels = buttons
-    .map((button) => {
-      const nameNode = button.querySelector(".level-preview-thumb-name");
-      return nameNode ? String(nameNode.textContent || "").trim() : "";
-    })
-    .filter((text) => Boolean(text));
-
-  const rowCount = Math.max(1, Math.ceil(itemCount / 3));
-  const computedStyles = window.getComputedStyle(elements.levelPreviewEvidenceList);
-  const paddingX = (Number.parseFloat(computedStyles.paddingLeft) || 0) + (Number.parseFloat(computedStyles.paddingRight) || 0);
-  const paddingY = (Number.parseFloat(computedStyles.paddingTop) || 0) + (Number.parseFloat(computedStyles.paddingBottom) || 0);
-
-  const gapPx = 7;
-  const usableWidth = Math.max(1, elements.levelPreviewEvidenceList.clientWidth - paddingX - gapPx * 2);
-  const usableHeight = Math.max(1, elements.levelPreviewEvidenceList.clientHeight - paddingY - gapPx * (rowCount - 1));
-  const widthByColumns = usableWidth / 3;
-  const rowHeightBudget = usableHeight / rowCount;
-  const rowContentPaddingY = 6;
-  const nameToThumbRatio = 0.14;
-  const computeThumbWidthForNameSize = (nameSizePx) => {
-    const heightBudget = rowHeightBudget - nameSizePx - rowContentPaddingY;
-    const widthByRows = Math.max(26, (Math.max(20, heightBudget) * 4) / 3);
-    return Math.max(26, Math.min(widthByColumns, widthByRows));
-  };
-  const fitNameSizeToOneLine = (proposedNameSizePx, thumbWidthPx) => {
-    if (!labels.length) {
-      return proposedNameSizePx;
-    }
-    if (!levelPreviewNameMeasureCtx) {
-      const measureCanvas = document.createElement("canvas");
-      levelPreviewNameMeasureCtx = measureCanvas.getContext("2d");
-    }
-    if (!levelPreviewNameMeasureCtx) {
-      return proposedNameSizePx;
-    }
-    const availableNameWidth = Math.max(12, thumbWidthPx - 6);
-    levelPreviewNameMeasureCtx.font = `${proposedNameSizePx}px VT323`;
-    let maxLabelWidth = 0;
-    for (const labelText of labels) {
-      maxLabelWidth = Math.max(maxLabelWidth, levelPreviewNameMeasureCtx.measureText(labelText).width);
-    }
-    if (maxLabelWidth <= availableNameWidth) {
-      return proposedNameSizePx;
-    }
-    return Math.max(8, (proposedNameSizePx * availableNameWidth) / maxLabelWidth);
-  };
-
-  const thumbWidthByRatioHeight = Math.max(
-    26,
-    (Math.max(24, rowHeightBudget - rowContentPaddingY) / (0.75 + nameToThumbRatio))
-  );
-  let thumbWidth = Math.max(26, Math.min(widthByColumns, thumbWidthByRatioHeight));
-  const maxNameSizeByHeight = Math.max(10, rowHeightBudget - rowContentPaddingY - 14);
-  let nameSizePx = clamp(thumbWidth * nameToThumbRatio, 6, maxNameSizeByHeight);
-  thumbWidth = computeThumbWidthForNameSize(nameSizePx);
-  nameSizePx = clamp(thumbWidth * nameToThumbRatio, 6, maxNameSizeByHeight);
-  nameSizePx = fitNameSizeToOneLine(nameSizePx, thumbWidth);
-  thumbWidth = computeThumbWidthForNameSize(nameSizePx);
-  nameSizePx = clamp(thumbWidth * nameToThumbRatio, 6, maxNameSizeByHeight);
-  nameSizePx = fitNameSizeToOneLine(nameSizePx, thumbWidth);
-
-  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-row-count", String(rowCount));
-  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-item-gap", `${gapPx}px`);
-  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-thumb-width", `${thumbWidth.toFixed(2)}px`);
-  elements.levelPreviewEvidenceList.style.setProperty("--level-preview-name-size", `${nameSizePx.toFixed(2)}px`);
-}
-
 function initializeLevelPreviewThumbLayoutObserver() {
   if (!elements.levelPreviewModal) {
     return;
@@ -12591,17 +14861,17 @@ function initializeLevelPreviewThumbLayoutObserver() {
   if (!card || typeof ResizeObserver !== "function") {
     return;
   }
-  if (levelPreviewThumbLayoutObserver) {
-    levelPreviewThumbLayoutObserver.disconnect();
+  if (levelPreviewLayoutObserver) {
+    levelPreviewLayoutObserver.disconnect();
   }
-  levelPreviewThumbLayoutObserver = new ResizeObserver(() => {
-    queueLevelPreviewThumbLayoutUpdate();
+  levelPreviewLayoutObserver = new ResizeObserver(() => {
+    queueLevelPreviewStageCanvasRedraw();
     queueLevelPreviewAnswerSheetLayoutUpdate();
   });
-  levelPreviewThumbLayoutObserver.observe(card);
+  levelPreviewLayoutObserver.observe(card);
   window.addEventListener("resize", () => {
     if (!elements.levelPreviewModal.classList.contains("hidden")) {
-      queueLevelPreviewThumbLayoutUpdate();
+      queueLevelPreviewStageCanvasRedraw();
       queueLevelPreviewAnswerSheetLayoutUpdate();
     }
   });
@@ -12611,6 +14881,7 @@ function openLevelPreviewModal() {
   closeHotspotEditorModal();
   closeDialogModal();
   closeComputerInterfaceRectModal();
+  closeGuiBackgroundRectModal();
   if (!elements.answerSheetEditorModal.classList.contains("hidden")) {
     closeAnswerSheetEditorModal();
   }
@@ -12631,21 +14902,29 @@ function openLevelPreviewModal() {
   levelPreviewState.isViewerOpen = false;
   levelPreviewState.activeSection = "evidence";
   levelPreviewState.dialogHotspotId = null;
+  levelPreviewState.backgroundImageIdsBySection = {
+    evidence: null,
+    answers: null,
+    settings: null,
+  };
+  levelPreviewStageHoveredHotspotId = "";
+  clearLevelPreviewStageHitRegions();
   elements.levelPreviewModal.classList.remove("hidden");
   preloadLevelPreviewAnswerSheetAssets(level);
+  preloadLevelPreviewBackgroundAssets();
   if (elements.levelPreviewSizeSelect && LEVEL_PREVIEW_SIZE_PRESET_MAP.has(elements.levelPreviewSizeSelect.value)) {
     applyLevelPreviewDialogSizePreset(elements.levelPreviewSizeSelect.value);
   }
   centerLevelPreviewCard();
   renderLevelPreviewModal();
-  queueLevelPreviewThumbLayoutUpdate();
+  queueLevelPreviewStageCanvasRedraw();
 }
 
 function closeLevelPreviewModal() {
   endLevelPreviewDialogDrag();
-  if (levelPreviewThumbLayoutRafId) {
-    window.cancelAnimationFrame(levelPreviewThumbLayoutRafId);
-    levelPreviewThumbLayoutRafId = null;
+  if (levelPreviewStageCanvasRafId) {
+    window.cancelAnimationFrame(levelPreviewStageCanvasRafId);
+    levelPreviewStageCanvasRafId = null;
   }
   elements.levelPreviewModal.classList.add("hidden");
   levelPreviewState.levelId = null;
@@ -12653,19 +14932,20 @@ function closeLevelPreviewModal() {
   levelPreviewState.isViewerOpen = false;
   levelPreviewState.activeSection = "evidence";
   levelPreviewState.dialogHotspotId = null;
+  levelPreviewState.backgroundImageIdsBySection = {
+    evidence: null,
+    answers: null,
+    settings: null,
+  };
   closeLevelPreviewHotspotOverlay();
   endLevelPreviewAnswerSheetSession();
-  if (elements.levelPreviewAnswerSheetPreview) {
-    elements.levelPreviewAnswerSheetPreview.classList.add("hidden");
+  if (elements.levelPreviewStageCanvas) {
+    elements.levelPreviewStageCanvas.classList.add("hidden");
+    elements.levelPreviewStageCanvas.style.cursor = "default";
   }
-  if (elements.levelPreviewAnswerSheetImage) {
-    elements.levelPreviewAnswerSheetImage.src = "";
-    elements.levelPreviewAnswerSheetImage.style.display = "none";
-  }
-  if (elements.levelPreviewAnswerSheetEmpty) {
-    elements.levelPreviewAnswerSheetEmpty.textContent = "";
-    elements.levelPreviewAnswerSheetEmpty.hidden = true;
-  }
+  levelPreviewStageHoveredHotspotId = "";
+  clearLevelPreviewStageHitRegions();
+  setActiveAnswerSheetCanvasTarget(answerSheetEditorCanvas);
 }
 
 function handleLevelPreviewSizePresetChange() {
@@ -12685,72 +14965,35 @@ function closeLevelPreviewViewer() {
   renderLevelPreviewModal();
 }
 
-function renderLevelPreviewSideLabels() {
-  if (!elements.levelPreviewSideLabels) {
-    return;
-  }
-  const sectionLabels = elements.levelPreviewSideLabels.querySelectorAll(".level-preview-side-label[data-level-preview-section]");
-  sectionLabels.forEach((labelNode) => {
-    const sectionId = String(labelNode.dataset.levelPreviewSection || "");
-    const isActive = sectionId === levelPreviewState.activeSection;
-    labelNode.classList.toggle("active", isActive);
-    labelNode.setAttribute("aria-current", isActive ? "true" : "false");
-  });
-}
-
-function handleLevelPreviewSideLabelsClick(event) {
-  const labelNode = event.target.closest(".level-preview-side-label[data-level-preview-section]");
-  if (!labelNode || !elements.levelPreviewSideLabels || !elements.levelPreviewSideLabels.contains(labelNode)) {
-    return;
-  }
-  const sectionId = String(labelNode.dataset.levelPreviewSection || "");
-  if (sectionId !== "evidence" && sectionId !== "answers" && sectionId !== "settings") {
-    return;
-  }
-  levelPreviewState.activeSection = sectionId;
-  if (sectionId === "answers") {
-    preloadLevelPreviewAnswerSheetAssets(getLevelPreviewLevel());
-  }
-  if (sectionId !== "evidence") {
-    levelPreviewState.isViewerOpen = false;
-  }
-  renderLevelPreviewModal();
-}
-
 function isAnswerSheetCanvasActive() {
   if (answerSheetEditor.previewOnly) {
     return (
       !elements.levelPreviewModal.classList.contains("hidden") &&
       levelPreviewState.activeSection === "answers" &&
-      elements.levelPreviewAnswerSheetCanvasHost &&
-      !elements.levelPreviewAnswerSheetCanvasHost.classList.contains("hidden")
+      elements.levelPreviewStageCanvas &&
+      !elements.levelPreviewStageCanvas.classList.contains("hidden")
     );
   }
   return !elements.answerSheetEditorModal.classList.contains("hidden");
 }
 
 function mountLevelPreviewAnswerSheetCanvasShell() {
-  if (!answerSheetCanvasShell || !elements.levelPreviewAnswerSheetCanvasHost) {
+  if (!elements.levelPreviewStageCanvas) {
     return false;
   }
-  if (answerSheetCanvasShell.parentElement !== elements.levelPreviewAnswerSheetCanvasHost) {
-    elements.levelPreviewAnswerSheetCanvasHost.appendChild(answerSheetCanvasShell);
-  }
-  elements.levelPreviewAnswerSheetCanvasHost.classList.remove("hidden");
-  answerSheetCanvasShell.classList.add("level-preview-answer-sheet-canvas-shell");
+  setActiveAnswerSheetCanvasTarget(elements.levelPreviewStageCanvas);
+  elements.levelPreviewStageCanvas.classList.remove("hidden");
   return true;
 }
 
 function restoreAnswerSheetCanvasShellHome() {
+  if (elements.levelPreviewStageCanvas) {
+    elements.levelPreviewStageCanvas.classList.add("hidden");
+  }
   if (answerSheetCanvasShell && answerSheetCanvasShellHomeParent && answerSheetCanvasShell.parentElement !== answerSheetCanvasShellHomeParent) {
     answerSheetCanvasShellHomeParent.appendChild(answerSheetCanvasShell);
   }
-  if (elements.levelPreviewAnswerSheetCanvasHost) {
-    elements.levelPreviewAnswerSheetCanvasHost.classList.add("hidden");
-  }
-  if (answerSheetCanvasShell) {
-    answerSheetCanvasShell.classList.remove("level-preview-answer-sheet-canvas-shell");
-  }
+  setActiveAnswerSheetCanvasTarget(answerSheetEditorCanvas);
 }
 
 function preloadLevelPreviewAnswerSheetAssets(level) {
@@ -12761,15 +15004,22 @@ function preloadLevelPreviewAnswerSheetAssets(level) {
   if (!answerSheet) {
     return;
   }
-  if (answerSheet.image) {
-    getOrLoadAnswerSheetImageSource(answerSheet.image);
-  }
   const placedImages = Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages : [];
   placedImages.forEach((placedImage) => {
     if (!placedImage || !placedImage.image) {
       return;
     }
     getOrLoadAnswerSheetImageSource(placedImage.image);
+  });
+}
+
+function preloadLevelPreviewBackgroundAssets() {
+  const entries = getLevelPreviewBackgroundEntries();
+  entries.forEach((entry) => {
+    if (!entry || !entry.image) {
+      return;
+    }
+    getOrLoadAnswerSheetImageSource(entry.image);
   });
 }
 
@@ -12783,7 +15033,6 @@ function beginLevelPreviewAnswerSheetSession(level) {
   answerSheet.height = sheetDimensions.height;
 
   answerSheetEditor.levelId = level.id;
-  answerSheetEditor.image = null;
   answerSheetEditor.viewport = null;
   answerSheetEditor.previewOnly = true;
   answerSheetEditor.drawMode = ANSWER_SHEET_DRAW_MODE_NONE;
@@ -12841,49 +15090,7 @@ function beginLevelPreviewAnswerSheetSession(level) {
     hideAnswerSheetInlineTokenInput();
   }
 
-  if (!answerSheet.image) {
-    resetAnswerSheetView();
-    return;
-  }
-
-  preloadLevelPreviewAnswerSheetAssets(level);
-  const previewLevelId = level.id;
-  const applyLoadedImage = (loadedImage) => {
-    if (
-      !answerSheetEditor.previewOnly ||
-      answerSheetEditor.levelId !== previewLevelId ||
-      levelPreviewState.levelId !== previewLevelId ||
-      levelPreviewState.activeSection !== "answers"
-    ) {
-      return;
-    }
-    answerSheetEditor.image = loadedImage;
-    answerSheet.width = loadedImage.naturalWidth || answerSheet.width;
-    answerSheet.height = loadedImage.naturalHeight || answerSheet.height;
-    resetAnswerSheetTestState(answerSheet);
-    resetAnswerSheetView();
-  };
-  const handleLoadError = () => {
-    if (answerSheetEditor.levelId !== previewLevelId || levelPreviewState.levelId !== previewLevelId) {
-      return;
-    }
-    answerSheetEditor.image = null;
-    setLevelPreviewAnswerSheetMessage("Could not render this answer sheet image.");
-    drawAnswerSheetCanvas();
-  };
-  const readyImage = getOrLoadAnswerSheetImageSource(answerSheet.image);
-  if (readyImage && readyImage.naturalWidth) {
-    applyLoadedImage(readyImage);
-    return;
-  }
-  drawAnswerSheetCanvas();
-  getOrLoadAnswerSheetImageSource(answerSheet.image, (loaded, loadedImage) => {
-    if (loaded && loadedImage) {
-      applyLoadedImage(loadedImage);
-      return;
-    }
-    handleLoadError();
-  });
+  resetAnswerSheetView();
 }
 
 function endLevelPreviewAnswerSheetSession() {
@@ -12892,7 +15099,6 @@ function endLevelPreviewAnswerSheetSession() {
   }
   answerSheetEditor.previewOnly = false;
   answerSheetEditor.testMode = false;
-  answerSheetEditor.image = null;
   answerSheetEditor.viewport = null;
   answerSheetEditor.levelId = null;
   answerSheetEditor.testState = createAnswerSheetEditorTestState();
@@ -12902,46 +15108,17 @@ function endLevelPreviewAnswerSheetSession() {
   restoreAnswerSheetCanvasShellHome();
 }
 
-function setLevelPreviewAnswerSheetMessage(message = "") {
-  if (!elements.levelPreviewAnswerSheetEmpty) {
-    return;
-  }
-  const text = String(message || "");
-  elements.levelPreviewAnswerSheetEmpty.textContent = text;
-  elements.levelPreviewAnswerSheetEmpty.hidden = !text;
-}
-
 function renderLevelPreviewAnswerSheet(level) {
-  const hostAvailable = mountLevelPreviewAnswerSheetCanvasShell();
-  if (!hostAvailable && !elements.levelPreviewAnswerSheetImage) {
+  const canvasAvailable = mountLevelPreviewAnswerSheetCanvasShell();
+  if (!canvasAvailable) {
     return;
   }
-  const answerSheet = getAnswerSheetForLevel(level);
-  if (elements.levelPreviewAnswerSheetImage) {
-    elements.levelPreviewAnswerSheetImage.style.display = "none";
-  }
-  if (!hostAvailable) {
-    endLevelPreviewAnswerSheetSession();
-    if (!answerSheet || !answerSheet.image) {
-      if (elements.levelPreviewAnswerSheetImage) {
-        elements.levelPreviewAnswerSheetImage.src = "";
-        elements.levelPreviewAnswerSheetImage.style.display = "none";
-      }
-      setLevelPreviewAnswerSheetMessage("Answer sheet preview is unavailable in this view.");
-      return;
-    }
-    elements.levelPreviewAnswerSheetImage.src = answerSheet.image;
-    elements.levelPreviewAnswerSheetImage.style.display = "block";
-    setLevelPreviewAnswerSheetMessage("");
-    return;
-  }
-  setLevelPreviewAnswerSheetMessage("");
   const previewAlreadyRunning = answerSheetEditor.previewOnly && answerSheetEditor.levelId === level.id;
   if (!previewAlreadyRunning) {
     beginLevelPreviewAnswerSheetSession(level);
-  } else {
-    drawAnswerSheetCanvas();
+    return;
   }
+  drawAnswerSheetCanvas();
 }
 
 function renderLevelPreviewModal() {
@@ -12966,137 +15143,38 @@ function renderLevelPreviewModal() {
     (sum, entry) => sum + (Array.isArray(entry.hotspots) ? entry.hotspots.length : 0),
     0
   );
-  if (elements.levelPreviewEvidenceList) {
-    const evidenceRows = Math.max(1, Math.ceil(Math.max(allEvidence.length, 1) / 3));
-    elements.levelPreviewEvidenceList.style.setProperty("--level-preview-row-count", String(evidenceRows));
-  }
-  renderLevelPreviewSideLabels();
   elements.levelPreviewSummary.textContent =
     `${level.name || "Untitled Level"} - ` +
     `${allEvidence.length} evidence photo(s), ${totalHotspots} hotspot(s)`;
 
   const showEvidenceSection = levelPreviewState.activeSection === "evidence";
   const showAnswersSection = levelPreviewState.activeSection === "answers";
-  elements.levelPreviewEvidenceList.hidden = !showEvidenceSection;
-  if (elements.levelPreviewAnswerSheetPreview) {
-    elements.levelPreviewAnswerSheetPreview.classList.toggle("hidden", !showAnswersSection);
-  }
   if (showAnswersSection) {
     renderLevelPreviewAnswerSheet(level);
-  } else {
-    endLevelPreviewAnswerSheetSession();
-    if (elements.levelPreviewAnswerSheetImage) {
-      elements.levelPreviewAnswerSheetImage.src = "";
-      elements.levelPreviewAnswerSheetImage.style.display = "none";
-    }
-    setLevelPreviewAnswerSheetMessage("");
+    return;
   }
+
+  endLevelPreviewAnswerSheetSession();
 
   if (!showEvidenceSection) {
     levelPreviewState.isViewerOpen = false;
-    levelPreviewState.dialogHotspotId = null;
     closeLevelPreviewHotspotOverlay();
-    elements.levelPreviewViewer.classList.add("hidden");
-    elements.levelPreviewImage.src = "";
-    elements.levelPreviewImage.style.display = "none";
-    elements.levelPreviewHotspotLayer.innerHTML = "";
+    levelPreviewStageHoveredHotspotId = "";
+    renderLevelPreviewSettingsStage();
     return;
   }
 
-  if (!allEvidence.length) {
-    elements.levelPreviewEvidenceList.innerHTML = '<p class="list-empty">No evidence photos in this level yet.</p>';
-    levelPreviewState.isViewerOpen = false;
-  } else {
-    elements.levelPreviewEvidenceList.innerHTML = allEvidence
-      .map((entry, index) => {
-        const isActive = entry.id === levelPreviewState.evidenceId;
-        const activeClass = isActive ? " active" : "";
-        const label = entry.name || `Evidence ${index + 1}`;
-        return (
-          `<button type="button" class="level-preview-thumb-btn${activeClass}" aria-pressed="${
-            isActive ? "true" : "false"
-          }" data-level-preview-evidence-id="${escapeHtml(entry.id)}">` +
-          `<span class="level-preview-thumb-image-shell"><img src="${escapeHtml(entry.sourceImage)}" alt="${escapeHtml(
-            label
-          )}"></span>` +
-          `<span class="level-preview-thumb-name">${escapeHtml(label)}</span>` +
-          "</button>"
-        );
-      })
-      .join("");
-  }
-  queueLevelPreviewThumbLayoutUpdate();
-
-  if (!levelPreviewState.isViewerOpen || !selectedEvidence || !selectedEvidence.sourceImage) {
-    levelPreviewState.dialogHotspotId = null;
-    closeLevelPreviewHotspotOverlay();
-    elements.levelPreviewViewer.classList.add("hidden");
-    elements.levelPreviewImage.src = "";
-    elements.levelPreviewImage.style.display = "none";
-    elements.levelPreviewHotspotLayer.innerHTML = "";
-    return;
-  }
-
-  elements.levelPreviewViewer.classList.remove("hidden");
-  const evidenceWidth = Number(selectedEvidence.width) > 0 ? Number(selectedEvidence.width) : 1;
-  const evidenceHeight = Number(selectedEvidence.height) > 0 ? Number(selectedEvidence.height) : 1;
-  const hotspots = Array.isArray(selectedEvidence.hotspots) ? selectedEvidence.hotspots.filter((entry) => Boolean(entry)) : [];
-  const hotspotMarkup = hotspots
-    .map((hotspot, index) => {
-      const cx = Number(hotspot.x);
-      const cy = Number(hotspot.y);
-      const radius = Number(hotspot.radius);
-      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(radius)) {
-        return "";
-      }
-      const centerXPercent = clamp((cx / evidenceWidth) * 100, 0, 100);
-      const centerYPercent = clamp((cy / evidenceHeight) * 100, 0, 100);
-      const widthPercent = clamp(((radius * 2) / evidenceWidth) * 100, 1, 100);
-      const heightPercent = clamp(((radius * 2) / evidenceHeight) * 100, 1, 100);
-      const hotspotType = normalizeHotspotType(hotspot.type);
-      const hotspotTypeLabel = HOTSPOT_TYPE_LABELS[hotspotType] || "Hotspot";
-      const label = `${hotspotTypeLabel} hotspot ${index + 1}`;
-      return (
-        `<button type="button" class="level-preview-hotspot" data-level-preview-hotspot-id="${escapeHtml(hotspot.id)}" ` +
-        `style="left:${centerXPercent}%;top:${centerYPercent}%;width:${widthPercent}%;height:${heightPercent}%;" ` +
-        `aria-label="${escapeHtml(label)}"></button>`
-      );
-    })
-    .join("");
-
-  elements.levelPreviewImage.src = selectedEvidence.sourceImage;
-  elements.levelPreviewImage.style.display = "block";
-  elements.levelPreviewHotspotLayer.innerHTML = hotspotMarkup;
-}
-
-function handleLevelPreviewEvidenceListClick(event) {
-  const button = event.target.closest("button[data-level-preview-evidence-id]");
-  if (!button) {
-    return;
-  }
-  const evidenceId = String(button.dataset.levelPreviewEvidenceId || "");
-  if (!evidenceId) {
-    return;
-  }
-  levelPreviewState.evidenceId = evidenceId;
-  levelPreviewState.isViewerOpen = true;
-  levelPreviewState.dialogHotspotId = null;
-  closeLevelPreviewHotspotOverlay();
-  renderLevelPreviewModal();
+  renderLevelPreviewEvidenceStage(level, allEvidence, selectedEvidence);
 }
 
 function closeLevelPreviewHotspotOverlay() {
-  if (!elements.levelPreviewDialogOverlay) {
-    return;
-  }
-  elements.levelPreviewDialogOverlay.classList.add("hidden");
-  if (elements.levelPreviewDialogImage) {
-    elements.levelPreviewDialogImage.src = "";
-    elements.levelPreviewDialogImage.style.display = "none";
-  }
-  if (elements.levelPreviewDialogMessage) {
-    elements.levelPreviewDialogMessage.textContent = "";
-    elements.levelPreviewDialogMessage.style.display = "none";
+  levelPreviewState.dialogHotspotId = null;
+  if (
+    elements.levelPreviewModal &&
+    !elements.levelPreviewModal.classList.contains("hidden") &&
+    levelPreviewState.activeSection === "evidence"
+  ) {
+    queueLevelPreviewStageCanvasRedraw();
   }
 }
 
@@ -13130,44 +15208,17 @@ function getLevelPreviewHotspotDialogPayload(hotspot) {
 }
 
 function openLevelPreviewHotspotOverlay(hotspot) {
-  if (!elements.levelPreviewDialogOverlay) {
-    return;
-  }
-  const payload = getLevelPreviewHotspotDialogPayload(hotspot);
-  if (payload.image && elements.levelPreviewDialogImage) {
-    elements.levelPreviewDialogImage.src = payload.image;
-    elements.levelPreviewDialogImage.style.display = "block";
-  } else if (elements.levelPreviewDialogImage) {
-    elements.levelPreviewDialogImage.src = "";
-    elements.levelPreviewDialogImage.style.display = "none";
-  }
-  if (elements.levelPreviewDialogMessage) {
-    elements.levelPreviewDialogMessage.textContent = payload.message || "";
-    elements.levelPreviewDialogMessage.style.display = payload.message ? "block" : "none";
-  }
-  elements.levelPreviewDialogOverlay.classList.remove("hidden");
-}
-
-function handleLevelPreviewHotspotLayerClick(event) {
-  const button = event.target.closest("button[data-level-preview-hotspot-id]");
-  if (!button) {
-    return;
-  }
-  const hotspotId = String(button.dataset.levelPreviewHotspotId || "");
-  if (!hotspotId) {
-    return;
-  }
-  const level = getLevelPreviewLevel();
-  const evidence = getLevelPreviewEvidence(level);
-  if (!evidence || !Array.isArray(evidence.hotspots)) {
-    return;
-  }
-  const hotspot = evidence.hotspots.find((entry) => entry && entry.id === hotspotId);
-  if (!hotspot) {
+  if (!hotspot || !hotspot.id) {
     return;
   }
   levelPreviewState.dialogHotspotId = hotspot.id;
-  openLevelPreviewHotspotOverlay(hotspot);
+  if (
+    elements.levelPreviewModal &&
+    !elements.levelPreviewModal.classList.contains("hidden") &&
+    levelPreviewState.activeSection === "evidence"
+  ) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
 }
 
 function getImageForEvidence(evidence) {
@@ -13530,6 +15581,11 @@ function renderEditorStateToText() {
   const hotspot = getSelectedHotspot();
   const answerSheet = level ? getAnswerSheetForLevel(level) : createEmptyAnswerSheet();
   const background = hotspot ? getActiveBackgroundForHotspot(hotspot) : { image: "", fileName: "", type: null };
+  const settingsGuiAssets = getSettingsGuiAssets();
+  const guiBackgroundSlots = getGuiBackgroundSlots();
+  const settingsSliderFill = getSettingsGuiAssetImageBySlot("sliderFill");
+  const settingsSliderHandle = getSettingsGuiAssetImageBySlot("sliderHandle");
+  const settingsCheckmark = getSettingsGuiAssetImageBySlot("checkmark");
   const payload = {
     mode: state.previewMode ? "preview" : "edit",
     coordinateSystem: {
@@ -13554,8 +15610,6 @@ function renderEditorStateToText() {
     selection: {
       levelId: state.selectedLevelId,
       levelName: level ? level.name : null,
-      levelHasAnswerSheetImage: Boolean(answerSheet.image),
-      answerSheetFileName: answerSheet.fileName || null,
       levelHasAnswerSheetGroupMask: Boolean(answerSheet.groupMaskImage),
       answerSheetGroupMaskFileName: answerSheet.groupMaskFileName || null,
       evidenceId: state.selectedEvidenceId,
@@ -13577,6 +15631,23 @@ function renderEditorStateToText() {
             }, 0)
           : 0,
       inventoryImageLibraryCount: Array.isArray(state.inventoryImageLibrary) ? state.inventoryImageLibrary.length : 0,
+      guiImageLibraryCount: Array.isArray(state.guiImageLibrary) ? state.guiImageLibrary.length : 0,
+      guiBackgroundImageLibraryCount: Array.isArray(state.guiImageLibrary)
+        ? state.guiImageLibrary.filter((entry) => Boolean(entry && entry.isBackground)).length
+        : 0,
+      guiBackgroundImageRectCount: Array.isArray(state.guiImageLibrary)
+        ? state.guiImageLibrary.filter((entry) => Boolean(entry && entry.isBackground && normalizeInterfaceTriggerRect(entry.triggerRect))).length
+        : 0,
+      settingsGuiAssetSlotsAssigned: SETTINGS_GUI_ASSET_SLOT_ORDER.filter((slotKey) => Boolean(settingsGuiAssets[slotKey])).length,
+      settingsGuiAssetSliderFillId: settingsGuiAssets.sliderFill || null,
+      settingsGuiAssetSliderFillFileName: settingsSliderFill ? settingsSliderFill.fileName || null : null,
+      settingsGuiAssetSliderHandleId: settingsGuiAssets.sliderHandle || null,
+      settingsGuiAssetSliderHandleFileName: settingsSliderHandle ? settingsSliderHandle.fileName || null : null,
+      settingsGuiAssetCheckmarkId: settingsGuiAssets.checkmark || null,
+      settingsGuiAssetCheckmarkFileName: settingsCheckmark ? settingsCheckmark.fileName || null : null,
+      guiBackgroundSettingsId: guiBackgroundSlots.settings || null,
+      guiBackgroundEvidenceId: guiBackgroundSlots.evidence || null,
+      guiBackgroundAnswersId: guiBackgroundSlots.answers || null,
       interfaceImageLibraryCount: Array.isArray(state.interfaceImageLibrary) ? state.interfaceImageLibrary.length : 0,
       computerHotspotInterfaceImagesOnHotspot:
         hotspot && Array.isArray(hotspot.computerInterfaceImageIds) ? hotspot.computerInterfaceImageIds.length : 0,

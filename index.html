@@ -50,6 +50,16 @@
         >
           Inventory Images
         </button>
+        <button
+          id="sidebar-tab-gui-images"
+          type="button"
+          class="sidebar-tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="sidebar-pane-gui-images"
+        >
+          GUI Images
+        </button>
       </div>
 
       <div id="sidebar-pane-levels" class="sidebar-tab-pane" role="tabpanel" aria-labelledby="sidebar-tab-levels">
@@ -66,8 +76,6 @@
 
         <div class="answer-sheet-level-section">
           <h3>Answer Sheet</h3>
-          <label class="upload-label" for="answer-sheet-upload-input" hidden>Upload answer sheet image (optional)</label>
-          <input id="answer-sheet-upload-input" type="file" accept="image/*" hidden>
           <p id="answer-sheet-summary" class="muted" hidden></p>
           <label class="upload-label" for="answer-sheet-group-mask-upload-input" hidden>Upload group mask PNG (optional auto-detect)</label>
           <input id="answer-sheet-group-mask-upload-input" type="file" accept="image/png,image/*" hidden>
@@ -111,6 +119,21 @@
         <input id="inventory-library-replace-input" type="file" accept="image/*" hidden>
         <div id="inventory-library-list" class="inventory-library-list"></div>
         <p class="muted">Inventory hotspots assign items from this library. Loading from disk in hotspot editor is disabled.</p>
+      </div>
+
+      <div
+        id="sidebar-pane-gui-images"
+        class="sidebar-tab-pane"
+        role="tabpanel"
+        aria-labelledby="sidebar-tab-gui-images"
+        hidden
+      >
+        <div class="panel-heading">
+          <h2>GUI Images</h2>
+        </div>
+        <input id="gui-library-upload-input" type="file" accept="image/*" hidden>
+        <input id="gui-library-replace-input" type="file" accept="image/*" hidden>
+        <div id="gui-library-list" class="gui-element-slot-list"></div>
       </div>
     </section>
 
@@ -212,42 +235,23 @@
         <div class="level-preview-header-controls">
           <label class="level-preview-size-label" for="level-preview-size-select">Size</label>
           <select id="level-preview-size-select" class="level-preview-size-select" aria-label="Level preview size preset">
-            <option value="1536x864">1536×864</option>
-            <option value="1280x1200">1280×1200</option>
-            <option value="1920x720">1920x720</option>
-            <option value="2560x1440">2560 ✕ 1440</option>
+            <option value="1536x864">1536x864</option>
+            <option value="1280x1200">1280x1200</option>
+            <option value="1920x1080">1920x1080</option>
+            <option value="2560x1440">2560x1440</option>
+            <option value="3440x1440">3440x1440</option>
           </select>
         </div>
       </div>
       <p id="level-preview-summary" class="muted"></p>
       <div class="level-preview-stage">
-        <div class="level-preview-layout">
-          <aside id="level-preview-side-labels" class="level-preview-side-labels" aria-label="Level preview sections">
-            <div class="level-preview-side-label active" data-level-preview-section="evidence">Evidence</div>
-            <div class="level-preview-side-label" data-level-preview-section="answers">Answers</div>
-            <div class="level-preview-side-label" data-level-preview-section="settings">Settings</div>
-          </aside>
-          <div class="level-preview-content">
-            <div id="level-preview-evidence-list" class="level-preview-thumb-grid" aria-label="Evidence preview pages"></div>
-            <div id="level-preview-answer-sheet-preview" class="level-preview-answer-sheet-preview hidden">
-              <div id="level-preview-answer-sheet-canvas-host" class="level-preview-answer-sheet-canvas-host hidden"></div>
-              <img id="level-preview-answer-sheet-image" alt="Answer sheet preview">
-              <p id="level-preview-answer-sheet-empty" class="list-empty" hidden></p>
-            </div>
-            <div id="level-preview-viewer" class="level-preview-viewer hidden">
-              <button id="close-level-preview-viewer-btn" class="level-preview-viewer-close" type="button" aria-label="Close full-size evidence">x</button>
-              <div class="level-preview-image-frame">
-                <img id="level-preview-image" alt="Selected evidence in level preview">
-                <div id="level-preview-hotspot-layer" class="level-preview-hotspot-layer"></div>
-                <div id="level-preview-dialog-overlay" class="level-preview-dialog-overlay hidden">
-                  <button id="close-level-preview-dialog-btn" class="level-preview-dialog-close" type="button" aria-label="Close hotspot preview">x</button>
-                  <img id="level-preview-dialog-image" alt="Hotspot preview image">
-                  <p id="level-preview-dialog-message" class="muted"></p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <canvas
+          id="level-preview-stage-canvas"
+          class="level-preview-stage-canvas hidden"
+          width="960"
+          height="540"
+          aria-label="Level preview stage canvas"
+        ></canvas>
       </div>
     </div>
   </div>
@@ -268,6 +272,26 @@
       </div>
       <div class="toolbar">
         <button id="clear-computer-interface-rect-btn" class="btn">Clear Rectangle</button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="gui-background-rect-modal"
+    class="modal hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="gui-background-rect-title"
+  >
+    <div class="modal-card computer-interface-rect-card">
+      <button id="close-gui-background-rect-btn" class="modal-close" aria-label="Close">x</button>
+      <h2 id="gui-background-rect-title">GUI Background Click Rectangle</h2>
+      <p id="gui-background-rect-hint" class="muted"></p>
+      <div class="canvas-shell computer-interface-rect-shell">
+        <canvas id="gui-background-rect-canvas" width="960" height="580" aria-label="GUI background rectangle editor"></canvas>
+      </div>
+      <div class="toolbar">
+        <button id="clear-gui-background-rect-btn" class="btn">Clear Rectangle</button>
       </div>
     </div>
   </div>
