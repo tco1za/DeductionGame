@@ -60,6 +60,16 @@
         >
           GUI Images
         </button>
+        <button
+          id="sidebar-tab-sound-effects"
+          type="button"
+          class="sidebar-tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="sidebar-pane-sound-effects"
+        >
+          Sound Effects
+        </button>
       </div>
 
       <div id="sidebar-pane-levels" class="sidebar-tab-pane" role="tabpanel" aria-labelledby="sidebar-tab-levels">
@@ -134,6 +144,21 @@
         <input id="gui-library-upload-input" type="file" accept="image/*" hidden>
         <input id="gui-library-replace-input" type="file" accept="image/*" hidden>
         <div id="gui-library-list" class="gui-element-slot-list"></div>
+      </div>
+
+      <div
+        id="sidebar-pane-sound-effects"
+        class="sidebar-tab-pane"
+        role="tabpanel"
+        aria-labelledby="sidebar-tab-sound-effects"
+        hidden
+      >
+        <div class="panel-heading">
+          <h2>Sound Effects</h2>
+        </div>
+        <input id="sound-effect-set-input" type="file" accept="audio/*" hidden>
+        <input id="sound-effect-replace-input" type="file" accept="audio/*" hidden>
+        <div id="sound-effect-library-list" class="sound-effect-list"></div>
       </div>
     </section>
 

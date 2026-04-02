@@ -571,3 +571,24 @@ Original prompt: i want an editor for a deduction game.  the editor must run in 
 - Validation:
   - `node --check app.js` passed
   - `node smoke-test.mjs` passed
+- Updated level-preview hotspot rendering to use animated in-zone particle fields instead of filled/stroked circle overlays.
+  - Added deterministic particle seeding helpers so each hotspot has a stable visual signature.
+  - Added a subtle radial glow + additive particle pass clipped to the hotspot radius.
+  - Kept hotspot click/hover hit regions unchanged (still circle-based) so interactions remain intact.
+  - Added a redraw loop while the evidence viewer is open with visible hotspots so particles animate continuously.
+- Validation:
+  - `node --check app.js` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+  - `node smoke-test.mjs` passed.
+  - Captured targeted evidence-stage screenshot with hotspot particles:
+    - `output/level-preview-hotspot-particles.png`
+- Tuned level-preview hotspot particle motion + opacity behavior:
+  - reduced orbit speed from `(0.35 + speedUnit * 1.05)` to `(0.24 + speedUnit * 0.78)`
+  - reduced wobble speed from `(1.2 + wobbleUnit * 1.8)` to `(0.85 + wobbleUnit * 1.25)`
+  - replaced fixed alpha with a sinusoidal pulse per particle (`pulse = (sin(...) + 1) * 0.5`)
+  - alpha now fades in/out over time, can drop to near-invisible (`alpha < 0.02` skips draw), and is capped below full opacity (max `0.62` hovered / `0.5` normal before per-particle scaling)
+- Validation:
+  - `node --check app.js` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - refreshed visual artifact:
+    - `output/level-preview-hotspot-particles.png`

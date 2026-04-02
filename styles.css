@@ -638,6 +638,105 @@ input[type="file"] {
   padding: 0.4rem;
 }
 
+.sound-effect-list {
+  margin-top: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper) 50%, #fff 50%);
+  min-height: 360px;
+  max-height: 620px;
+  overflow: auto;
+  padding: 0.4rem;
+}
+
+.sound-effect-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: stretch;
+  padding: 0.38rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--paper) 8%);
+}
+
+.sound-effect-item + .sound-effect-item {
+  margin-top: 0.3rem;
+}
+
+.sound-effect-item-main {
+  min-width: 0;
+}
+
+.sound-effect-slot-name {
+  color: var(--ink);
+  font-size: 0.79rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: block;
+  margin-bottom: 0.08rem;
+}
+
+.sound-effect-item-name {
+  color: var(--muted);
+  font-size: 0.82rem;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sound-effect-item-meta {
+  margin-top: 0.12rem;
+  margin-bottom: 0.2rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  display: block;
+}
+
+.sound-effect-volume-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+
+.sound-effect-volume-row input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+
+.sound-effect-play-btn {
+  padding: 0.28rem 0.52rem;
+  font-size: 0.72rem;
+  min-width: 3.4rem;
+}
+
+.sound-effect-volume-value {
+  min-width: 2.6rem;
+  text-align: right;
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-family: "IBM Plex Mono", "Courier New", monospace;
+}
+
+.sound-effect-item-main audio {
+  display: none;
+}
+
+.sound-effect-item-actions {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.sound-effect-item-actions .btn {
+  padding: 0.32rem 0.48rem;
+  font-size: 0.74rem;
+}
+
 .inventory-item {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto;
