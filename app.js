@@ -131,6 +131,7 @@ const LEVEL_PREVIEW_SIZE_PRESET_MAP = new Map(
   LEVEL_PREVIEW_SIZE_PRESETS.map((preset) => [preset.value, preset])
 );
 const LEVEL_PREVIEW_EVIDENCE_COLUMNS = 3;
+const LEVEL_PREVIEW_EVIDENCE_THUMB_HOVER_SCALE = 1.02;
 const LEVEL_PREVIEW_STAGE_LABEL_COLOR = "#69ffd7";
 const LEVEL_PREVIEW_BOXING_COLOR = "#2a2a2a";
 const LEVEL_PREVIEW_GAME_NATIVE_WIDTH = 1920;
@@ -146,6 +147,14 @@ const EVIDENCE_PREVIEW_MEDIA_CANONICAL_X = 235;
 const EVIDENCE_PREVIEW_MEDIA_CANONICAL_Y = 29;
 const EVIDENCE_PREVIEW_MEDIA_CANONICAL_WIDTH = 1655;
 const EVIDENCE_PREVIEW_MEDIA_CANONICAL_HEIGHT = 1021;
+const INVENTORY_PREVIEW_SURFACE_CANONICAL_X = EVIDENCE_PREVIEW_MEDIA_CANONICAL_X;
+const INVENTORY_PREVIEW_SURFACE_CANONICAL_Y = EVIDENCE_PREVIEW_MEDIA_CANONICAL_Y;
+const INVENTORY_PREVIEW_SURFACE_CANONICAL_WIDTH = EVIDENCE_PREVIEW_MEDIA_CANONICAL_WIDTH;
+const INVENTORY_PREVIEW_SURFACE_CANONICAL_HEIGHT = EVIDENCE_PREVIEW_MEDIA_CANONICAL_HEIGHT;
+const LEVEL_PREVIEW_INVENTORY_OVERLAY_OPEN_DURATION_MS = 320;
+const LEVEL_PREVIEW_INVENTORY_OVERLAY_START_SCALE = 0.14;
+const LEVEL_PREVIEW_INVENTORY_OVERLAY_BACK_OVERSHOOT = 1.15;
+const LEVEL_PREVIEW_INVENTORY_OVERLAY_POSITION_SETTLE_PORTION = 0.72;
 const LEVEL_PREVIEW_CLOSE_BUTTON_CANONICAL_SIZE = 42;
 const LEVEL_PREVIEW_CLOSE_BUTTON_CANONICAL_INSET_X = 2;
 const LEVEL_PREVIEW_CLOSE_BUTTON_CANONICAL_INSET_Y = 2;
@@ -169,33 +178,63 @@ const LEVEL_PREVIEW_STAGE_SECTION_IMAGE_KEYWORDS = {
   answers: ["answer sheet", "answers", "answer", "sheet"],
   settings: ["settings", "setting", "config", "configuration"],
 };
+const LEVEL_PREVIEW_INVENTORY_SLOT_COUNT = 5;
+const LEVEL_PREVIEW_INVENTORY_INTERFACE_LERP_TO_SURFACE = 0.66;
 const GUI_IMAGE_SLOT_DEFINITIONS = [
   { key: "checkmark", label: "Checkbox checkmark", kind: "asset" },
   { key: "sliderFill", label: "Slider fill", kind: "asset" },
   { key: "sliderHandle", label: "Slider handle", kind: "asset" },
   { key: "closeButton", label: "Close button", kind: "asset" },
+  { key: "cursorDefault", label: "Mouse cursor (default)", kind: "asset" },
+  { key: "cursorPointer", label: "Mouse cursor (clickable)", kind: "asset" },
+  { key: "cursorGrabbing", label: "Mouse cursor (grabbing)", kind: "asset" },
   { key: "settingsBackground", label: "Settings background", kind: "background", sectionId: "settings" },
   { key: "evidenceBackground", label: "Evidence background", kind: "background", sectionId: "evidence" },
   { key: "answersBackground", label: "Answers background", kind: "background", sectionId: "answers" },
+  { key: "inventoryBackground", label: "Inventory background", kind: "background", sectionId: "inventory" },
 ];
 const GUI_IMAGE_SLOT_DEFINITION_MAP = new Map(GUI_IMAGE_SLOT_DEFINITIONS.map((definition) => [definition.key, definition]));
-const SETTINGS_GUI_ASSET_SLOT_ORDER = ["sliderFill", "sliderHandle", "checkmark", "closeButton"];
+const SETTINGS_GUI_ASSET_SLOT_ORDER = [
+  "sliderFill",
+  "sliderHandle",
+  "checkmark",
+  "closeButton",
+  "cursorDefault",
+  "cursorPointer",
+  "cursorGrabbing",
+];
 const SETTINGS_GUI_ASSET_SLOT_LABELS = {
   sliderFill: "Slider Fill",
   sliderHandle: "Slider Handle",
   checkmark: "Checkbox Checkmark",
   closeButton: "Close Button",
+  cursorDefault: "Mouse Cursor (Default)",
+  cursorPointer: "Mouse Cursor (Clickable)",
+  cursorGrabbing: "Mouse Cursor (Grabbing)",
 };
 const GUI_BACKGROUND_SLOT_SECTION_BY_KEY = {
   settingsBackground: "settings",
   evidenceBackground: "evidence",
   answersBackground: "answers",
+  inventoryBackground: "inventory",
 };
 const GUI_BACKGROUND_SLOT_KEY_BY_SECTION = {
   settings: "settingsBackground",
   evidence: "evidenceBackground",
   answers: "answersBackground",
+  inventory: "inventoryBackground",
 };
+const GUI_BACKGROUND_SECTION_IDS = Object.freeze(Object.keys(GUI_BACKGROUND_SLOT_KEY_BY_SECTION));
+const LEVEL_PREVIEW_CURSOR_SLOT_KEY_BY_MODE = Object.freeze({
+  default: "cursorDefault",
+  pointer: "cursorPointer",
+  grabbing: "cursorGrabbing",
+});
+const LEVEL_PREVIEW_CURSOR_FALLBACK_BY_MODE = Object.freeze({
+  default: "default",
+  pointer: "pointer",
+  grabbing: "grabbing",
+});
 const SOUND_EFFECT_VOLUME_MIN = 0;
 const SOUND_EFFECT_VOLUME_MAX = 1;
 const SOUND_EFFECT_VOLUME_STEP = 0.01;
@@ -410,6 +449,8 @@ let levelPreviewState = {
   isViewerOpen: false,
   activeSection: "evidence",
   dialogHotspotId: null,
+  dialogInventoryItemId: null,
+  dialogInventoryInterfaceImageId: null,
   backgroundImageIdsBySection: {
     evidence: null,
     answers: null,
@@ -439,6 +480,33 @@ let levelPreviewDialogDragState = {
 let levelPreviewStageCanvasRafId = null;
 let levelPreviewStageHitRegions = [];
 let levelPreviewStageHoveredHotspotId = "";
+let levelPreviewStageHoveredThumbEvidenceId = "";
+let levelPreviewStageHoveredInventoryItemId = "";
+let levelPreviewStageHoveredInventoryInterfaceTabId = "";
+let levelPreviewStageCursorOverlayState = {
+  mode: "default",
+  x: 0,
+  y: 0,
+  visible: false,
+};
+let levelPreviewInventoryOverlayAnimation = {
+  hotspotId: null,
+  startedAtMs: 0,
+};
+let levelPreviewInventoryInterfaceOpenAnimation = {
+  hotspotId: null,
+  itemId: null,
+  interfaceImageId: null,
+  startedAtMs: 0,
+  originX: 0,
+  originY: 0,
+};
+let levelPreviewEvidenceViewerOpenAnimation = {
+  evidenceId: null,
+  startedAtMs: 0,
+  originX: 0,
+  originY: 0,
+};
 let levelPreviewLayoutObserver = null;
 const levelPreviewSoundEffectAudioBySlot = new Map();
 const levelPreviewGlowTextBitmapCache = new Map();
@@ -2745,6 +2813,9 @@ function createDefaultSettingsGuiAssets() {
     sliderHandle: "",
     checkmark: "",
     closeButton: "",
+    cursorDefault: "",
+    cursorPointer: "",
+    cursorGrabbing: "",
   };
 }
 
@@ -2758,6 +2829,20 @@ function normalizeSettingsGuiAssets(rawAssets) {
     sliderHandle: String(rawAssets.sliderHandle || rawAssets.sliderHandleImageId || "").trim(),
     checkmark: String(rawAssets.checkmark || rawAssets.checkmarkImageId || "").trim(),
     closeButton: String(rawAssets.closeButton || rawAssets.closeButtonImageId || rawAssets.closeIcon || "").trim(),
+    cursorDefault: String(
+      rawAssets.cursorDefault || rawAssets.defaultCursor || rawAssets.mouseCursorDefault || rawAssets.cursorImageId || ""
+    ).trim(),
+    cursorPointer: String(
+      rawAssets.cursorPointer ||
+        rawAssets.pointerCursor ||
+        rawAssets.clickableCursor ||
+        rawAssets.indexFingerCursor ||
+        rawAssets.mouseCursorPointer ||
+        ""
+    ).trim(),
+    cursorGrabbing: String(
+      rawAssets.cursorGrabbing || rawAssets.grabbingCursor || rawAssets.dragCursor || rawAssets.mouseCursorGrabbing || ""
+    ).trim(),
   };
 }
 
@@ -2766,6 +2851,7 @@ function createDefaultGuiBackgroundSlots() {
     settings: "",
     evidence: "",
     answers: "",
+    inventory: "",
   };
 }
 
@@ -2778,6 +2864,7 @@ function normalizeGuiBackgroundSlots(rawSlots) {
     settings: String(rawSlots.settings || rawSlots.settingsBackground || rawSlots.settingsBackgroundImageId || "").trim(),
     evidence: String(rawSlots.evidence || rawSlots.evidenceBackground || rawSlots.evidenceBackgroundImageId || "").trim(),
     answers: String(rawSlots.answers || rawSlots.answersBackground || rawSlots.answersBackgroundImageId || "").trim(),
+    inventory: String(rawSlots.inventory || rawSlots.inventoryBackground || rawSlots.inventoryBackgroundImageId || "").trim(),
   };
 }
 
@@ -3126,13 +3213,14 @@ function getInventoryImageById(imageId, targetState = state) {
   return library.find((entry) => entry.id === imageId) || null;
 }
 
-function createOrReuseInventoryImageLibraryEntry(imageSource, fileName, targetState = state) {
+function createOrReuseInventoryImageLibraryEntry(imageSource, fileName, targetState = state, options = {}) {
   if (!imageSource) {
     return null;
   }
+  const allowDuplicateImage = Boolean(options.allowDuplicateImage);
   const library = getInventoryImageLibrary(targetState);
   const existing = library.find((entry) => entry.image === imageSource);
-  if (existing) {
+  if (existing && !allowDuplicateImage) {
     if ((!existing.fileName || existing.fileName === "Inventory image") && fileName) {
       existing.fileName = String(fileName);
     }
@@ -3167,6 +3255,158 @@ function getSettingsGuiAssets(targetState = state) {
 
 function getSettingsGuiAssetSlotLabel(slotKey) {
   return SETTINGS_GUI_ASSET_SLOT_LABELS[slotKey] || slotKey;
+}
+
+function normalizeLevelPreviewCursorMode(mode) {
+  const normalizedMode = String(mode || "").trim().toLowerCase();
+  if (normalizedMode === "pointer" || normalizedMode === "grabbing") {
+    return normalizedMode;
+  }
+  return "default";
+}
+
+function getLevelPreviewCursorStyle(mode, targetState = state) {
+  const normalizedMode = normalizeLevelPreviewCursorMode(mode);
+  const fallbackCursor = LEVEL_PREVIEW_CURSOR_FALLBACK_BY_MODE[normalizedMode] || "default";
+  const slotKey = LEVEL_PREVIEW_CURSOR_SLOT_KEY_BY_MODE[normalizedMode];
+  if (!slotKey) {
+    return fallbackCursor;
+  }
+  const cursorEntry = getSettingsGuiAssetImageBySlot(slotKey, targetState);
+  const cursorSource = cursorEntry && cursorEntry.image ? String(cursorEntry.image).trim() : "";
+  if (!cursorSource) {
+    return fallbackCursor;
+  }
+  const escapedCursorSource = cursorSource.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return `url("${escapedCursorSource}") 0 0, ${fallbackCursor}`;
+}
+
+function getLevelPreviewCursorImageByMode(mode, targetState = state) {
+  const normalizedMode = normalizeLevelPreviewCursorMode(mode);
+  const slotKey = LEVEL_PREVIEW_CURSOR_SLOT_KEY_BY_MODE[normalizedMode];
+  if (!slotKey) {
+    return null;
+  }
+  const cursorEntry = getSettingsGuiAssetImageBySlot(slotKey, targetState);
+  if (!cursorEntry || !cursorEntry.image) {
+    return null;
+  }
+  return getLevelPreviewStageImage(cursorEntry.image);
+}
+
+function shouldDrawLevelPreviewStageCursorOverlay(targetState = state) {
+  if (!levelPreviewStageCursorOverlayState.visible) {
+    return false;
+  }
+  const cursorImage = getLevelPreviewCursorImageByMode(levelPreviewStageCursorOverlayState.mode, targetState);
+  return Boolean(cursorImage && cursorImage.naturalWidth > 0 && cursorImage.naturalHeight > 0);
+}
+
+function getLevelPreviewStageCursorCss(mode, targetState = state) {
+  const normalizedMode = normalizeLevelPreviewCursorMode(mode);
+  const fallbackCursor = LEVEL_PREVIEW_CURSOR_FALLBACK_BY_MODE[normalizedMode] || "default";
+  if (!levelPreviewStageCursorOverlayState.visible) {
+    return fallbackCursor;
+  }
+  const cursorImage = getLevelPreviewCursorImageByMode(normalizedMode, targetState);
+  return cursorImage ? "none" : fallbackCursor;
+}
+
+function setLevelPreviewStageCursorOverlayPosition(point, visible = true, targetState = state) {
+  const nextVisible =
+    Boolean(visible) &&
+    Boolean(point) &&
+    Number.isFinite(Number(point.x)) &&
+    Number.isFinite(Number(point.y));
+  const cursorState = levelPreviewStageCursorOverlayState;
+  let changed = false;
+  if (cursorState.visible !== nextVisible) {
+    cursorState.visible = nextVisible;
+    changed = true;
+  }
+  if (nextVisible) {
+    const nextX = Number(point.x);
+    const nextY = Number(point.y);
+    if (Math.abs(nextX - cursorState.x) > 0.01 || Math.abs(nextY - cursorState.y) > 0.01) {
+      cursorState.x = nextX;
+      cursorState.y = nextY;
+      changed = true;
+    }
+  }
+  if (elements.levelPreviewStageCanvas) {
+    const nextCursor = getLevelPreviewStageCursorCss(cursorState.mode, targetState);
+    if (elements.levelPreviewStageCanvas.style.cursor !== nextCursor) {
+      elements.levelPreviewStageCanvas.style.cursor = nextCursor;
+    }
+  }
+  return changed;
+}
+
+function resetLevelPreviewStageCursorOverlayState(targetState = state) {
+  levelPreviewStageCursorOverlayState.mode = "default";
+  levelPreviewStageCursorOverlayState.x = 0;
+  levelPreviewStageCursorOverlayState.y = 0;
+  levelPreviewStageCursorOverlayState.visible = false;
+  if (elements.levelPreviewStageCanvas) {
+    elements.levelPreviewStageCanvas.style.cursor = getLevelPreviewStageCursorCss("default", targetState);
+  }
+}
+
+function drawLevelPreviewStageCursorOverlay(stageCtx, gameRect, targetState = state) {
+  if (!stageCtx || !gameRect || !shouldDrawLevelPreviewStageCursorOverlay(targetState)) {
+    return;
+  }
+  const cursorImage = getLevelPreviewCursorImageByMode(levelPreviewStageCursorOverlayState.mode, targetState);
+  if (!cursorImage || cursorImage.naturalWidth <= 0 || cursorImage.naturalHeight <= 0) {
+    return;
+  }
+  const scaleX = Number(gameRect.width || 0) / LEVEL_PREVIEW_GAME_NATIVE_WIDTH;
+  const scaleY = Number(gameRect.height || 0) / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT;
+  const drawWidth = Math.max(1, cursorImage.naturalWidth * scaleX);
+  const drawHeight = Math.max(1, cursorImage.naturalHeight * scaleY);
+  stageCtx.save();
+  stageCtx.drawImage(cursorImage, levelPreviewStageCursorOverlayState.x, levelPreviewStageCursorOverlayState.y, drawWidth, drawHeight);
+  stageCtx.restore();
+}
+
+function setLevelPreviewStageCursor(mode, targetState = state) {
+  const normalizedMode = normalizeLevelPreviewCursorMode(mode);
+  const modeChanged = levelPreviewStageCursorOverlayState.mode !== normalizedMode;
+  levelPreviewStageCursorOverlayState.mode = normalizedMode;
+  if (!elements.levelPreviewStageCanvas) {
+    return;
+  }
+  const nextCursor = getLevelPreviewStageCursorCss(normalizedMode, targetState);
+  if (elements.levelPreviewStageCanvas.style.cursor === nextCursor) {
+    if (modeChanged && shouldDrawLevelPreviewStageCursorOverlay(targetState)) {
+      queueLevelPreviewStageCanvasRedraw();
+    }
+    return;
+  }
+  elements.levelPreviewStageCanvas.style.cursor = nextCursor;
+  if (shouldDrawLevelPreviewStageCursorOverlay(targetState)) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
+}
+
+function setAnswerSheetCanvasCursor(mode, targetState = state) {
+  if (!elements.answerSheetCanvas) {
+    return;
+  }
+  if (
+    elements.levelPreviewStageCanvas &&
+    elements.answerSheetCanvas === elements.levelPreviewStageCanvas &&
+    elements.levelPreviewModal &&
+    !elements.levelPreviewModal.classList.contains("hidden")
+  ) {
+    setLevelPreviewStageCursor(mode, targetState);
+    return;
+  }
+  const nextCursor = getLevelPreviewCursorStyle(mode, targetState);
+  if (elements.answerSheetCanvas.style.cursor === nextCursor) {
+    return;
+  }
+  elements.answerSheetCanvas.style.cursor = nextCursor;
 }
 
 function setSettingsGuiAssetSelection(slotKey, imageId, targetState = state) {
@@ -3232,7 +3472,7 @@ function getGuiBackgroundSlots(targetState = state) {
 }
 
 function setGuiBackgroundSlotSelection(sectionId, imageId, targetState = state) {
-  if (!LEVEL_PREVIEW_STAGE_SECTION_ORDER.includes(sectionId)) {
+  if (!GUI_BACKGROUND_SECTION_IDS.includes(sectionId)) {
     return false;
   }
   const slots = getGuiBackgroundSlots(targetState);
@@ -3248,7 +3488,7 @@ function setGuiBackgroundSlotSelection(sectionId, imageId, targetState = state) 
 }
 
 function getGuiBackgroundImageBySection(sectionId, targetState = state) {
-  if (!LEVEL_PREVIEW_STAGE_SECTION_ORDER.includes(sectionId)) {
+  if (!GUI_BACKGROUND_SECTION_IDS.includes(sectionId)) {
     return null;
   }
   const slots = getGuiBackgroundSlots(targetState);
@@ -3263,7 +3503,7 @@ function pruneMissingGuiBackgroundSlotIds(targetState = state) {
   const slots = getGuiBackgroundSlots(targetState);
   const libraryIds = new Set(getGuiImageLibrary(targetState).map((entry) => String(entry && entry.id ? entry.id : "")));
   let changed = false;
-  LEVEL_PREVIEW_STAGE_SECTION_ORDER.forEach((sectionId) => {
+  GUI_BACKGROUND_SECTION_IDS.forEach((sectionId) => {
     const currentId = String(slots[sectionId] || "");
     if (!currentId) {
       return;
@@ -4461,7 +4701,7 @@ async function uploadInventoryLibraryImages(event) {
   for (const file of files) {
     try {
       const image = await readFileAsDataUrl(file);
-      createOrReuseInventoryImageLibraryEntry(image, file.name);
+      createOrReuseInventoryImageLibraryEntry(image, file.name, state, { allowDuplicateImage: true });
     } catch (error) {
       console.error("Inventory library image upload failed:", error);
       window.alert(`Could not load "${file.name}" as an inventory library image.`);
@@ -7026,6 +7266,7 @@ function drawAnswerSheetCanvas() {
       interactive: true,
     });
     addLevelPreviewBackgroundTargetHitRegions(previewBackgroundRender ? previewBackgroundRender.targetRects : []);
+    drawLevelPreviewStageCursorOverlay(answerSheetCtx, previewGameRect);
   };
 
   const level = getAnswerSheetEditorLevel();
@@ -7092,25 +7333,25 @@ function drawAnswerSheetCanvas() {
   }
   if (answerSheetEditor.testMode) {
     if (answerSheetEditor.testState.draggingTokenId) {
-      elements.answerSheetCanvas.style.cursor = "grabbing";
+      setAnswerSheetCanvasCursor("grabbing");
     } else if (answerSheetEditor.panning) {
-      elements.answerSheetCanvas.style.cursor = "grabbing";
+      setAnswerSheetCanvasCursor("grabbing");
     } else {
-      elements.answerSheetCanvas.style.cursor = "default";
+      setAnswerSheetCanvasCursor("default");
     }
   } else if (answerSheetEditor.moving) {
-    elements.answerSheetCanvas.style.cursor = "grabbing";
+    setAnswerSheetCanvasCursor("grabbing");
   } else if (answerSheetEditor.resizing) {
     const isGroupBoxVerticalResize =
       answerSheetEditor.resizeTargetType === ANSWER_SHEET_DRAW_MODE_GROUPBOX &&
       answerSheetEditor.resizeCorner === "b";
     elements.answerSheetCanvas.style.cursor = isGroupBoxVerticalResize ? "ns-resize" : "ew-resize";
   } else if (answerSheetEditor.panning) {
-    elements.answerSheetCanvas.style.cursor = "grabbing";
+    setAnswerSheetCanvasCursor("grabbing");
   } else if (answerSheetEditor.selectGroupMode || answerSheetEditor.showAnswerPairsMode) {
-    elements.answerSheetCanvas.style.cursor = "pointer";
+    setAnswerSheetCanvasCursor("pointer");
   } else {
-    elements.answerSheetCanvas.style.cursor = "default";
+    setAnswerSheetCanvasCursor("default");
   }
 
   if (answerSheetEditor.testMode) {
@@ -14355,6 +14596,60 @@ function getLevelPreviewEvidence(level = getLevelPreviewLevel()) {
   return level.evidence.find((entry) => entry && entry.id === levelPreviewState.evidenceId) || null;
 }
 
+function resetLevelPreviewDialogInventorySelection() {
+  levelPreviewState.dialogInventoryItemId = null;
+  levelPreviewState.dialogInventoryInterfaceImageId = null;
+  levelPreviewStageHoveredInventoryItemId = "";
+  levelPreviewStageHoveredInventoryInterfaceTabId = "";
+  resetLevelPreviewInventoryInterfaceOpenAnimation();
+}
+
+function getLevelPreviewDialogHotspot(level = getLevelPreviewLevel(), evidence = getLevelPreviewEvidence(level)) {
+  if (!evidence || !Array.isArray(evidence.hotspots) || !levelPreviewState.dialogHotspotId) {
+    return null;
+  }
+  return evidence.hotspots.find((entry) => entry && entry.id === levelPreviewState.dialogHotspotId) || null;
+}
+
+function getLevelPreviewDialogSelectedInventoryItem(hotspot) {
+  if (!hotspot || !Array.isArray(hotspot.inventoryItems) || !levelPreviewState.dialogInventoryItemId) {
+    return null;
+  }
+  return (
+    hotspot.inventoryItems.find((item) => item && item.id === levelPreviewState.dialogInventoryItemId) || null
+  );
+}
+
+function getLevelPreviewDialogInventoryInterfaceImages(hotspot, selectedInventoryItem = null) {
+  if (!hotspot || normalizeHotspotType(hotspot.type) !== HOTSPOT_TYPE_INVENTORY) {
+    return [];
+  }
+  const selectedItem =
+    selectedInventoryItem || getLevelPreviewDialogSelectedInventoryItem(hotspot);
+  if (!selectedItem || !selectedItem.isComputerInterface) {
+    return [];
+  }
+  return getAssignedInterfaceImagesByIds(selectedItem.computerInterfaceImageIds);
+}
+
+function preloadLevelPreviewInterfaceImagesByIds(interfaceImageIds) {
+  const interfaceEntries = getAssignedInterfaceImagesByIds(interfaceImageIds);
+  interfaceEntries.forEach((entry) => {
+    if (!entry || !entry.image) {
+      return;
+    }
+    getOrLoadAnswerSheetImageSource(entry.image, () => {
+      if (
+        elements.levelPreviewModal &&
+        !elements.levelPreviewModal.classList.contains("hidden") &&
+        levelPreviewState.activeSection === "evidence"
+      ) {
+        queueLevelPreviewStageCanvasRedraw();
+      }
+    });
+  });
+}
+
 function clampLevelPreviewCardToModalBounds() {
   if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
     return;
@@ -14645,6 +14940,50 @@ function findLevelPreviewStageHitRegion(point) {
     }
   }
   return null;
+}
+
+function findLevelPreviewStageHitRegionExcludingTypes(point, excludedTypes = []) {
+  const excluded = excludedTypes instanceof Set ? excludedTypes : new Set(excludedTypes);
+  for (let index = levelPreviewStageHitRegions.length - 1; index >= 0; index -= 1) {
+    const region = levelPreviewStageHitRegions[index];
+    if (excluded.has(region.type)) {
+      continue;
+    }
+    if (isPointInLevelPreviewStageRegion(point, region)) {
+      return region;
+    }
+  }
+  return null;
+}
+
+function findLevelPreviewStageHitRegionByType(point, type) {
+  const wantedType = String(type || "");
+  if (!wantedType) {
+    return null;
+  }
+  for (let index = levelPreviewStageHitRegions.length - 1; index >= 0; index -= 1) {
+    const region = levelPreviewStageHitRegions[index];
+    if (!region || region.type !== wantedType) {
+      continue;
+    }
+    if (isPointInLevelPreviewStageRegion(point, region)) {
+      return region;
+    }
+  }
+  return null;
+}
+
+function isLevelPreviewDialogOverlayHitType(type) {
+  const normalizedType = String(type || "");
+  return (
+    normalizedType === "dialog-body" ||
+    normalizedType === "dialog-backdrop" ||
+    normalizedType === "dialog-close" ||
+    normalizedType === "inventory-panel" ||
+    normalizedType === "inventory-interface-panel" ||
+    normalizedType === "inventory-item" ||
+    normalizedType === "dialog-interface-trigger"
+  );
 }
 
 function drawLevelPreviewCanvasGlowText(stageCtx, text, x, y, sizePx, options = {}) {
@@ -15029,7 +15368,7 @@ function buildLevelPreviewBackgroundTargetHitRects(selectedEntry, entries, drawn
         width: selectedTriggerRect.width * scaleX,
         height: selectedTriggerRect.height * scaleY,
       },
-      data: null,
+      data: { imageId: selectedEntry.id },
     });
   }
   for (const targetEntry of entries) {
@@ -15147,9 +15486,7 @@ function beginLevelPreviewSettingsSliderDrag(pointerX, pointerOffsetX) {
   levelPreviewSettingsSliderState.dragging = true;
   levelPreviewSettingsSliderState.pointerOffsetX = Number(pointerOffsetX) || 0;
   levelPreviewSettingsSliderState.movedDuringDrag = false;
-  if (elements.levelPreviewStageCanvas) {
-    elements.levelPreviewStageCanvas.style.cursor = "grabbing";
-  }
+  setLevelPreviewStageCursor("grabbing");
   window.addEventListener("mousemove", handleLevelPreviewSettingsSliderDragMove);
   window.addEventListener("mouseup", handleLevelPreviewSettingsSliderDragEnd);
 }
@@ -15164,11 +15501,17 @@ function handleLevelPreviewSettingsSliderDragMove(event) {
   ) {
     return;
   }
+  const cursorOverlayMoved = setLevelPreviewStageCursorOverlayPosition(
+    getCanvasPoint(event, elements.levelPreviewStageCanvas),
+    true
+  );
   const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
   const nextHandleLeftX = point.x - levelPreviewSettingsSliderState.pointerOffsetX;
   const changed = updateLevelPreviewSettingsSliderValueFromHandleLeft(nextHandleLeftX);
   if (changed) {
     levelPreviewSettingsSliderState.movedDuringDrag = true;
+  }
+  if (changed || (cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay())) {
     queueLevelPreviewStageCanvasRedraw();
   }
 }
@@ -15189,9 +15532,7 @@ function handleLevelPreviewSettingsSliderDragEnd() {
   }
   window.removeEventListener("mousemove", handleLevelPreviewSettingsSliderDragMove);
   window.removeEventListener("mouseup", handleLevelPreviewSettingsSliderDragEnd);
-  if (elements.levelPreviewStageCanvas) {
-    elements.levelPreviewStageCanvas.style.cursor = "default";
-  }
+  setLevelPreviewStageCursor("default");
   queueLevelPreviewStageCanvasRedraw();
 }
 
@@ -15602,8 +15943,26 @@ function drawLevelPreviewEvidenceGrid(stageCtx, contentRect, evidenceEntries, ga
     const buttonRect = mapLayoutRectToCanvas(buttonRectLayout);
     const labelRect = mapLayoutRectToCanvas(labelRectLayout);
     const isActive = entry.id === levelPreviewState.evidenceId;
+    const isHovered = entry.id === levelPreviewStageHoveredThumbEvidenceId;
+    const hoverScale = isHovered ? LEVEL_PREVIEW_EVIDENCE_THUMB_HOVER_SCALE : 1;
+    let interactiveButtonRect = buttonRect;
 
     stageCtx.save();
+    if (buttonRect && hoverScale !== 1) {
+      const centerX = buttonRect.x + buttonRect.width / 2;
+      const centerY = buttonRect.y + buttonRect.height / 2;
+      const scaledWidth = Math.max(1, buttonRect.width * hoverScale);
+      const scaledHeight = Math.max(1, buttonRect.height * hoverScale);
+      interactiveButtonRect = {
+        x: centerX - scaledWidth / 2,
+        y: centerY - scaledHeight / 2,
+        width: scaledWidth,
+        height: scaledHeight,
+      };
+      stageCtx.translate(centerX, centerY);
+      stageCtx.scale(hoverScale, hoverScale);
+      stageCtx.translate(-centerX, -centerY);
+    }
     // Keep card backing fully opaque so stacked thumbnails render with the same black base.
     if (buttonRect) {
       stageCtx.fillStyle = "#000000";
@@ -15646,14 +16005,658 @@ function drawLevelPreviewEvidenceGrid(stageCtx, contentRect, evidenceEntries, ga
       }
     }
     stageCtx.restore();
-    if (buttonRect) {
-      addLevelPreviewStageRectHitRegion("thumb", buttonRect, { evidenceId: entry.id });
+    if (interactiveButtonRect) {
+      addLevelPreviewStageRectHitRegion("thumb", interactiveButtonRect, { evidenceId: entry.id });
     }
   });
 }
 
-function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameRect = null) {
+function getLevelPreviewInventoryItemsForHotspot(hotspot, maxItems = LEVEL_PREVIEW_INVENTORY_SLOT_COUNT) {
+  if (!hotspot || !Array.isArray(hotspot.inventoryItems)) {
+    return [];
+  }
+  const normalizedMax = Math.max(1, Math.floor(Number(maxItems) || LEVEL_PREVIEW_INVENTORY_SLOT_COUNT));
+  return hotspot.inventoryItems.filter((item) => Boolean(item && item.image)).slice(0, normalizedMax);
+}
+
+function resetLevelPreviewInventoryOverlayAnimation() {
+  levelPreviewInventoryOverlayAnimation.hotspotId = null;
+  levelPreviewInventoryOverlayAnimation.startedAtMs = 0;
+}
+
+function resetLevelPreviewInventoryInterfaceOpenAnimation() {
+  levelPreviewInventoryInterfaceOpenAnimation.hotspotId = null;
+  levelPreviewInventoryInterfaceOpenAnimation.itemId = null;
+  levelPreviewInventoryInterfaceOpenAnimation.interfaceImageId = null;
+  levelPreviewInventoryInterfaceOpenAnimation.startedAtMs = 0;
+  levelPreviewInventoryInterfaceOpenAnimation.originX = 0;
+  levelPreviewInventoryInterfaceOpenAnimation.originY = 0;
+}
+
+function startLevelPreviewInventoryInterfaceOpenAnimation(
+  hotspotId,
+  itemId,
+  interfaceImageId,
+  originPoint = null
+) {
+  const normalizedHotspotId = String(hotspotId || "");
+  const normalizedItemId = String(itemId || "");
+  const normalizedInterfaceImageId = String(interfaceImageId || "");
+  if (!normalizedHotspotId || !normalizedItemId || !normalizedInterfaceImageId) {
+    resetLevelPreviewInventoryInterfaceOpenAnimation();
+    return;
+  }
+  const originX = Number(originPoint && originPoint.x);
+  const originY = Number(originPoint && originPoint.y);
+  levelPreviewInventoryInterfaceOpenAnimation.hotspotId = normalizedHotspotId;
+  levelPreviewInventoryInterfaceOpenAnimation.itemId = normalizedItemId;
+  levelPreviewInventoryInterfaceOpenAnimation.interfaceImageId = normalizedInterfaceImageId;
+  levelPreviewInventoryInterfaceOpenAnimation.startedAtMs = performance.now();
+  levelPreviewInventoryInterfaceOpenAnimation.originX = Number.isFinite(originX) ? originX : 0;
+  levelPreviewInventoryInterfaceOpenAnimation.originY = Number.isFinite(originY) ? originY : 0;
+}
+
+function resetLevelPreviewEvidenceViewerOpenAnimation() {
+  levelPreviewEvidenceViewerOpenAnimation.evidenceId = null;
+  levelPreviewEvidenceViewerOpenAnimation.startedAtMs = 0;
+  levelPreviewEvidenceViewerOpenAnimation.originX = 0;
+  levelPreviewEvidenceViewerOpenAnimation.originY = 0;
+}
+
+function startLevelPreviewEvidenceViewerOpenAnimation(evidenceId, originPoint = null) {
+  const normalizedEvidenceId = String(evidenceId || "");
+  if (!normalizedEvidenceId) {
+    resetLevelPreviewEvidenceViewerOpenAnimation();
+    return;
+  }
+  const originX = Number(originPoint && originPoint.x);
+  const originY = Number(originPoint && originPoint.y);
+  levelPreviewEvidenceViewerOpenAnimation.evidenceId = normalizedEvidenceId;
+  levelPreviewEvidenceViewerOpenAnimation.startedAtMs = performance.now();
+  levelPreviewEvidenceViewerOpenAnimation.originX = Number.isFinite(originX) ? originX : 0;
+  levelPreviewEvidenceViewerOpenAnimation.originY = Number.isFinite(originY) ? originY : 0;
+}
+
+function easeOutBack(value, overshoot = LEVEL_PREVIEW_INVENTORY_OVERLAY_BACK_OVERSHOOT) {
+  const t = clamp(Number(value) || 0, 0, 1);
+  const c1 = Number.isFinite(Number(overshoot)) ? Number(overshoot) : LEVEL_PREVIEW_INVENTORY_OVERLAY_BACK_OVERSHOOT;
+  const c3 = c1 + 1;
+  const shifted = t - 1;
+  return 1 + c3 * shifted * shifted * shifted + c1 * shifted * shifted;
+}
+
+function getLevelPreviewInventoryAnimatedSurfaceRect(finalRect, hotspot, originPoint = null) {
+  if (!finalRect || !hotspot) {
+    return finalRect;
+  }
+  if (normalizeHotspotType(hotspot.type) !== HOTSPOT_TYPE_INVENTORY) {
+    return finalRect;
+  }
+  const animation = levelPreviewInventoryOverlayAnimation;
+  if (!animation || animation.hotspotId !== hotspot.id || !(animation.startedAtMs > 0)) {
+    return finalRect;
+  }
+
+  const durationMs = Math.max(1, Number(LEVEL_PREVIEW_INVENTORY_OVERLAY_OPEN_DURATION_MS) || 1);
+  const elapsedMs = Math.max(0, performance.now() - Number(animation.startedAtMs || 0));
+  const progress = clamp(elapsedMs / durationMs, 0, 1);
+  const settlePortion = clamp(Number(LEVEL_PREVIEW_INVENTORY_OVERLAY_POSITION_SETTLE_PORTION) || 0.72, 0.2, 1);
+  const positionProgress = clamp(progress / settlePortion, 0, 1);
+  const positionEase = 1 - Math.pow(1 - positionProgress, 3);
+  const scaleEase = easeOutBack(progress);
+  const animatedScale =
+    LEVEL_PREVIEW_INVENTORY_OVERLAY_START_SCALE +
+    (1 - LEVEL_PREVIEW_INVENTORY_OVERLAY_START_SCALE) * scaleEase;
+
+  const finalCenterX = Number(finalRect.x || 0) + Number(finalRect.width || 0) / 2;
+  const finalCenterY = Number(finalRect.y || 0) + Number(finalRect.height || 0) / 2;
+  const originX = Number.isFinite(Number(originPoint && originPoint.x)) ? Number(originPoint.x) : finalCenterX;
+  const originY = Number.isFinite(Number(originPoint && originPoint.y)) ? Number(originPoint.y) : finalCenterY;
+  const centerX = originX + (finalCenterX - originX) * positionEase;
+  const centerY = originY + (finalCenterY - originY) * positionEase;
+  const width = Math.max(1, Number(finalRect.width || 1) * animatedScale);
+  const height = Math.max(1, Number(finalRect.height || 1) * animatedScale);
+
+  if (progress < 1) {
+    queueLevelPreviewStageCanvasRedraw();
+  } else if (animation.hotspotId === hotspot.id) {
+    resetLevelPreviewInventoryOverlayAnimation();
+  }
+
+  return {
+    x: centerX - width / 2,
+    y: centerY - height / 2,
+    width,
+    height,
+  };
+}
+
+function getLevelPreviewInventoryInterfaceAnimatedRect(
+  finalRect,
+  hotspot,
+  selectedInventoryItem,
+  activeInventoryInterface
+) {
+  if (!finalRect || !hotspot || !selectedInventoryItem || !activeInventoryInterface) {
+    return { rect: finalRect, isAnimating: false };
+  }
+  const expectedHotspotId = String(hotspot.id || "");
+  const expectedItemId = String(selectedInventoryItem.id || "");
+  const expectedInterfaceImageId = String(activeInventoryInterface.id || "");
+  if (!expectedHotspotId || !expectedItemId || !expectedInterfaceImageId) {
+    return { rect: finalRect, isAnimating: false };
+  }
+  const animation = levelPreviewInventoryInterfaceOpenAnimation;
+  if (
+    !animation ||
+    animation.hotspotId !== expectedHotspotId ||
+    animation.itemId !== expectedItemId ||
+    animation.interfaceImageId !== expectedInterfaceImageId ||
+    !(animation.startedAtMs > 0)
+  ) {
+    return { rect: finalRect, isAnimating: false };
+  }
+
+  const durationMs = Math.max(1, Number(LEVEL_PREVIEW_INVENTORY_OVERLAY_OPEN_DURATION_MS) || 1);
+  const elapsedMs = Math.max(0, performance.now() - Number(animation.startedAtMs || 0));
+  const progress = clamp(elapsedMs / durationMs, 0, 1);
+  const settlePortion = clamp(
+    Number(LEVEL_PREVIEW_INVENTORY_OVERLAY_POSITION_SETTLE_PORTION) || 0.72,
+    0.2,
+    1
+  );
+  const positionProgress = clamp(progress / settlePortion, 0, 1);
+  const positionEase = 1 - Math.pow(1 - positionProgress, 3);
+  const scaleEase = easeOutBack(progress);
+  const animatedScale =
+    LEVEL_PREVIEW_INVENTORY_OVERLAY_START_SCALE +
+    (1 - LEVEL_PREVIEW_INVENTORY_OVERLAY_START_SCALE) * scaleEase;
+
+  const finalCenterX = Number(finalRect.x || 0) + Number(finalRect.width || 0) / 2;
+  const finalCenterY = Number(finalRect.y || 0) + Number(finalRect.height || 0) / 2;
+  const originX = Number.isFinite(Number(animation.originX)) ? Number(animation.originX) : finalCenterX;
+  const originY = Number.isFinite(Number(animation.originY)) ? Number(animation.originY) : finalCenterY;
+  const centerX = originX + (finalCenterX - originX) * positionEase;
+  const centerY = originY + (finalCenterY - originY) * positionEase;
+  const width = Math.max(1, Number(finalRect.width || 1) * animatedScale);
+  const height = Math.max(1, Number(finalRect.height || 1) * animatedScale);
+
+  if (progress < 1) {
+    queueLevelPreviewStageCanvasRedraw();
+  } else if (
+    animation.hotspotId === expectedHotspotId &&
+    animation.itemId === expectedItemId &&
+    animation.interfaceImageId === expectedInterfaceImageId
+  ) {
+    resetLevelPreviewInventoryInterfaceOpenAnimation();
+  }
+
+  return {
+    rect: {
+      x: centerX - width / 2,
+      y: centerY - height / 2,
+      width,
+      height,
+    },
+    isAnimating: progress < 1,
+  };
+}
+
+function getLevelPreviewEvidenceViewerAnimatedRect(finalRect, selectedEvidence) {
+  if (!finalRect || !selectedEvidence || !selectedEvidence.id) {
+    return { rect: finalRect, isAnimating: false };
+  }
+  const animation = levelPreviewEvidenceViewerOpenAnimation;
+  if (!animation || animation.evidenceId !== selectedEvidence.id || !(animation.startedAtMs > 0)) {
+    return { rect: finalRect, isAnimating: false };
+  }
+
+  const durationMs = Math.max(1, Number(LEVEL_PREVIEW_INVENTORY_OVERLAY_OPEN_DURATION_MS) || 1);
+  const elapsedMs = Math.max(0, performance.now() - Number(animation.startedAtMs || 0));
+  const progress = clamp(elapsedMs / durationMs, 0, 1);
+  const settlePortion = clamp(Number(LEVEL_PREVIEW_INVENTORY_OVERLAY_POSITION_SETTLE_PORTION) || 0.72, 0.2, 1);
+  const positionProgress = clamp(progress / settlePortion, 0, 1);
+  const positionEase = 1 - Math.pow(1 - positionProgress, 3);
+  const scaleEase = 1 - Math.pow(1 - progress, 3);
+  const animatedScale =
+    LEVEL_PREVIEW_INVENTORY_OVERLAY_START_SCALE +
+    (1 - LEVEL_PREVIEW_INVENTORY_OVERLAY_START_SCALE) * scaleEase;
+
+  const finalCenterX = Number(finalRect.x || 0) + Number(finalRect.width || 0) / 2;
+  const finalCenterY = Number(finalRect.y || 0) + Number(finalRect.height || 0) / 2;
+  const originX = Number.isFinite(Number(animation.originX)) ? Number(animation.originX) : finalCenterX;
+  const originY = Number.isFinite(Number(animation.originY)) ? Number(animation.originY) : finalCenterY;
+  const centerX = originX + (finalCenterX - originX) * positionEase;
+  const centerY = originY + (finalCenterY - originY) * positionEase;
+  const width = Math.max(1, Number(finalRect.width || 1) * animatedScale);
+  const height = Math.max(1, Number(finalRect.height || 1) * animatedScale);
+
+  if (progress < 1) {
+    queueLevelPreviewStageCanvasRedraw();
+  } else if (animation.evidenceId === selectedEvidence.id) {
+    resetLevelPreviewEvidenceViewerOpenAnimation();
+  }
+
+  return {
+    rect: {
+      x: centerX - width / 2,
+      y: centerY - height / 2,
+      width,
+      height,
+    },
+    isAnimating: progress < 1,
+  };
+}
+
+function getLevelPreviewInventoryCanonicalSurfaceRect() {
+  return {
+    x: INVENTORY_PREVIEW_SURFACE_CANONICAL_X,
+    y: INVENTORY_PREVIEW_SURFACE_CANONICAL_Y,
+    width: INVENTORY_PREVIEW_SURFACE_CANONICAL_WIDTH,
+    height: INVENTORY_PREVIEW_SURFACE_CANONICAL_HEIGHT,
+  };
+}
+
+function getLevelPreviewInventorySurfaceRect(paneRect, gameRect = null) {
+  const canonicalSurfaceRect = getLevelPreviewInventoryCanonicalSurfaceRect();
+  const mappedCanonicalRect = gameRect
+    ? mapLevelPreviewCanonicalRectToCanvasRect(canonicalSurfaceRect, gameRect)
+    : null;
+  if (mappedCanonicalRect && mappedCanonicalRect.width > 0 && mappedCanonicalRect.height > 0) {
+    return mappedCanonicalRect;
+  }
+  return {
+    x: Number(paneRect && paneRect.x ? paneRect.x : 0),
+    y: Number(paneRect && paneRect.y ? paneRect.y : 0),
+    width: Math.max(1, Number(paneRect && paneRect.width ? paneRect.width : 1)),
+    height: Math.max(1, Number(paneRect && paneRect.height ? paneRect.height : 1)),
+  };
+}
+
+function getLevelPreviewInventoryCanonicalSlotRects(slotCount = LEVEL_PREVIEW_INVENTORY_SLOT_COUNT) {
+  const surfaceRect = getLevelPreviewInventoryCanonicalSurfaceRect();
+  const normalizedCount = Math.max(1, Math.floor(Number(slotCount) || LEVEL_PREVIEW_INVENTORY_SLOT_COUNT));
+  const safeWidth = Math.max(1, Number(surfaceRect.width) || 1);
+  const safeHeight = Math.max(1, Number(surfaceRect.height) || 1);
+  const horizontalPadding = clamp(Math.round(safeWidth * 0.062), 20, Math.round(safeWidth * 0.17));
+  let gap = clamp(Math.round(safeWidth * 0.04), 22, 90);
+  const widthWithoutPadding = Math.max(1, safeWidth - horizontalPadding * 2);
+  const widthForSlots = Math.max(1, widthWithoutPadding - gap * (normalizedCount - 1));
+  let slotSize = Math.max(1, widthForSlots / normalizedCount);
+  const maxSlotByHeight = Math.max(1, safeHeight * 0.26);
+  if (slotSize > maxSlotByHeight) {
+    slotSize = maxSlotByHeight;
+    const rowWidthAtMaxHeight = slotSize * normalizedCount;
+    if (normalizedCount > 1) {
+      gap = Math.max(4, (widthWithoutPadding - rowWidthAtMaxHeight) / (normalizedCount - 1));
+    } else {
+      gap = 0;
+    }
+  }
+
+  const rowWidth = slotSize * normalizedCount + gap * (normalizedCount - 1);
+  const startX = Number(surfaceRect.x || 0) + (safeWidth - rowWidth) / 2;
+  const slotY = Number(surfaceRect.y || 0) + (safeHeight - slotSize) / 2;
+
+  const slots = [];
+  for (let index = 0; index < normalizedCount; index += 1) {
+    slots.push({
+      x: startX + index * (slotSize + gap),
+      y: slotY,
+      width: slotSize,
+      height: slotSize,
+    });
+  }
+  return slots;
+}
+
+function mapInventoryCanonicalRectToDrawnSurfaceRect(canonicalRect, drawnSurfaceRect) {
+  if (!canonicalRect || !drawnSurfaceRect) {
+    return null;
+  }
+  const canonicalSurfaceRect = getLevelPreviewInventoryCanonicalSurfaceRect();
+  const canonicalWidth = Math.max(1, Number(canonicalSurfaceRect.width) || 1);
+  const canonicalHeight = Math.max(1, Number(canonicalSurfaceRect.height) || 1);
+  const normalizedX = (Number(canonicalRect.x) - Number(canonicalSurfaceRect.x || 0)) / canonicalWidth;
+  const normalizedY = (Number(canonicalRect.y) - Number(canonicalSurfaceRect.y || 0)) / canonicalHeight;
+  const normalizedWidth = (Number(canonicalRect.width) || 0) / canonicalWidth;
+  const normalizedHeight = (Number(canonicalRect.height) || 0) / canonicalHeight;
+  return {
+    x: Number(drawnSurfaceRect.x || 0) + normalizedX * Number(drawnSurfaceRect.width || 0),
+    y: Number(drawnSurfaceRect.y || 0) + normalizedY * Number(drawnSurfaceRect.height || 0),
+    width: Math.max(1, normalizedWidth * Number(drawnSurfaceRect.width || 0)),
+    height: Math.max(1, normalizedHeight * Number(drawnSurfaceRect.height || 0)),
+  };
+}
+
+function getLevelPreviewInventorySlotRects(drawnSurfaceRect, slotCount = LEVEL_PREVIEW_INVENTORY_SLOT_COUNT) {
+  if (!drawnSurfaceRect) {
+    return [];
+  }
+  return getLevelPreviewInventoryCanonicalSlotRects(slotCount)
+    .map((canonicalRect) => mapInventoryCanonicalRectToDrawnSurfaceRect(canonicalRect, drawnSurfaceRect))
+    .filter((mappedRect) => mappedRect && mappedRect.width > 0 && mappedRect.height > 0);
+}
+
+function drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, gameRect = null, options = {}) {
+  if (!stageCtx || !paneRect || !hotspot) {
+    return;
+  }
+  const baseSurfaceRect = getLevelPreviewInventorySurfaceRect(paneRect, gameRect);
+  const animationOriginPoint = options && options.originPoint ? options.originPoint : null;
+  const surfaceRect = getLevelPreviewInventoryAnimatedSurfaceRect(
+    baseSurfaceRect,
+    hotspot,
+    animationOriginPoint
+  );
+  const inventoryBackground = getGuiBackgroundImageBySection("inventory");
+  const inventoryBackgroundImage =
+    inventoryBackground && inventoryBackground.image ? getLevelPreviewStageImage(inventoryBackground.image) : null;
+  let drawnInventoryRect = null;
+
+  stageCtx.save();
+  if (inventoryBackgroundImage) {
+    drawnInventoryRect = drawLevelPreviewContainedImage(stageCtx, inventoryBackgroundImage, surfaceRect);
+  } else {
+    stageCtx.fillStyle = "rgba(7, 12, 14, 0.96)";
+    stageCtx.fillRect(surfaceRect.x, surfaceRect.y, surfaceRect.width, surfaceRect.height);
+    const hintText = inventoryBackground
+      ? "Loading inventory background..."
+      : "Set GUI Images > Inventory background to preview inventory.";
+    drawLevelPreviewCanvasGlowText(
+      stageCtx,
+      hintText,
+      surfaceRect.x + surfaceRect.width / 2,
+      surfaceRect.y + Math.max(20, surfaceRect.height * 0.2),
+      clamp(Math.round(Math.min(surfaceRect.width, surfaceRect.height) * 0.034), 12, 30),
+      { align: "center", baseline: "middle" }
+    );
+  }
+
+  const slotAnchorRect =
+    drawnInventoryRect && drawnInventoryRect.width > 0 && drawnInventoryRect.height > 0
+      ? drawnInventoryRect
+      : surfaceRect;
+  const inventoryPanelRect = {
+    x: Number(slotAnchorRect.x || 0),
+    y: Number(slotAnchorRect.y || 0),
+    width: Math.max(1, Number(slotAnchorRect.width || 1)),
+    height: Math.max(1, Number(slotAnchorRect.height || 1)),
+  };
+  let interfacePanelRect = null;
+  const slotRects = getLevelPreviewInventorySlotRects(slotAnchorRect, LEVEL_PREVIEW_INVENTORY_SLOT_COUNT);
+  const inventoryItems = getLevelPreviewInventoryItemsForHotspot(hotspot, LEVEL_PREVIEW_INVENTORY_SLOT_COUNT);
+  const selectedInventoryItem = getLevelPreviewDialogSelectedInventoryItem(hotspot);
+  const selectedInterfaceImages = getLevelPreviewDialogInventoryInterfaceImages(
+    hotspot,
+    selectedInventoryItem
+  );
+  const activeInterfaceImageId = String(levelPreviewState.dialogInventoryInterfaceImageId || "");
+  const activeInventoryInterface =
+    selectedInterfaceImages.find((entry) => entry && entry.id === activeInterfaceImageId) ||
+    (selectedInterfaceImages.length ? selectedInterfaceImages[0] : null);
+  const interactiveHitRegions = [];
+  const inventoryItemParticleTimeMs = performance.now();
+  let hasInteractiveInventoryItemParticles = false;
+  let hasInteractiveInterfaceTabParticles = false;
+
+  if (activeInventoryInterface && activeInventoryInterface.image) {
+    const interfaceImage = getLevelPreviewStageImage(activeInventoryInterface.image);
+    if (interfaceImage) {
+      const interfaceImageWidth =
+        Math.max(1, Number(interfaceImage.naturalWidth) || Number(interfaceImage.width) || 1);
+      const interfaceImageHeight =
+        Math.max(1, Number(interfaceImage.naturalHeight) || Number(interfaceImage.height) || 1);
+      const interfaceRectLerp = clamp(
+        Number(LEVEL_PREVIEW_INVENTORY_INTERFACE_LERP_TO_SURFACE) || 0.36,
+        0,
+        1
+      );
+      const interfaceDisplayRect = {
+        x: slotAnchorRect.x + (surfaceRect.x - slotAnchorRect.x) * interfaceRectLerp,
+        y: slotAnchorRect.y + (surfaceRect.y - slotAnchorRect.y) * interfaceRectLerp,
+        width: Math.max(
+          1,
+          slotAnchorRect.width + (surfaceRect.width - slotAnchorRect.width) * interfaceRectLerp
+        ),
+        height: Math.max(
+          1,
+          slotAnchorRect.height + (surfaceRect.height - slotAnchorRect.height) * interfaceRectLerp
+        ),
+      };
+      const interfaceOpenAnimation = getLevelPreviewInventoryInterfaceAnimatedRect(
+        interfaceDisplayRect,
+        hotspot,
+        selectedInventoryItem,
+        activeInventoryInterface
+      );
+      const animatedInterfaceDisplayRect = interfaceOpenAnimation.rect || interfaceDisplayRect;
+      const drawnInterfaceRect = drawLevelPreviewContainedImage(
+        stageCtx,
+        interfaceImage,
+        animatedInterfaceDisplayRect,
+        { clipToRect: true }
+      );
+      const effectiveInterfaceRect =
+        drawnInterfaceRect && drawnInterfaceRect.width > 0 && drawnInterfaceRect.height > 0
+          ? drawnInterfaceRect
+          : animatedInterfaceDisplayRect;
+      interfacePanelRect = {
+        x: effectiveInterfaceRect.x,
+        y: effectiveInterfaceRect.y,
+        width: effectiveInterfaceRect.width,
+        height: effectiveInterfaceRect.height,
+      };
+      if (drawnInterfaceRect) {
+        const scaleX = drawnInterfaceRect.width / interfaceImageWidth;
+        const scaleY = drawnInterfaceRect.height / interfaceImageHeight;
+        selectedInterfaceImages.forEach((interfaceEntry) => {
+          if (!interfaceEntry || !interfaceEntry.id) {
+            return;
+          }
+          const triggerRect = clampInterfaceTriggerRectToImageBounds(
+            interfaceEntry.triggerRect,
+            interfaceImageWidth,
+            interfaceImageHeight
+          );
+          if (!triggerRect) {
+            return;
+          }
+          const rawHitRect = {
+            x: drawnInterfaceRect.x + triggerRect.x * scaleX,
+            y: drawnInterfaceRect.y + triggerRect.y * scaleY,
+            width: triggerRect.width * scaleX,
+            height: triggerRect.height * scaleY,
+          };
+          const clippedLeft = Math.max(animatedInterfaceDisplayRect.x, rawHitRect.x);
+          const clippedTop = Math.max(animatedInterfaceDisplayRect.y, rawHitRect.y);
+          const clippedRight = Math.min(
+            animatedInterfaceDisplayRect.x + animatedInterfaceDisplayRect.width,
+            rawHitRect.x + rawHitRect.width
+          );
+          const clippedBottom = Math.min(
+            animatedInterfaceDisplayRect.y + animatedInterfaceDisplayRect.height,
+            rawHitRect.y + rawHitRect.height
+          );
+          if (clippedRight <= clippedLeft || clippedBottom <= clippedTop) {
+            return;
+          }
+          const triggerHitRect = {
+            x: clippedLeft,
+            y: clippedTop,
+            width: clippedRight - clippedLeft,
+            height: clippedBottom - clippedTop,
+          };
+          const particleCircle = {
+            cx: triggerHitRect.x + triggerHitRect.width / 2,
+            cy: triggerHitRect.y + triggerHitRect.height / 2,
+            radius: clamp(Math.min(triggerHitRect.width, triggerHitRect.height) * 0.48, 10, 108),
+          };
+          const isTabHovered =
+            levelPreviewStageHoveredInventoryInterfaceTabId &&
+            String(interfaceEntry.id) === levelPreviewStageHoveredInventoryInterfaceTabId;
+          drawLevelPreviewHotspotParticleField(
+            stageCtx,
+            particleCircle,
+            `inventory-interface-tab-${hotspot.id}-${interfaceEntry.id}`,
+            {
+              isHovered: Boolean(isTabHovered),
+              timeMs: inventoryItemParticleTimeMs,
+            }
+          );
+          hasInteractiveInterfaceTabParticles = true;
+          interactiveHitRegions.push({
+            type: "dialog-interface-trigger",
+            rect: triggerHitRect,
+            data: { interfaceImageId: interfaceEntry.id },
+          });
+        });
+      }
+    } else {
+      drawLevelPreviewCanvasGlowText(
+        stageCtx,
+        "Loading computer use image...",
+        slotAnchorRect.x + slotAnchorRect.width / 2,
+        slotAnchorRect.y + slotAnchorRect.height / 2,
+        clamp(Math.round(Math.min(slotAnchorRect.width, slotAnchorRect.height) * 0.04), 12, 30),
+        { align: "center", baseline: "middle" }
+      );
+    }
+  } else {
+    const inventoryItemScale = 1.56;
+    slotRects.forEach((slotRect, slotIndex) => {
+      const item = inventoryItems[slotIndex];
+      if (!item || !item.image) {
+        return;
+      }
+      const itemImage = getLevelPreviewStageImage(item.image);
+      if (!itemImage) {
+        return;
+      }
+      const naturalWidth = Math.max(1, Number(itemImage.naturalWidth) || Number(itemImage.width) || 1);
+      const naturalHeight = Math.max(1, Number(itemImage.naturalHeight) || Number(itemImage.height) || 1);
+      const aspectRatio = naturalWidth / naturalHeight;
+      // Prevent wide items from visually dominating while preserving aspect ratio.
+      const wideItemCompensation =
+        aspectRatio > 1 ? clamp(Math.pow(1 / aspectRatio, 0.32), 0.72, 1) : 1;
+      const normalizedScale = inventoryItemScale * wideItemCompensation;
+      const scaledWidth = Math.max(1, slotRect.width * normalizedScale);
+      const scaledHeight = Math.max(1, slotRect.height * normalizedScale);
+      const itemRect = {
+        x: slotRect.x + (slotRect.width - scaledWidth) / 2,
+        y: slotRect.y + (slotRect.height - scaledHeight) / 2,
+        width: scaledWidth,
+        height: scaledHeight,
+      };
+      drawLevelPreviewContainedImage(stageCtx, itemImage, itemRect, { clipToRect: true });
+      const interfaceImages = item.isComputerInterface
+        ? getAssignedInterfaceImagesByIds(item.computerInterfaceImageIds)
+        : [];
+      if (!interfaceImages.length) {
+        return;
+      }
+      const particleCircle = {
+        cx: itemRect.x + itemRect.width / 2,
+        cy: itemRect.y + itemRect.height / 2,
+        radius: Math.max(12, Math.min(itemRect.width, itemRect.height) * 0.54),
+      };
+      const particleSeedId = item.id ? `inventory-item-${item.id}` : `inventory-slot-${slotIndex}`;
+      const isItemHovered =
+        levelPreviewStageHoveredInventoryItemId &&
+        item.id &&
+        String(item.id) === levelPreviewStageHoveredInventoryItemId;
+      drawLevelPreviewHotspotParticleField(stageCtx, particleCircle, particleSeedId, {
+        isHovered: Boolean(isItemHovered),
+        timeMs: inventoryItemParticleTimeMs,
+      });
+      hasInteractiveInventoryItemParticles = true;
+      interactiveHitRegions.push({
+        type: "inventory-item",
+        rect: itemRect,
+        data: { itemId: item.id || "", isComputerInterface: true },
+      });
+    });
+  }
+
+  const closeButtonCanonicalDimensions = getLevelPreviewCloseButtonCanonicalDimensions();
+  const closeSizeRect = gameRect
+    ? mapLevelPreviewCanonicalRectToCanvasRect(
+        {
+          x: 0,
+          y: 0,
+          width: closeButtonCanonicalDimensions.width,
+          height: closeButtonCanonicalDimensions.height,
+        },
+        gameRect
+      )
+    : null;
+  const closeInsetRect = gameRect
+    ? mapLevelPreviewCanonicalRectToCanvasRect(
+        {
+          x: 0,
+          y: 0,
+          width: LEVEL_PREVIEW_CLOSE_BUTTON_CANONICAL_INSET_X,
+          height: LEVEL_PREVIEW_CLOSE_BUTTON_CANONICAL_INSET_Y,
+        },
+        gameRect
+      )
+    : null;
+  const closeInsetX =
+    closeInsetRect && closeInsetRect.width > 0
+      ? closeInsetRect.width
+      : LEVEL_PREVIEW_CLOSE_BUTTON_CANONICAL_INSET_X;
+  const closeInsetY =
+    closeInsetRect && closeInsetRect.height > 0
+      ? closeInsetRect.height
+      : LEVEL_PREVIEW_CLOSE_BUTTON_CANONICAL_INSET_Y;
+  const fallbackCloseWidth =
+    closeSizeRect && closeSizeRect.width > 0
+      ? closeSizeRect.width
+      : clamp(Math.round(Math.min(surfaceRect.width, surfaceRect.height) * 0.06), 28, 44);
+  const fallbackCloseHeight =
+    closeSizeRect && closeSizeRect.height > 0
+      ? closeSizeRect.height
+      : clamp(Math.round(Math.min(surfaceRect.width, surfaceRect.height) * 0.06), 28, 44);
+  const closeAnchorRect =
+    slotAnchorRect && slotAnchorRect.width > 0 && slotAnchorRect.height > 0
+      ? slotAnchorRect
+      : surfaceRect;
+  const closeRect = {
+    x: closeAnchorRect.x + Math.max(1, Number(closeAnchorRect.width) || 1) - fallbackCloseWidth - closeInsetX,
+    y: closeAnchorRect.y + closeInsetY,
+    width: fallbackCloseWidth,
+    height: fallbackCloseHeight,
+  };
+  drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
+  stageCtx.restore();
+
+  addLevelPreviewStageRectHitRegion("dialog-body", inventoryPanelRect);
+  if (interfacePanelRect) {
+    addLevelPreviewStageRectHitRegion("dialog-body", interfacePanelRect);
+  }
+  addLevelPreviewStageRectHitRegion("inventory-panel", inventoryPanelRect);
+  if (interfacePanelRect) {
+    addLevelPreviewStageRectHitRegion("inventory-interface-panel", interfacePanelRect);
+  }
+  if (hasInteractiveInventoryItemParticles || hasInteractiveInterfaceTabParticles) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
+  interactiveHitRegions.forEach((region) => {
+    if (!region || !region.rect) {
+      return;
+    }
+    addLevelPreviewStageRectHitRegion(region.type, region.rect, region.data || null);
+  });
+  addLevelPreviewStageRectHitRegion("dialog-close", closeRect);
+}
+
+function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameRect = null, options = {}) {
   if (!hotspot) {
+    return;
+  }
+  const hotspotType = normalizeHotspotType(hotspot.type);
+  if (hotspotType === HOTSPOT_TYPE_INVENTORY) {
+    drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, gameRect, options);
     return;
   }
   const payload = getLevelPreviewHotspotDialogPayload(hotspot);
@@ -15663,12 +16666,35 @@ function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameR
     width: paneRect.width,
     height: paneRect.height,
   };
-  const contentPadding = clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.04), 12, 48);
-  const dialogRect = {
+  const contentPadding = clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.02), 10, 28);
+  const safePaneRect = {
     x: paneRect.x + contentPadding,
     y: paneRect.y + contentPadding,
     width: Math.max(1, paneRect.width - contentPadding * 2),
     height: Math.max(1, paneRect.height - contentPadding * 2),
+  };
+  const anchorRectInput =
+    options && options.anchorRect && typeof options.anchorRect === "object" ? options.anchorRect : null;
+  const anchorX = Number(anchorRectInput ? anchorRectInput.x : NaN);
+  const anchorY = Number(anchorRectInput ? anchorRectInput.y : NaN);
+  const anchorWidth = Number(anchorRectInput ? anchorRectInput.width : NaN);
+  const anchorHeight = Number(anchorRectInput ? anchorRectInput.height : NaN);
+  const fallbackAnchorHeight = safePaneRect.height * 0.58;
+  const safeAnchorWidth = Number.isFinite(anchorWidth) && anchorWidth > 0 ? anchorWidth : safePaneRect.width;
+  const safeAnchorHeight = Number.isFinite(anchorHeight) && anchorHeight > 0 ? anchorHeight : fallbackAnchorHeight;
+  const safeAnchorLeft = Number.isFinite(anchorX) ? anchorX : safePaneRect.x + (safePaneRect.width - safeAnchorWidth) / 2;
+  const safeAnchorTop = Number.isFinite(anchorY) ? anchorY : safePaneRect.y + safePaneRect.height - fallbackAnchorHeight;
+  const anchorCenterX = safeAnchorLeft + safeAnchorWidth / 2;
+  const anchorCenterY = safeAnchorTop + safeAnchorHeight / 2;
+  const preferredWidth = Math.round(safeAnchorWidth * 0.92);
+  const preferredHeight = Math.round(safeAnchorHeight * 0.92);
+  const dialogWidth = Math.max(1, Math.min(safePaneRect.width, Math.max(180, preferredWidth)));
+  const dialogHeight = Math.max(1, Math.min(safePaneRect.height, Math.max(120, preferredHeight)));
+  const dialogRect = {
+    x: clamp(anchorCenterX - dialogWidth / 2, safePaneRect.x, safePaneRect.x + safePaneRect.width - dialogWidth),
+    y: clamp(anchorCenterY - dialogHeight / 2, safePaneRect.y, safePaneRect.y + safePaneRect.height - dialogHeight),
+    width: dialogWidth,
+    height: dialogHeight,
   };
   const closeButtonCanonicalDimensions = getLevelPreviewCloseButtonCanonicalDimensions();
   const canonicalSizeRect = gameRect
@@ -15693,15 +16719,40 @@ function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameR
         gameRect
       )
     : null;
+  const dialogImageRect = {
+    x: dialogRect.x,
+    y: dialogRect.y,
+    width: dialogRect.width,
+    height: dialogRect.height,
+  };
+
+  stageCtx.save();
+  const image = getLevelPreviewStageImage(payload.image);
+  let drawnDialogImageRect = null;
+  if (image && dialogImageRect.width > 6 && dialogImageRect.height > 6) {
+    drawnDialogImageRect = drawLevelPreviewContainedImage(stageCtx, image, dialogImageRect);
+  } else if (payload.image) {
+    drawLevelPreviewCanvasGlowText(
+      stageCtx,
+      "Loading hotspot preview...",
+      dialogRect.x + dialogRect.width / 2,
+      dialogRect.y + dialogRect.height / 2,
+      clamp(Math.round(Math.min(dialogRect.width, dialogRect.height) * 0.12), 12, 30)
+    );
+  }
+  const closeAnchorRect =
+    drawnDialogImageRect && drawnDialogImageRect.width > 0 && drawnDialogImageRect.height > 0
+      ? drawnDialogImageRect
+      : dialogRect;
   const closeSize =
     canonicalSizeRect && canonicalSizeRect.width > 0
       ? canonicalSizeRect.width
-      : clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.05), 30, 42);
+      : clamp(Math.round(Math.min(closeAnchorRect.width, closeAnchorRect.height) * 0.2), 20, 42);
   const closeHeight =
     canonicalSizeRect && canonicalSizeRect.height > 0
       ? canonicalSizeRect.height
       : closeSize;
-  const closeRect = getLevelPreviewCloseButtonRect(dialogRect, {
+  const closeRect = getLevelPreviewCloseButtonRect(closeAnchorRect, {
     canonicalWidth: closeButtonCanonicalDimensions.width,
     canonicalHeight: closeButtonCanonicalDimensions.height,
     fallbackWidthPx: closeSize,
@@ -15709,48 +16760,11 @@ function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameR
     fallbackInsetX: canonicalInsetRect ? canonicalInsetRect.width : null,
     fallbackInsetY: canonicalInsetRect ? canonicalInsetRect.height : null,
   });
-  const closeOccupiedHeight = Math.max(1, closeRect ? closeRect.height : closeHeight);
-  const messageFontSize = clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.036), 15, 34);
-  const dialogImageRect = {
-    x: dialogRect.x + 8,
-    y: dialogRect.y + closeOccupiedHeight + 18,
-    width: dialogRect.width - 16,
-    height: dialogRect.height - closeOccupiedHeight - 28 - messageFontSize * 1.5,
-  };
-
-  stageCtx.save();
-  stageCtx.fillStyle = "rgba(0, 0, 0, 0.88)";
-  stageCtx.fillRect(overlayRect.x, overlayRect.y, overlayRect.width, overlayRect.height);
-
-  const image = getLevelPreviewStageImage(payload.image);
-  if (image && dialogImageRect.width > 6 && dialogImageRect.height > 6) {
-    drawLevelPreviewContainedImage(stageCtx, image, dialogImageRect, {
-      matteColor: LEVEL_PREVIEW_BOXING_COLOR,
-    });
-  } else if (payload.image) {
-    drawLevelPreviewCanvasGlowText(
-      stageCtx,
-      "Loading hotspot preview...",
-      dialogRect.x + dialogRect.width / 2,
-      dialogRect.y + dialogRect.height / 2,
-      clamp(Math.round(messageFontSize * 0.9), 12, 30)
-    );
-  }
-
-  if (payload.message) {
-    drawLevelPreviewCanvasGlowText(
-      stageCtx,
-      payload.message,
-      dialogRect.x + dialogRect.width / 2,
-      dialogRect.y + dialogRect.height - messageFontSize * 0.7,
-      messageFontSize
-    );
-  }
   drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
   stageCtx.restore();
 
   addLevelPreviewStageRectHitRegion("dialog-backdrop", overlayRect);
-  addLevelPreviewStageRectHitRegion("dialog-body", dialogRect);
+  addLevelPreviewStageRectHitRegion("dialog-body", closeAnchorRect);
   addLevelPreviewStageRectHitRegion("dialog-close", closeRect);
 }
 
@@ -15893,11 +16907,13 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
     height: Math.max(1, fallbackFrameRect.height - frameInnerPadding * 2),
   };
   const mediaRect = hasMappedCanonicalMediaRect ? mappedCanonicalMediaRect : fallbackMediaRect;
+  const viewerOpenAnimation = getLevelPreviewEvidenceViewerAnimatedRect(mediaRect, selectedEvidence);
+  const activeMediaRect = viewerOpenAnimation.rect || mediaRect;
   const closeButtonCanonicalDimensions = getLevelPreviewCloseButtonCanonicalDimensions();
-  const closeSize = clamp(Math.round(Math.min(mediaRect.width, mediaRect.height) * 0.05), 30, 42);
-  const closeRect = getLevelPreviewCloseButtonRect(mediaRect, {
-    canonicalAnchorRect: canonicalMediaRect,
-    gameRect,
+  const closeSize = clamp(Math.round(Math.min(activeMediaRect.width, activeMediaRect.height) * 0.05), 30, 42);
+  const closeRect = getLevelPreviewCloseButtonRect(activeMediaRect, {
+    canonicalAnchorRect: viewerOpenAnimation.isAnimating ? null : canonicalMediaRect,
+    gameRect: viewerOpenAnimation.isAnimating ? null : gameRect,
     canonicalWidth: closeButtonCanonicalDimensions.width,
     canonicalHeight: closeButtonCanonicalDimensions.height,
     fallbackWidthPx: closeSize,
@@ -15907,7 +16923,7 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
 
   const evidenceImage = getLevelPreviewStageImage(selectedEvidence ? selectedEvidence.sourceImage : "");
   const imageRect = evidenceImage
-    ? drawLevelPreviewContainedImage(stageCtx, evidenceImage, mediaRect, {
+    ? drawLevelPreviewContainedImage(stageCtx, evidenceImage, activeMediaRect, {
         fitMode: "cover",
         clipToRect: true,
       })
@@ -15916,11 +16932,11 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
     drawLevelPreviewCanvasGlowText(
       stageCtx,
       "Loading evidence image...",
-      mediaRect.x + mediaRect.width / 2,
-      mediaRect.y + mediaRect.height / 2,
-      clamp(Math.round(Math.min(mediaRect.width, mediaRect.height) * 0.04), 12, 34)
+      activeMediaRect.x + activeMediaRect.width / 2,
+      activeMediaRect.y + activeMediaRect.height / 2,
+      clamp(Math.round(Math.min(activeMediaRect.width, activeMediaRect.height) * 0.04), 12, 34)
     );
-    if (showCloseButton) {
+    if (showCloseButton && !viewerOpenAnimation.isAnimating) {
       stageCtx.save();
       drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
       stageCtx.restore();
@@ -15935,39 +16951,51 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
   const scaleY = imageRect.height / evidenceHeight;
   const hotspotScale = Math.min(scaleX, scaleY);
   const hotspots = Array.isArray(selectedEvidence.hotspots) ? selectedEvidence.hotspots.filter((entry) => Boolean(entry)) : [];
+  const dialogHotspot = levelPreviewState.dialogHotspotId
+    ? hotspots.find((entry) => entry && entry.id === levelPreviewState.dialogHotspotId) || null
+    : null;
+  const isHotspotOverlayOpen = Boolean(levelPreviewState.dialogHotspotId);
+  if (isHotspotOverlayOpen) {
+    addLevelPreviewStageRectHitRegion("scene-image", imageRect);
+  }
+  if (isHotspotOverlayOpen && levelPreviewStageHoveredHotspotId) {
+    levelPreviewStageHoveredHotspotId = "";
+  }
   const hotspotParticleTimeMs = performance.now();
   stageCtx.save();
   stageCtx.beginPath();
-  stageCtx.rect(mediaRect.x, mediaRect.y, mediaRect.width, mediaRect.height);
+  stageCtx.rect(activeMediaRect.x, activeMediaRect.y, activeMediaRect.width, activeMediaRect.height);
   stageCtx.clip();
-  hotspots.forEach((hotspot) => {
-    const cx = Number(hotspot.x);
-    const cy = Number(hotspot.y);
-    const radius = Number(hotspot.radius);
-    if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(radius) || radius <= 0) {
-      return;
-    }
-    const canvasCx = imageRect.x + cx * scaleX;
-    const canvasCy = imageRect.y + cy * scaleY;
-    const canvasRadius = Math.max(6, radius * hotspotScale);
-    const circleRegion = { cx: canvasCx, cy: canvasCy, radius: canvasRadius };
-    if (!doesLevelPreviewStageCircleIntersectRect(circleRegion, mediaRect)) {
-      return;
-    }
-    const isHovered = levelPreviewStageHoveredHotspotId && hotspot.id === levelPreviewStageHoveredHotspotId;
-    drawLevelPreviewHotspotParticleField(stageCtx, circleRegion, hotspot.id, {
-      isHovered,
-      timeMs: hotspotParticleTimeMs,
+  if (!isHotspotOverlayOpen && !viewerOpenAnimation.isAnimating) {
+    hotspots.forEach((hotspot) => {
+      const cx = Number(hotspot.x);
+      const cy = Number(hotspot.y);
+      const radius = Number(hotspot.radius);
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(radius) || radius <= 0) {
+        return;
+      }
+      const canvasCx = imageRect.x + cx * scaleX;
+      const canvasCy = imageRect.y + cy * scaleY;
+      const canvasRadius = Math.max(6, radius * hotspotScale);
+      const circleRegion = { cx: canvasCx, cy: canvasCy, radius: canvasRadius };
+      if (!doesLevelPreviewStageCircleIntersectRect(circleRegion, activeMediaRect)) {
+        return;
+      }
+      const isHovered = levelPreviewStageHoveredHotspotId && hotspot.id === levelPreviewStageHoveredHotspotId;
+      drawLevelPreviewHotspotParticleField(stageCtx, circleRegion, hotspot.id, {
+        isHovered,
+        timeMs: hotspotParticleTimeMs,
+      });
+      addLevelPreviewStageCircleHitRegion("hotspot", circleRegion, { hotspotId: hotspot.id });
     });
-    addLevelPreviewStageCircleHitRegion("hotspot", circleRegion, { hotspotId: hotspot.id });
-  });
+  }
   stageCtx.restore();
 
   if (hotspots.length && !levelPreviewState.dialogHotspotId) {
     queueLevelPreviewStageCanvasRedraw();
   }
 
-  if (showCloseButton) {
+  if (showCloseButton && !viewerOpenAnimation.isAnimating) {
     stageCtx.save();
     drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
     stageCtx.restore();
@@ -15975,11 +17003,18 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
   }
 
   if (levelPreviewState.dialogHotspotId) {
-    const dialogHotspot = hotspots.find((entry) => entry && entry.id === levelPreviewState.dialogHotspotId) || null;
     if (dialogHotspot) {
-      drawLevelPreviewHotspotDialogOverlay(stageCtx, contentRect, dialogHotspot, gameRect);
+      const overlayOriginPoint = {
+        x: imageRect.x + Number(dialogHotspot.x || 0) * scaleX,
+        y: imageRect.y + Number(dialogHotspot.y || 0) * scaleY,
+      };
+      drawLevelPreviewHotspotDialogOverlay(stageCtx, contentRect, dialogHotspot, gameRect, {
+        originPoint: overlayOriginPoint,
+        anchorRect: imageRect,
+      });
     } else {
       levelPreviewState.dialogHotspotId = null;
+      resetLevelPreviewDialogInventorySelection();
     }
   }
 }
@@ -16015,9 +17050,14 @@ function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidenc
 
   if (!Array.isArray(evidenceEntries) || !evidenceEntries.length) {
     levelPreviewState.isViewerOpen = false;
+    resetLevelPreviewEvidenceViewerOpenAnimation();
     levelPreviewState.dialogHotspotId = null;
+    resetLevelPreviewDialogInventorySelection();
     levelPreviewStageHoveredHotspotId = "";
+    levelPreviewStageHoveredThumbEvidenceId = "";
+    levelPreviewStageHoveredInventoryItemId = "";
     drawLevelPreviewCanvasMessageInRect(levelPreviewStageCtx, layout.contentRect, "No evidence photos in this level yet.");
+    drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
     return;
   }
 
@@ -16032,16 +17072,21 @@ function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidenc
 
   if ((!selectedEvidence || !selectedEvidence.sourceImage) && !singleEvidenceOnly) {
     levelPreviewState.isViewerOpen = false;
+    resetLevelPreviewEvidenceViewerOpenAnimation();
   }
   if (!levelPreviewState.isViewerOpen) {
+    resetLevelPreviewEvidenceViewerOpenAnimation();
     levelPreviewState.dialogHotspotId = null;
+    resetLevelPreviewDialogInventorySelection();
     levelPreviewStageHoveredHotspotId = "";
+    levelPreviewStageHoveredInventoryItemId = "";
     drawLevelPreviewEvidenceGrid(
       levelPreviewStageCtx,
       layout.contentRect,
       evidenceEntries,
       gameRect
     );
+    drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
     return;
   }
 
@@ -16052,6 +17097,7 @@ function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidenc
     gameRect,
     { showCloseButton: !singleEvidenceOnly }
   );
+  drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
 }
 
 function renderLevelPreviewSettingsStage() {
@@ -16089,8 +17135,10 @@ function renderLevelPreviewSettingsStage() {
       layout.contentRect,
       "No GUI background image is flagged yet."
     );
+    drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
     return;
   }
+  drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
 }
 
 function handleLevelPreviewStageCanvasClick(event) {
@@ -16105,9 +17153,22 @@ function handleLevelPreviewStageCanvasClick(event) {
   if (Date.now() < levelPreviewSettingsSliderState.suppressClickUntil) {
     return;
   }
-  const hit = findLevelPreviewStageHitRegion(getCanvasPoint(event, elements.levelPreviewStageCanvas));
+  const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
+  let hit = findLevelPreviewStageHitRegion(point);
   if (!hit) {
     return;
+  }
+  if (levelPreviewState.dialogHotspotId && hit.type === "scene-image") {
+    const nonSceneHit = findLevelPreviewStageHitRegionExcludingTypes(point, ["scene-image"]);
+    if (nonSceneHit && nonSceneHit.type === "background-target") {
+      hit = nonSceneHit;
+    }
+  }
+  if (levelPreviewState.dialogHotspotId && !isLevelPreviewDialogOverlayHitType(hit.type)) {
+    const backgroundTargetHit = findLevelPreviewStageHitRegionByType(point, "background-target");
+    if (backgroundTargetHit) {
+      hit = backgroundTargetHit;
+    }
   }
   if (hit.type === "background-target" && hit.data && hit.data.imageId) {
     const nextImageId = String(hit.data.imageId || "");
@@ -16124,8 +17185,20 @@ function handleLevelPreviewStageCanvasClick(event) {
       ? inferredSection
       : levelPreviewState.activeSection;
     const stateMap = ensureLevelPreviewBackgroundImageStateMap();
+    const previousSectionImageId = targetSection ? String(stateMap[targetSection] || "") : "";
     if (targetSection) {
       stateMap[targetSection] = targetEntry.id;
+    }
+    const didSectionImageChange = targetSection ? String(stateMap[targetSection] || "") !== previousSectionImageId : false;
+    if (targetSection && targetSection === levelPreviewState.activeSection) {
+      if (targetSection === "evidence") {
+        closeLevelPreviewViewer();
+        return;
+      }
+      if (didSectionImageChange) {
+        renderLevelPreviewModal();
+      }
+      return;
     }
     if (targetSection && targetSection !== levelPreviewState.activeSection) {
       levelPreviewState.activeSection = targetSection;
@@ -16135,7 +17208,10 @@ function handleLevelPreviewStageCanvasClick(event) {
     }
     levelPreviewState.isViewerOpen = false;
     levelPreviewState.dialogHotspotId = null;
+    resetLevelPreviewDialogInventorySelection();
     levelPreviewStageHoveredHotspotId = "";
+    levelPreviewStageHoveredThumbEvidenceId = "";
+    levelPreviewStageHoveredInventoryItemId = "";
     renderLevelPreviewModal();
     return;
   }
@@ -16152,11 +17228,90 @@ function handleLevelPreviewStageCanvasClick(event) {
     levelPreviewState.evidenceId = hit.data.evidenceId;
     levelPreviewState.isViewerOpen = true;
     levelPreviewState.dialogHotspotId = null;
+    resetLevelPreviewDialogInventorySelection();
+    levelPreviewStageHoveredThumbEvidenceId = "";
+    levelPreviewStageHoveredInventoryItemId = "";
+    startLevelPreviewEvidenceViewerOpenAnimation(levelPreviewState.evidenceId, {
+      x: Number(hit.x || 0) + Number(hit.width || 0) / 2,
+      y: Number(hit.y || 0) + Number(hit.height || 0) / 2,
+    });
     renderLevelPreviewModal();
     return;
   }
   if (hit.type === "viewer-close") {
     closeLevelPreviewViewer();
+    return;
+  }
+  if (hit.type === "inventory-panel") {
+    const hotspot = getLevelPreviewDialogHotspot();
+    if (!hotspot || normalizeHotspotType(hotspot.type) !== HOTSPOT_TYPE_INVENTORY) {
+      return;
+    }
+    const isInventoryInterfaceOpen = Boolean(
+      levelPreviewState.dialogInventoryItemId || levelPreviewState.dialogInventoryInterfaceImageId
+    );
+    if (!isInventoryInterfaceOpen) {
+      return;
+    }
+    resetLevelPreviewDialogInventorySelection();
+    renderLevelPreviewModal();
+    return;
+  }
+  if (hit.type === "inventory-interface-panel") {
+    return;
+  }
+  if (hit.type === "inventory-item" && hit.data && hit.data.itemId) {
+    const hotspot = getLevelPreviewDialogHotspot();
+    if (!hotspot || normalizeHotspotType(hotspot.type) !== HOTSPOT_TYPE_INVENTORY) {
+      return;
+    }
+    const itemId = String(hit.data.itemId || "");
+    if (!itemId) {
+      return;
+    }
+    const item =
+      Array.isArray(hotspot.inventoryItems)
+        ? hotspot.inventoryItems.find((entry) => entry && entry.id === itemId)
+        : null;
+    if (!item || !item.isComputerInterface) {
+      return;
+    }
+    const interfaceImages = getAssignedInterfaceImagesByIds(item.computerInterfaceImageIds);
+    if (!interfaceImages.length) {
+      return;
+    }
+    preloadLevelPreviewInterfaceImagesByIds(item.computerInterfaceImageIds);
+    startLevelPreviewInventoryInterfaceOpenAnimation(
+      hotspot.id,
+      item.id,
+      interfaceImages[0].id,
+      {
+        x: Number(hit.x || 0) + Number(hit.width || 0) / 2,
+        y: Number(hit.y || 0) + Number(hit.height || 0) / 2,
+      }
+    );
+    levelPreviewState.dialogInventoryItemId = item.id;
+    levelPreviewState.dialogInventoryInterfaceImageId = interfaceImages[0].id;
+    renderLevelPreviewModal();
+    return;
+  }
+  if (hit.type === "dialog-interface-trigger" && hit.data && hit.data.interfaceImageId) {
+    const hotspot = getLevelPreviewDialogHotspot();
+    if (!hotspot || normalizeHotspotType(hotspot.type) !== HOTSPOT_TYPE_INVENTORY) {
+      return;
+    }
+    const nextInterfaceImageId = String(hit.data.interfaceImageId || "");
+    if (!nextInterfaceImageId || levelPreviewState.dialogInventoryInterfaceImageId === nextInterfaceImageId) {
+      return;
+    }
+    resetLevelPreviewInventoryInterfaceOpenAnimation();
+    levelPreviewState.dialogInventoryInterfaceImageId = nextInterfaceImageId;
+    renderLevelPreviewModal();
+    return;
+  }
+  if (levelPreviewState.dialogHotspotId && hit.type === "scene-image") {
+    closeLevelPreviewHotspotOverlay();
+    renderLevelPreviewModal();
     return;
   }
   if (hit.type === "hotspot" && hit.data && hit.data.hotspotId) {
@@ -16188,37 +17343,75 @@ function handleLevelPreviewStageCanvasMouseMove(event) {
   ) {
     return;
   }
+  const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
+  const cursorOverlayMoved = setLevelPreviewStageCursorOverlayPosition(point, true);
   if (levelPreviewSettingsSliderState.dragging) {
-    elements.levelPreviewStageCanvas.style.cursor = "grabbing";
+    setLevelPreviewStageCursor("grabbing");
+    if (cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay()) {
+      queueLevelPreviewStageCanvasRedraw();
+    }
     return;
   }
-  const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
-  const hit = findLevelPreviewStageHitRegion(point);
+  let hit = findLevelPreviewStageHitRegion(point);
+  if (levelPreviewState.dialogHotspotId && hit && !isLevelPreviewDialogOverlayHitType(hit.type)) {
+    const backgroundTargetHit = findLevelPreviewStageHitRegionByType(point, "background-target");
+    if (backgroundTargetHit) {
+      hit = backgroundTargetHit;
+    }
+  }
   const pointerTypes = new Set([
     "thumb",
     "viewer-close",
     "hotspot",
     "dialog-close",
     "dialog-backdrop",
+    "inventory-item",
+    "dialog-interface-trigger",
     "background-target",
     "settings-slider-track",
     "settings-slider-handle",
     "settings-fullscreen-checkbox",
   ]);
-  if (hit && hit.type === "settings-slider-handle") {
-    elements.levelPreviewStageCanvas.style.cursor = "grab";
-  } else if (hit && hit.type === "settings-slider-track") {
-    elements.levelPreviewStageCanvas.style.cursor = "ew-resize";
-  } else {
-    elements.levelPreviewStageCanvas.style.cursor = hit && pointerTypes.has(hit.type) ? "pointer" : "default";
-  }
+  setLevelPreviewStageCursor(hit && pointerTypes.has(hit.type) ? "pointer" : "default");
 
   const hoveredHotspotId =
     levelPreviewState.activeSection === "evidence" && hit && hit.type === "hotspot" && hit.data
       ? String(hit.data.hotspotId || "")
       : "";
+  const hoveredThumbEvidenceId =
+    levelPreviewState.activeSection === "evidence" &&
+    !levelPreviewState.isViewerOpen &&
+    hit &&
+    hit.type === "thumb" &&
+    hit.data
+      ? String(hit.data.evidenceId || "")
+      : "";
+  const hoveredInventoryItemId =
+    levelPreviewState.activeSection === "evidence" && hit && hit.type === "inventory-item" && hit.data
+      ? String(hit.data.itemId || "")
+      : "";
+  const hoveredInventoryInterfaceTabId =
+    levelPreviewState.activeSection === "evidence" && hit && hit.type === "dialog-interface-trigger" && hit.data
+      ? String(hit.data.interfaceImageId || "")
+      : "";
+  let needsRedraw = cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay();
+  if (hoveredThumbEvidenceId !== levelPreviewStageHoveredThumbEvidenceId) {
+    levelPreviewStageHoveredThumbEvidenceId = hoveredThumbEvidenceId;
+    needsRedraw = true;
+  }
   if (hoveredHotspotId !== levelPreviewStageHoveredHotspotId) {
     levelPreviewStageHoveredHotspotId = hoveredHotspotId;
+    needsRedraw = true;
+  }
+  if (hoveredInventoryItemId !== levelPreviewStageHoveredInventoryItemId) {
+    levelPreviewStageHoveredInventoryItemId = hoveredInventoryItemId;
+    needsRedraw = true;
+  }
+  if (hoveredInventoryInterfaceTabId !== levelPreviewStageHoveredInventoryInterfaceTabId) {
+    levelPreviewStageHoveredInventoryInterfaceTabId = hoveredInventoryInterfaceTabId;
+    needsRedraw = true;
+  }
+  if (needsRedraw) {
     queueLevelPreviewStageCanvasRedraw();
   }
 }
@@ -16227,11 +17420,24 @@ function handleLevelPreviewStageCanvasMouseLeave() {
   if (!elements.levelPreviewStageCanvas) {
     return;
   }
+  const cursorOverlayChanged = setLevelPreviewStageCursorOverlayPosition(null, false);
   if (!levelPreviewSettingsSliderState.dragging) {
-    elements.levelPreviewStageCanvas.style.cursor = "default";
+    setLevelPreviewStageCursor("default");
   }
-  if (levelPreviewStageHoveredHotspotId) {
+  let needsRedraw = cursorOverlayChanged;
+  if (
+    levelPreviewStageHoveredHotspotId ||
+    levelPreviewStageHoveredThumbEvidenceId ||
+    levelPreviewStageHoveredInventoryItemId ||
+    levelPreviewStageHoveredInventoryInterfaceTabId
+  ) {
     levelPreviewStageHoveredHotspotId = "";
+    levelPreviewStageHoveredThumbEvidenceId = "";
+    levelPreviewStageHoveredInventoryItemId = "";
+    levelPreviewStageHoveredInventoryInterfaceTabId = "";
+    needsRedraw = true;
+  }
+  if (needsRedraw) {
     queueLevelPreviewStageCanvasRedraw();
   }
 }
@@ -16326,14 +17532,19 @@ function openLevelPreviewModal() {
       ? fallbackEvidence.id
       : null;
   levelPreviewState.isViewerOpen = false;
+  resetLevelPreviewEvidenceViewerOpenAnimation();
   levelPreviewState.activeSection = "evidence";
   levelPreviewState.dialogHotspotId = null;
+  resetLevelPreviewDialogInventorySelection();
   levelPreviewState.backgroundImageIdsBySection = {
     evidence: null,
     answers: null,
     settings: null,
   };
   levelPreviewStageHoveredHotspotId = "";
+  levelPreviewStageHoveredThumbEvidenceId = "";
+  levelPreviewStageHoveredInventoryItemId = "";
+  resetLevelPreviewStageCursorOverlayState();
   resetLevelPreviewSettingsSliderState();
   clearLevelPreviewStageHitRegions();
   elements.levelPreviewModal.classList.remove("hidden");
@@ -16359,8 +17570,10 @@ function closeLevelPreviewModal() {
   levelPreviewState.levelId = null;
   levelPreviewState.evidenceId = null;
   levelPreviewState.isViewerOpen = false;
+  resetLevelPreviewEvidenceViewerOpenAnimation();
   levelPreviewState.activeSection = "evidence";
   levelPreviewState.dialogHotspotId = null;
+  resetLevelPreviewDialogInventorySelection();
   levelPreviewState.backgroundImageIdsBySection = {
     evidence: null,
     answers: null,
@@ -16370,9 +17583,11 @@ function closeLevelPreviewModal() {
   endLevelPreviewAnswerSheetSession();
   if (elements.levelPreviewStageCanvas) {
     elements.levelPreviewStageCanvas.classList.add("hidden");
-    elements.levelPreviewStageCanvas.style.cursor = "default";
   }
+  resetLevelPreviewStageCursorOverlayState();
   levelPreviewStageHoveredHotspotId = "";
+  levelPreviewStageHoveredThumbEvidenceId = "";
+  levelPreviewStageHoveredInventoryItemId = "";
   clearLevelPreviewStageHitRegions();
   setActiveAnswerSheetCanvasTarget(answerSheetEditorCanvas);
 }
@@ -16389,7 +17604,8 @@ function handleLevelPreviewSizePresetChange() {
 
 function closeLevelPreviewViewer() {
   levelPreviewState.isViewerOpen = false;
-  levelPreviewState.dialogHotspotId = null;
+  resetLevelPreviewEvidenceViewerOpenAnimation();
+  levelPreviewStageHoveredThumbEvidenceId = "";
   closeLevelPreviewHotspotOverlay();
   renderLevelPreviewModal();
 }
@@ -16592,8 +17808,11 @@ function renderLevelPreviewModal() {
 
   if (!showEvidenceSection) {
     levelPreviewState.isViewerOpen = false;
+    resetLevelPreviewEvidenceViewerOpenAnimation();
     closeLevelPreviewHotspotOverlay();
     levelPreviewStageHoveredHotspotId = "";
+    levelPreviewStageHoveredThumbEvidenceId = "";
+    levelPreviewStageHoveredInventoryItemId = "";
     renderLevelPreviewSettingsStage();
     return;
   }
@@ -16603,6 +17822,11 @@ function renderLevelPreviewModal() {
 
 function closeLevelPreviewHotspotOverlay() {
   levelPreviewState.dialogHotspotId = null;
+  resetLevelPreviewDialogInventorySelection();
+  resetLevelPreviewInventoryOverlayAnimation();
+  levelPreviewStageHoveredHotspotId = "";
+  levelPreviewStageHoveredInventoryItemId = "";
+  setLevelPreviewStageCursor("default");
   if (
     elements.levelPreviewModal &&
     !elements.levelPreviewModal.classList.contains("hidden") &&
@@ -16646,6 +17870,27 @@ function openLevelPreviewHotspotOverlay(hotspot) {
     return;
   }
   levelPreviewState.dialogHotspotId = hotspot.id;
+  resetLevelPreviewDialogInventorySelection();
+  const hotspotType = normalizeHotspotType(hotspot.type);
+  if (hotspotType === HOTSPOT_TYPE_INVENTORY) {
+    levelPreviewInventoryOverlayAnimation.hotspotId = hotspot.id;
+    levelPreviewInventoryOverlayAnimation.startedAtMs = performance.now();
+    if (Array.isArray(hotspot.inventoryItems)) {
+      hotspot.inventoryItems.forEach((item) => {
+        if (!item || !item.isComputerInterface) {
+          return;
+        }
+        preloadLevelPreviewInterfaceImagesByIds(item.computerInterfaceImageIds);
+      });
+    }
+  } else if (hotspotType === HOTSPOT_TYPE_COMPUTER) {
+    preloadLevelPreviewInterfaceImagesByIds(hotspot.computerInterfaceImageIds);
+  } else {
+    resetLevelPreviewInventoryOverlayAnimation();
+  }
+  levelPreviewStageHoveredHotspotId = "";
+  levelPreviewStageHoveredInventoryItemId = "";
+  setLevelPreviewStageCursor("default");
   if (
     elements.levelPreviewModal &&
     !elements.levelPreviewModal.classList.contains("hidden") &&
@@ -17085,6 +18330,7 @@ function renderEditorStateToText() {
       guiBackgroundSettingsId: guiBackgroundSlots.settings || null,
       guiBackgroundEvidenceId: guiBackgroundSlots.evidence || null,
       guiBackgroundAnswersId: guiBackgroundSlots.answers || null,
+      guiBackgroundInventoryId: guiBackgroundSlots.inventory || null,
       soundEffectSlotsAssigned: SOUND_EFFECT_SLOT_DEFINITIONS.filter((definition) => {
         const slotEntry = getSoundEffectSlotEntry(definition.key);
         return Boolean(slotEntry && slotEntry.audio);
