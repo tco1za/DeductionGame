@@ -97,6 +97,53 @@ body {
   white-space: nowrap;
 }
 
+.top-actions-game-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+  min-width: 280px;
+}
+
+.top-actions-game-title label {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.top-actions-game-title input[type="text"] {
+  width: 280px;
+  min-width: 180px;
+  padding: 0.45rem 0.56rem;
+}
+
+.top-actions-game-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+  min-width: 300px;
+}
+
+.top-actions-game-icon label {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.top-actions-game-icon-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+  font-size: 0.85rem;
+}
+
 .top-actions-row .top-actions-preview-btn {
   margin-left: auto;
 }
@@ -206,6 +253,151 @@ body {
   font-size: 0.91rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.level-hints-section {
+  margin-top: 0.8rem;
+  border-top: 1px dashed var(--line);
+  padding-top: 0.7rem;
+}
+
+.level-hints-section h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.91rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.level-hints-list {
+  margin-top: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper) 50%, #fff 50%);
+  min-height: 56px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 0.4rem;
+}
+
+.level-hint-image {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 0.42rem;
+  align-items: center;
+  padding: 0.34rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--paper) 8%);
+}
+
+.level-hint-image + .level-hint-image {
+  margin-top: 0.28rem;
+}
+
+.level-hint-image img {
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.level-hint-image-main {
+  min-width: 0;
+}
+
+.level-hint-image-name {
+  color: var(--ink);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.level-hint-image-meta {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  display: block;
+}
+
+.level-hint-image-actions {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.level-hint-image-actions .btn {
+  padding: 0.32rem 0.48rem;
+  font-size: 0.74rem;
+}
+
+.level-selection-image-section {
+  margin-top: 0.8rem;
+  border-top: 1px dashed var(--line);
+  padding-top: 0.7rem;
+}
+
+.level-selection-image-section h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.91rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.level-selection-image-preview {
+  margin-top: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper) 50%, #fff 50%);
+  min-height: 56px;
+  padding: 0.42rem;
+}
+
+.level-selection-image-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.34rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--paper) 8%);
+}
+
+.level-selection-image-card img {
+  width: 76px;
+  height: 52px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.level-selection-image-main {
+  min-width: 0;
+}
+
+.level-selection-image-name {
+  color: var(--ink);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.level-selection-image-meta {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  display: block;
+}
+
+.level-selection-image-section .toolbar {
+  margin-top: 0.45rem;
 }
 
 #sidebar-pane-computer-use .computer-interface-image-list {
@@ -386,6 +578,26 @@ body {
 
 .field-group {
   margin-top: 0.7rem;
+}
+
+.level-demo-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0.62rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.level-demo-toggle input[type="checkbox"] {
+  flex: 0 0 auto;
+  margin: 0.12rem 0 0;
+}
+
+.level-demo-toggle span {
+  min-width: 0;
 }
 
 .levels-panel #remove-level-btn {
@@ -773,8 +985,14 @@ input[type="file"] {
   display: block;
 }
 
-.inventory-item-toggle {
+.inventory-item-toggle-group {
   margin-top: 0.25rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.inventory-item-toggle {
+  margin-top: 0;
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -1671,6 +1889,69 @@ input[type="file"] {
   justify-content: flex-end;
 }
 
+body.runtime-mode {
+  padding: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+body.runtime-mode .top-actions-panel,
+body.runtime-mode .app-layout,
+body.runtime-mode #hotspot-editor-modal,
+body.runtime-mode #dialog-modal,
+body.runtime-mode #computer-interface-rect-modal,
+body.runtime-mode #gui-background-rect-modal,
+body.runtime-mode #answer-sheet-editor-modal {
+  display: none !important;
+}
+
+body.runtime-mode #level-preview-modal {
+  padding: 0;
+  background: #000;
+}
+
+body.runtime-mode .level-preview-card {
+  position: fixed;
+  inset: 0;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  border: 0;
+  padding: 0;
+  gap: 0;
+  background: #000;
+  box-shadow: none;
+  resize: none;
+}
+
+body.runtime-mode .level-preview-header,
+body.runtime-mode #close-level-preview-btn {
+  display: none;
+}
+
+body.runtime-mode .level-preview-stage {
+  border-radius: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--level-preview-boxing);
+}
+
+body.runtime-mode .level-preview-stage-canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
 @media (max-width: 1500px) {
   .app-layout {
     grid-template-columns: 250px 300px minmax(520px, 1fr);
@@ -1720,6 +2001,14 @@ input[type="file"] {
 @media (max-width: 760px) {
   body {
     padding: 0.75rem;
+  }
+
+  .top-actions-game-title input[type="text"] {
+    width: 210px;
+  }
+
+  .top-actions-game-icon-name {
+    max-width: 120px;
   }
 
   .workspace-grid {

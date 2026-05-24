@@ -12,7 +12,31 @@
       <button id="import-json-btn" class="btn">Import Levels JSON</button>
       <button id="export-json-btn" class="btn btn-solid">Export Levels JSON</button>
       <button id="reset-data-btn" class="btn btn-danger">Reset All Data</button>
+      <div class="top-actions-game-title">
+        <label for="game-title-input">Game Title</label>
+        <input
+          id="game-title-input"
+          type="text"
+          maxlength="120"
+          autocomplete="off"
+          placeholder="Deduction Game"
+        >
+      </div>
+      <div class="top-actions-game-icon">
+        <label for="game-icon-input">EXE Icon</label>
+        <button id="game-icon-set-btn" class="btn" type="button">Set .ico</button>
+        <button id="game-icon-clear-btn" class="btn" type="button">Clear</button>
+        <span id="game-icon-name" class="top-actions-game-icon-name">Default icon</span>
+        <input
+          id="game-icon-input"
+          type="file"
+          accept=".ico,image/x-icon,image/vnd.microsoft.icon"
+          hidden
+        >
+      </div>
       <button id="preview-level-btn" class="btn btn-solid top-actions-preview-btn" type="button">Preview Level</button>
+      <button id="publish-game-btn" class="btn btn-solid" type="button">Publish Game</button>
+      <button id="publish-demo-btn" class="btn btn-solid" type="button">Publish Demo</button>
     </div>
     <input id="import-json-input" type="file" accept="application/json" hidden>
   </section>
@@ -82,6 +106,10 @@
           <label for="level-name-input">Selected level name</label>
           <input id="level-name-input" type="text" maxlength="120" placeholder="Level name">
         </div>
+        <label class="level-demo-toggle" for="level-demo-include-input">
+          <input id="level-demo-include-input" type="checkbox">
+          <span>Include this level in the demo build</span>
+        </label>
         <button id="remove-level-btn" class="btn btn-danger">Remove Level</button>
 
         <div class="answer-sheet-level-section">
@@ -93,6 +121,27 @@
           <div class="toolbar">
             <button id="edit-answer-sheet-btn" type="button" class="btn">Open Answer Sheet Editor</button>
             <button id="remove-answer-sheet-btn" type="button" class="btn btn-danger">Remove Answer Sheet</button>
+          </div>
+        </div>
+
+        <div class="level-hints-section">
+          <h3>Hint Images</h3>
+          <label class="upload-label" for="level-hints-upload-input">Upload hint image(s)</label>
+          <input id="level-hints-upload-input" type="file" accept="image/*" multiple>
+          <p id="level-hints-summary" class="muted"></p>
+          <div id="level-hints-list" class="level-hints-list"></div>
+        </div>
+
+        <div class="level-selection-image-section">
+          <h3>Level Selection Image</h3>
+          <label class="upload-label" for="level-selection-image-upload-input">Upload level selection image</label>
+          <input id="level-selection-image-upload-input" type="file" accept="image/*">
+          <p id="level-selection-image-summary" class="muted"></p>
+          <div id="level-selection-image-preview" class="level-selection-image-preview"></div>
+          <div class="toolbar">
+            <button id="remove-level-selection-image-btn" type="button" class="btn btn-danger">
+              Remove Level Selection Image
+            </button>
           </div>
         </div>
       </div>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deduction Game</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud">
+      <button id="prev-evidence-btn" class="hud-btn" type="button" aria-label="Previous evidence">Prev</button>
+      <div class="hud-center">
+        <h1 id="level-title" class="hud-title">Deduction Game</h1>
+        <p id="evidence-title" class="hud-subtitle"></p>
+      </div>
+      <button id="next-evidence-btn" class="hud-btn" type="button" aria-label="Next evidence">Next</button>
+    </header>
+    <canvas id="stage-canvas" class="stage-canvas" aria-label="Game stage canvas"></canvas>
+  </main>
+
+  <section id="overlay" class="overlay hidden" aria-hidden="true">
+    <div class="overlay-backdrop"></div>
+    <div class="overlay-card">
+      <button id="overlay-close-btn" class="overlay-close" type="button" aria-label="Close">x</button>
+      <div class="overlay-main">
+        <img id="overlay-image" class="overlay-image" alt="Overlay view">
+        <p id="overlay-message" class="overlay-message"></p>
+      </div>
+      <aside id="inventory-panel" class="inventory-panel hidden">
+        <h2 class="inventory-title">Inventory</h2>
+        <div id="inventory-items" class="inventory-items"></div>
+      </aside>
+    </div>
+  </section>
+
+  <script src="runtime-config.js"></script>
+  <script src="game-data.js"></script>
+  <script src="player.js"></script>
+</body>
+</html>

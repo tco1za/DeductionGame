@@ -1,10 +1,15 @@
 "use strict";
 
 const STORAGE_KEY = "deduction_editor_state_v1";
+const RUNTIME_PROGRESS_STORAGE_KEY = "deduction_runtime_progress_v1";
 const DB_NAME = "deduction_editor_db";
 const DB_VERSION = 1;
 const DB_STORE_NAME = "key_value";
 const DB_STATE_KEY = "editor_state_v1";
+const RUNTIME_DEFAULT_PREVIEW_SIZE = "1920x1080";
+const DEFAULT_GAME_TITLE = "Deduction Game";
+const RUNTIME_CONFIG = normalizeRuntimeConfig(window.__DGE_RUNTIME_CONFIG__);
+const IS_RUNTIME_MODE = Boolean(RUNTIME_CONFIG.enabled);
 const MIN_RADIUS = 8;
 const MAX_RADIUS = 600;
 const DEFAULT_RADIUS_FACTOR = 0.08;
@@ -59,6 +64,14 @@ const ANSWER_SHEET_IMAGE_PLACEHOLDER_FILL = "rgba(255, 255, 255, 0.88)";
 const ANSWER_SHEET_SELECTION_OUTLINE = "rgba(255, 255, 255, 0.98)";
 const ANSWER_SHEET_TEST_RESULT_CORRECT_COLOR = "#22ff66";
 const ANSWER_SHEET_TEST_RESULT_WRONG_COLOR = "#ff2a2a";
+const ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_PULSE_PERIOD_MS = 420;
+const ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_PRIMARY_LAP_MS = 240;
+const ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_SECONDARY_LAP_MS = 330;
+const ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_SPARK_LAP_MS = 160;
+const ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_GLOW_BLUR_UNITS = 9.4;
+const ANSWER_SHEET_RUNTIME_COMPLETION_HOLD_INPUT_DEBOUNCE_MS = 120;
+const ANSWER_SHEET_RUNTIME_COMPLETION_HOLD_CINEMATIC_DURATION_MS = 1200;
+const ANSWER_SHEET_RUNTIME_COMPLETION_HOLD_OUTER_FADE_MAX_ALPHA = 1;
 const ANSWER_SHEET_MASK_ALPHA_MIN = 24;
 const ANSWER_SHEET_MASK_BLACK_MAX = 42;
 const ANSWER_SHEET_MASK_WHITE_MIN = 213;
@@ -99,7 +112,7 @@ const HOTSPOT_TYPE_LABELS = {
 const HOTSPOT_TYPE_HINTS = {
   [HOTSPOT_TYPE_CLOSEUP]: "Opens a close-up image of an object or clue.",
   [HOTSPOT_TYPE_INVENTORY]:
-    "Opens a character inventory screen. Assign saved inventory images below, then mark specific items as computer interfaces when needed.",
+    "Opens a character inventory screen. Assign saved inventory images below, then choose which items allow larger viewing and which act as computer interfaces.",
   [HOTSPOT_TYPE_COMPUTER]:
     "Opens a computer UI image (screen, desktop, terminal, etc.). Assign saved computer use images. Trigger rectangles are managed in the Computer Use Images panel.",
 };
@@ -131,6 +144,7 @@ const LEVEL_PREVIEW_SIZE_PRESET_MAP = new Map(
   LEVEL_PREVIEW_SIZE_PRESETS.map((preset) => [preset.value, preset])
 );
 const LEVEL_PREVIEW_EVIDENCE_COLUMNS = 3;
+const LEVEL_PREVIEW_SIX_EVIDENCE_COLUMNS = 3;
 const LEVEL_PREVIEW_EVIDENCE_THUMB_HOVER_SCALE = 1.02;
 const LEVEL_PREVIEW_STAGE_LABEL_COLOR = "#69ffd7";
 const LEVEL_PREVIEW_BOXING_COLOR = "#2a2a2a";
@@ -141,8 +155,18 @@ const LEVEL_PREVIEW_STAGE_TEXT_SHADOW_2 = "rgba(84, 247, 219, 0.5)";
 const LEVEL_PREVIEW_STAGE_TEXT_SHADOW_3 = "rgba(52, 206, 186, 0.3)";
 const SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_X = 1023;
 const SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_Y = 432;
+const SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_WIDTH = 300;
+const SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_HEIGHT = 30;
+const SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_WIDTH = 42;
+const SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_HEIGHT = 42;
 const SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_CANONICAL_X = 921;
 const SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_CANONICAL_Y = 554;
+const SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_FALLBACK_CANONICAL_WIDTH = 44;
+const SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_FALLBACK_CANONICAL_HEIGHT = 44;
+const SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_X = 730;
+const SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_Y = 801;
+const SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_WIDTH = 463;
+const SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_HEIGHT = 87;
 const EVIDENCE_PREVIEW_MEDIA_CANONICAL_X = 235;
 const EVIDENCE_PREVIEW_MEDIA_CANONICAL_Y = 29;
 const EVIDENCE_PREVIEW_MEDIA_CANONICAL_WIDTH = 1655;
@@ -167,6 +191,15 @@ const LEVEL_PREVIEW_HOTSPOT_PARTICLE_MAX_SIZE = 4.6;
 const LEVEL_PREVIEW_HOTSPOT_PARTICLE_EDGE_PADDING = 0.8;
 const ANSWER_SHEET_CANONICAL_BITMAP_MAX_WIDTH = 1658;
 const ANSWER_SHEET_CANONICAL_BITMAP_MAX_HEIGHT = 1024;
+const ANSWER_SHEET_RESULTS_BUTTON_HOLD_DURATION_MS = 1000;
+const LEVEL_PREVIEW_HINT_NEXT_BUTTON_HOLD_DURATION_MS = ANSWER_SHEET_RESULTS_BUTTON_HOLD_DURATION_MS * 4;
+const ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_WIDTH = 170;
+const ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_HEIGHT = 170;
+const ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_MARGIN = 10;
+const LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_WIDTH = ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_WIDTH;
+const LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_HEIGHT = ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_HEIGHT;
+const LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_INSET_X = 5;
+const LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_INSET_Y = 5;
 const LEVEL_PREVIEW_STAGE_SECTION_ORDER = ["evidence", "answers", "settings"];
 const LEVEL_PREVIEW_STAGE_SECTION_LABELS = {
   evidence: "Evidence",
@@ -180,14 +213,76 @@ const LEVEL_PREVIEW_STAGE_SECTION_IMAGE_KEYWORDS = {
 };
 const LEVEL_PREVIEW_INVENTORY_SLOT_COUNT = 5;
 const LEVEL_PREVIEW_INVENTORY_INTERFACE_LERP_TO_SURFACE = 0.66;
+const LEVEL_PREVIEW_INVENTORY_LARGE_VIEW_ANIMATION_ID = "__inventory_large_view__";
+const GUI_TITLE_SCREEN_SLOT_KEY = "titleBackground";
+const GUI_TITLE_SCREEN_SECTION_ID = "title";
+const GUI_QUIT_WINDOW_SLOT_KEY = "quitWindow";
+const GUI_MEDAL_CABINET_SLOT_KEY = "medalCabinetFrames";
+const GUI_DEMO_MEDAL_CABINET_SLOT_KEY = "demoMedalCabinetFrames";
+const GUI_VIEW_MEDALS_BUTTON_SLOT_KEY = "viewMedalsButton";
+const RUNTIME_FRONT_FLOW_PHASE_TITLE = "title";
+const RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT = "level-select";
+const RUNTIME_FRONT_FLOW_PHASE_GAME = "game";
+const RUNTIME_LEVEL_SELECT_UNLOCK_CHEAT_CODE = "007";
+const RUNTIME_LEVEL_SELECT_CARD_HEIGHT_SCALE = 0.8;
+const RUNTIME_LEVEL_SELECT_CAROUSEL_GAP_CANONICAL = 29.4;
+const RUNTIME_LEVEL_SELECT_CAROUSEL_MIN_SCALE = 0.66;
+const RUNTIME_LEVEL_SELECT_CAROUSEL_SIDE_SCALE = 0.78;
+const RUNTIME_LEVEL_SELECT_CAROUSEL_ANIMATION_LERP = 0.22;
+const RUNTIME_LEVEL_SELECT_CAROUSEL_WHEEL_THROTTLE_MS = 120;
+const RUNTIME_LEVEL_SELECT_CAROUSEL_SETTLE_EPSILON = 0.0015;
+const RUNTIME_LEVEL_SELECT_CAROUSEL_QUALITY_ENDPOINT_EPSILON = 0.004;
+const RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_CANONICAL_X = 24;
+const RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_CANONICAL_Y = 24;
+const RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_FALLBACK_CANONICAL_WIDTH = 280;
+const RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_FALLBACK_CANONICAL_HEIGHT = 88;
+const LEVEL_PREVIEW_FRONT_FLOW_BITMAP_CACHE_MAX = 96;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_ENABLED = false;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_CONTRAST = 1.06;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_SATURATION = 1.08;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_BRIGHTNESS = 0.99;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_ENABLED = false;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_BLACK_POINT = 0.018;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_GAMMA = 1.05;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_SATURATION = 1.18;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_CONTRAST = 1.08;
+const LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_GAIN = 1;
+const LEVEL_PREVIEW_FRONT_FLOW_SHARPEN_ENABLED = true;
+const LEVEL_PREVIEW_FRONT_FLOW_SHARPEN_AMOUNT = 0.58;
+const LEVEL_PREVIEW_IMAGE_RESAMPLE_DEFAULT = true;
+const LEVEL_PREVIEW_IMAGE_RESAMPLE_COLOR_TUNE_DEFAULT = false;
+const LEVEL_PREVIEW_IMAGE_RESAMPLE_SHARPEN_DEFAULT = false;
+const RUNTIME_MEDALS_OVERLAY_CANONICAL_RECT = Object.freeze({ x: 269, y: 151, width: 1382, height: 778 });
+const RUNTIME_MEDALS_OVERLAY_BACKDROP_ALPHA = 0.62;
+const RUNTIME_MEDALS_OVERLAY_SLIDE_IN_DURATION_MS = 420;
+const RUNTIME_MEDALS_OVERLAY_SLIDE_IN_OVERSHOOT = 1.08;
+const LEVEL_PREVIEW_QUIT_WINDOW_YES_BUTTON_RECT = Object.freeze({ x: 162, y: 203, width: 114, height: 72 });
+const LEVEL_PREVIEW_QUIT_WINDOW_NO_BUTTON_RECT = Object.freeze({ x: 427, y: 203, width: 114, height: 72 });
+const LEVEL_PREVIEW_QUIT_WINDOW_BACKDROP_BLUR_PX = 4;
+const LEVEL_PREVIEW_QUIT_WINDOW_BACKDROP_DARKEN_ALPHA = 0.42;
+const GUI_BACKGROUND_RECT_MODAL_DEFAULT_TITLE = "GUI Background Click Rectangle";
 const GUI_IMAGE_SLOT_DEFINITIONS = [
   { key: "checkmark", label: "Checkbox checkmark", kind: "asset" },
   { key: "sliderFill", label: "Slider fill", kind: "asset" },
   { key: "sliderHandle", label: "Slider handle", kind: "asset" },
   { key: "closeButton", label: "Close button", kind: "asset" },
+  { key: GUI_QUIT_WINDOW_SLOT_KEY, label: "Quit window", kind: "asset" },
+  { key: GUI_MEDAL_CABINET_SLOT_KEY, label: "Medals", kind: "asset" },
+  { key: GUI_DEMO_MEDAL_CABINET_SLOT_KEY, label: "Demo Medals", kind: "asset" },
+  { key: GUI_VIEW_MEDALS_BUTTON_SLOT_KEY, label: "View Medals Button", kind: "asset" },
+  { key: "hintsButtonIdle", label: "Hints (idle)", kind: "asset" },
+  { key: "hintsButtonPressed", label: "Hints (pressed)", kind: "asset" },
+  { key: "checkAnswersFillIdleFrames", label: "New Hint (idle)", kind: "asset" },
+  { key: "checkAnswersFillPressedFrames", label: "New Hint (pressed)", kind: "asset" },
   { key: "cursorDefault", label: "Mouse cursor (default)", kind: "asset" },
   { key: "cursorPointer", label: "Mouse cursor (clickable)", kind: "asset" },
   { key: "cursorGrabbing", label: "Mouse cursor (grabbing)", kind: "asset" },
+  {
+    key: GUI_TITLE_SCREEN_SLOT_KEY,
+    label: "Title screen",
+    kind: "background",
+    sectionId: GUI_TITLE_SCREEN_SECTION_ID,
+  },
   { key: "settingsBackground", label: "Settings background", kind: "background", sectionId: "settings" },
   { key: "evidenceBackground", label: "Evidence background", kind: "background", sectionId: "evidence" },
   { key: "answersBackground", label: "Answers background", kind: "background", sectionId: "answers" },
@@ -199,6 +294,14 @@ const SETTINGS_GUI_ASSET_SLOT_ORDER = [
   "sliderHandle",
   "checkmark",
   "closeButton",
+  GUI_QUIT_WINDOW_SLOT_KEY,
+  GUI_MEDAL_CABINET_SLOT_KEY,
+  GUI_DEMO_MEDAL_CABINET_SLOT_KEY,
+  GUI_VIEW_MEDALS_BUTTON_SLOT_KEY,
+  "hintsButtonIdle",
+  "hintsButtonPressed",
+  "checkAnswersFillIdleFrames",
+  "checkAnswersFillPressedFrames",
   "cursorDefault",
   "cursorPointer",
   "cursorGrabbing",
@@ -208,23 +311,47 @@ const SETTINGS_GUI_ASSET_SLOT_LABELS = {
   sliderHandle: "Slider Handle",
   checkmark: "Checkbox Checkmark",
   closeButton: "Close Button",
+  [GUI_QUIT_WINDOW_SLOT_KEY]: "Quit Window",
+  [GUI_MEDAL_CABINET_SLOT_KEY]: "Medals",
+  [GUI_DEMO_MEDAL_CABINET_SLOT_KEY]: "Demo Medals",
+  [GUI_VIEW_MEDALS_BUTTON_SLOT_KEY]: "View Medals Button",
+  hintsButtonIdle: "Hints (Idle)",
+  hintsButtonPressed: "Hints (Pressed)",
+  checkAnswersFillIdleFrames: "New Hint (Idle)",
+  checkAnswersFillPressedFrames: "New Hint (Pressed)",
   cursorDefault: "Mouse Cursor (Default)",
   cursorPointer: "Mouse Cursor (Clickable)",
   cursorGrabbing: "Mouse Cursor (Grabbing)",
 };
+const GUI_MULTI_FRAME_SLOT_KEYS = new Set([
+  "checkAnswersFillIdleFrames",
+  "checkAnswersFillPressedFrames",
+  GUI_MEDAL_CABINET_SLOT_KEY,
+  GUI_DEMO_MEDAL_CABINET_SLOT_KEY,
+]);
+const GUI_FRAME_FILE_NAME_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const GUI_BACKGROUND_SLOT_SECTION_BY_KEY = {
+  [GUI_TITLE_SCREEN_SLOT_KEY]: GUI_TITLE_SCREEN_SECTION_ID,
   settingsBackground: "settings",
   evidenceBackground: "evidence",
   answersBackground: "answers",
   inventoryBackground: "inventory",
 };
 const GUI_BACKGROUND_SLOT_KEY_BY_SECTION = {
+  [GUI_TITLE_SCREEN_SECTION_ID]: GUI_TITLE_SCREEN_SLOT_KEY,
   settings: "settingsBackground",
   evidence: "evidenceBackground",
   answers: "answersBackground",
   inventory: "inventoryBackground",
 };
 const GUI_BACKGROUND_SECTION_IDS = Object.freeze(Object.keys(GUI_BACKGROUND_SLOT_KEY_BY_SECTION));
+function isGuiBackgroundTriggerRectEditableDefinition(definition) {
+  return Boolean(
+    definition &&
+      definition.kind === "background" &&
+      String(definition.sectionId || "") !== GUI_TITLE_SCREEN_SECTION_ID
+  );
+}
 const LEVEL_PREVIEW_CURSOR_SLOT_KEY_BY_MODE = Object.freeze({
   default: "cursorDefault",
   pointer: "cursorPointer",
@@ -235,6 +362,24 @@ const LEVEL_PREVIEW_CURSOR_FALLBACK_BY_MODE = Object.freeze({
   pointer: "pointer",
   grabbing: "grabbing",
 });
+const LEVEL_PREVIEW_STAGE_POINTER_HIT_TYPES = Object.freeze(
+  new Set([
+    "thumb",
+    "viewer-close",
+    "section-tab",
+    "hotspot",
+    "dialog-close",
+    "dialog-backdrop",
+    "inventory-item",
+    "dialog-interface-trigger",
+    "hints-button",
+    "background-target",
+    "settings-slider-track",
+    "settings-slider-handle",
+    "settings-fullscreen-checkbox",
+    "settings-exit-to-desktop",
+  ])
+);
 const SOUND_EFFECT_VOLUME_MIN = 0;
 const SOUND_EFFECT_VOLUME_MAX = 1;
 const SOUND_EFFECT_VOLUME_STEP = 0.01;
@@ -245,6 +390,10 @@ const SOUND_EFFECT_SLOT_DEFINITIONS = [
   { key: "tokenSlotPlace", label: "Token Slot Placement" },
   { key: "checkboxClick", label: "Checkbox Check" },
   { key: "checkboxUncheck", label: "Checkbox Uncheck" },
+  { key: "newHintReveal", label: "New Hint Revealed" },
+  { key: "answerSheetAllCorrect", label: "Answer Sheet All Correct" },
+  { key: "medalsCaseOpen", label: "Medals Case Open" },
+  { key: "medalsCaseClose", label: "Medals Case Close" },
 ];
 const SOUND_EFFECT_SLOT_DEFINITION_MAP = new Map(SOUND_EFFECT_SLOT_DEFINITIONS.map((definition) => [definition.key, definition]));
 
@@ -253,6 +402,7 @@ const elements = {
   addLevelBtn: document.getElementById("add-level-btn"),
   removeLevelBtn: document.getElementById("remove-level-btn"),
   levelNameInput: document.getElementById("level-name-input"),
+  levelDemoIncludeInput: document.getElementById("level-demo-include-input"),
   sidebarTabLevelsBtn: document.getElementById("sidebar-tab-levels"),
   sidebarTabComputerUseBtn: document.getElementById("sidebar-tab-computer-use"),
   sidebarTabInventoryImagesBtn: document.getElementById("sidebar-tab-inventory-images"),
@@ -268,6 +418,13 @@ const elements = {
   answerSheetGroupMaskSummary: document.getElementById("answer-sheet-group-mask-summary"),
   editAnswerSheetBtn: document.getElementById("edit-answer-sheet-btn"),
   removeAnswerSheetBtn: document.getElementById("remove-answer-sheet-btn"),
+  levelHintsUploadInput: document.getElementById("level-hints-upload-input"),
+  levelHintsSummary: document.getElementById("level-hints-summary"),
+  levelHintsList: document.getElementById("level-hints-list"),
+  levelSelectionImageUploadInput: document.getElementById("level-selection-image-upload-input"),
+  levelSelectionImageSummary: document.getElementById("level-selection-image-summary"),
+  levelSelectionImagePreview: document.getElementById("level-selection-image-preview"),
+  removeLevelSelectionImageBtn: document.getElementById("remove-level-selection-image-btn"),
 
   evidenceList: document.getElementById("evidence-list"),
   evidenceUploadInput: document.getElementById("evidence-upload-input"),
@@ -313,7 +470,14 @@ const elements = {
   importJsonBtn: document.getElementById("import-json-btn"),
   importJsonInput: document.getElementById("import-json-input"),
   resetDataBtn: document.getElementById("reset-data-btn"),
+  gameTitleInput: document.getElementById("game-title-input"),
+  gameIconInput: document.getElementById("game-icon-input"),
+  gameIconSetBtn: document.getElementById("game-icon-set-btn"),
+  gameIconClearBtn: document.getElementById("game-icon-clear-btn"),
+  gameIconName: document.getElementById("game-icon-name"),
   previewLevelBtn: document.getElementById("preview-level-btn"),
+  publishGameBtn: document.getElementById("publish-game-btn"),
+  publishDemoBtn: document.getElementById("publish-demo-btn"),
 
   hotspotEditorModal: document.getElementById("hotspot-editor-modal"),
   closeHotspotEditorBtn: document.getElementById("close-hotspot-editor-btn"),
@@ -340,6 +504,7 @@ const elements = {
   clearComputerInterfaceRectBtn: document.getElementById("clear-computer-interface-rect-btn"),
   guiBackgroundRectModal: document.getElementById("gui-background-rect-modal"),
   guiBackgroundRectCanvas: document.getElementById("gui-background-rect-canvas"),
+  guiBackgroundRectTitle: document.getElementById("gui-background-rect-title"),
   guiBackgroundRectHint: document.getElementById("gui-background-rect-hint"),
   closeGuiBackgroundRectBtn: document.getElementById("close-gui-background-rect-btn"),
   clearGuiBackgroundRectBtn: document.getElementById("clear-gui-background-rect-btn"),
@@ -388,7 +553,7 @@ const guiBackgroundRectCtx = elements.guiBackgroundRectCanvas
   ? elements.guiBackgroundRectCanvas.getContext("2d")
   : null;
 const levelPreviewStageCtx = elements.levelPreviewStageCanvas
-  ? elements.levelPreviewStageCanvas.getContext("2d")
+  ? getLevelPreviewStageCanvasContext(elements.levelPreviewStageCanvas)
   : null;
 const answerSheetEditorCanvas = elements.answerSheetCanvas;
 const answerSheetEditorCtx = answerSheetEditorCanvas ? answerSheetEditorCanvas.getContext("2d") : null;
@@ -448,6 +613,17 @@ let levelPreviewState = {
   evidenceId: null,
   isViewerOpen: false,
   activeSection: "evidence",
+  hintsButtonPressed: false,
+  hintOverlayOpen: false,
+  hintImageIndex: -1,
+  hintNextButtonPressed: false,
+  hintNextHoldActive: false,
+  hintNextHoldStartedAtMs: 0,
+  hintNextReleaseReverseActive: false,
+  hintNextReleaseReverseStartedAtMs: 0,
+  hintNextReleaseReverseStartProgress: 0,
+  suppressHintOverlayClick: false,
+  quitWindowOpen: false,
   dialogHotspotId: null,
   dialogInventoryItemId: null,
   dialogInventoryInterfaceImageId: null,
@@ -456,6 +632,28 @@ let levelPreviewState = {
     answers: null,
     settings: null,
   },
+  answerSheetTestStateLevelId: null,
+  answerSheetTestState: null,
+};
+let runtimeFrontFlowState = {
+  phase: RUNTIME_FRONT_FLOW_PHASE_GAME,
+  hoveredLevelId: "",
+  hoveredViewMedalsButton: false,
+  medalsOverlayOpen: false,
+  medalsOverlayClosing: false,
+  medalsOverlayOpenedAtMs: 0,
+  levelSelectCheatBuffer: "",
+  levelSelectCheatUnlockAllLevels: false,
+  levelSelectCarouselIndex: 0,
+  levelSelectCarouselTargetIndex: 0,
+  levelSelectCarouselStepPx: 540,
+  levelSelectCarouselWheelLastAtMs: 0,
+};
+let runtimePlayerProgress = {
+  currentLevelId: "",
+  completedLevelIds: [],
+  unlockedLevelIds: [],
+  answerSheetByLevelId: {},
 };
 let levelPreviewSettingsSliderState = {
   value: 1,
@@ -510,6 +708,14 @@ let levelPreviewEvidenceViewerOpenAnimation = {
 let levelPreviewLayoutObserver = null;
 const levelPreviewSoundEffectAudioBySlot = new Map();
 const levelPreviewGlowTextBitmapCache = new Map();
+const levelPreviewFrontFlowBitmapCache = new Map();
+const levelPreviewFrontFlowImageIds = new WeakMap();
+let levelPreviewFrontFlowNextImageId = 1;
+let levelPreviewEvidenceViewerLayerCanvas = null;
+let levelPreviewEvidenceViewerLayerCtx = null;
+let levelPreviewQuitWindowBackdropCanvas = null;
+let levelPreviewQuitWindowBackdropCtx = null;
+let runtimeQuitRequestInFlight = false;
 let computerInterfaceRectEditor = {
   imageId: null,
   image: null,
@@ -521,6 +727,7 @@ let computerInterfaceRectEditor = {
 };
 let guiBackgroundRectEditor = {
   imageId: null,
+  slotKey: "",
   image: null,
   viewport: null,
   draftRect: null,
@@ -584,6 +791,7 @@ let answerSheetEditor = {
   editingTokenOriginalText: "",
   inlineTokenInput: null,
   suppressInlineTokenBlur: false,
+  inlineTokenFocusRequestId: 0,
   placedImageCache: new Map(),
 };
 let activeSidebarTab = "levels";
@@ -619,14 +827,22 @@ function attachAnswerSheetCanvasListeners(canvasElement) {
 }
 
 initialize();
-hydrateStateFromIndexedDb();
+if (!IS_RUNTIME_MODE) {
+  hydrateStateFromIndexedDb();
+}
 renderAll();
+if (IS_RUNTIME_MODE) {
+  startRuntimePlayerExperience();
+}
 
 function initialize() {
   setActiveAnswerSheetCanvasTarget(answerSheetEditorCanvas);
   elements.addLevelBtn.addEventListener("click", addLevel);
   elements.removeLevelBtn.addEventListener("click", removeSelectedLevel);
   elements.levelNameInput.addEventListener("input", renameSelectedLevel);
+  if (elements.levelDemoIncludeInput) {
+    elements.levelDemoIncludeInput.addEventListener("change", toggleSelectedLevelDemoInclusion);
+  }
   elements.sidebarTabLevelsBtn.addEventListener("click", () => switchSidebarTab("levels"));
   elements.sidebarTabComputerUseBtn.addEventListener("click", () => switchSidebarTab("computer_use"));
   elements.sidebarTabInventoryImagesBtn.addEventListener("click", () => switchSidebarTab("inventory_images"));
@@ -640,12 +856,17 @@ function initialize() {
   elements.answerSheetGroupMaskUploadInput.addEventListener("change", uploadLevelAnswerSheetGroupMaskImage);
   elements.editAnswerSheetBtn.addEventListener("click", openAnswerSheetEditorModalForSelectedLevel);
   elements.removeAnswerSheetBtn.addEventListener("click", removeSelectedLevelAnswerSheetImage);
+  elements.levelHintsUploadInput.addEventListener("change", uploadLevelHintImages);
+  elements.levelHintsList.addEventListener("click", handleLevelHintsListClick);
+  elements.levelSelectionImageUploadInput.addEventListener("change", uploadSelectedLevelSelectionImage);
+  elements.removeLevelSelectionImageBtn.addEventListener("click", removeSelectedLevelSelectionImage);
 
   elements.evidenceUploadInput.addEventListener("change", uploadEvidencePhotos);
   elements.evidenceReplaceInput.addEventListener("change", replaceSelectedEvidencePhotoFromPicker);
   elements.replaceEvidenceBtn.addEventListener("click", triggerSelectedEvidencePhotoReplacement);
   elements.removeEvidenceBtn.addEventListener("click", removeSelectedEvidence);
   elements.evidenceNameInput.addEventListener("input", renameSelectedEvidence);
+  elements.evidenceNameInput.addEventListener("change", renameSelectedEvidence);
   elements.evidenceList.addEventListener("click", selectEvidenceFromList);
   elements.evidenceList.addEventListener("dragstart", handleEvidenceDragStart);
   elements.evidenceList.addEventListener("dragover", handleEvidenceDragOver);
@@ -686,7 +907,39 @@ function initialize() {
   elements.importJsonBtn.addEventListener("click", triggerImportJsonPicker);
   elements.importJsonInput.addEventListener("change", importLevelsJson);
   elements.resetDataBtn.addEventListener("click", resetAllData);
+  if (elements.gameTitleInput) {
+    elements.gameTitleInput.addEventListener("input", handleGameTitleInput);
+    elements.gameTitleInput.addEventListener("change", handleGameTitleInput);
+  }
+  if (elements.gameIconSetBtn) {
+    elements.gameIconSetBtn.addEventListener("click", triggerGameIconPicker);
+  }
+  if (elements.gameIconInput) {
+    elements.gameIconInput.addEventListener("change", handleGameIconInputChange);
+  }
+  if (elements.gameIconClearBtn) {
+    elements.gameIconClearBtn.addEventListener("click", clearGameIconSelection);
+  }
   elements.previewLevelBtn.addEventListener("click", openLevelPreviewModal);
+  if (elements.publishGameBtn) {
+    elements.publishGameBtn.addEventListener("click", publishGameBuild);
+    if (canPublishGameBuild()) {
+      elements.publishGameBtn.title = "Publish game (hold Shift while clicking to choose a different output folder).";
+    } else {
+      elements.publishGameBtn.disabled = true;
+      elements.publishGameBtn.title = "Run in the Electron desktop app to publish a distributable build.";
+    }
+  }
+  if (elements.publishDemoBtn) {
+    elements.publishDemoBtn.addEventListener("click", publishDemoBuild);
+    if (canPublishGameBuild()) {
+      elements.publishDemoBtn.title =
+        "Publish demo using levels flagged for the demo (hold Shift while clicking to choose a different output folder).";
+    } else {
+      elements.publishDemoBtn.disabled = true;
+      elements.publishDemoBtn.title = "Run in the Electron desktop app to publish a demo build.";
+    }
+  }
 
   elements.closeHotspotEditorBtn.addEventListener("click", closeHotspotEditorModal);
   elements.hotspotEditorModal.addEventListener("click", (event) => {
@@ -702,7 +955,7 @@ function initialize() {
       closeDialogModal();
     }
   });
-  if (elements.closeLevelPreviewBtn) {
+  if (elements.closeLevelPreviewBtn && !IS_RUNTIME_MODE) {
     elements.closeLevelPreviewBtn.addEventListener("click", closeLevelPreviewModal);
   }
   if (elements.levelPreviewSizeSelect) {
@@ -713,9 +966,11 @@ function initialize() {
   }
   if (elements.levelPreviewStageCanvas) {
     elements.levelPreviewStageCanvas.addEventListener("mousedown", handleLevelPreviewStageCanvasMouseDown);
+    elements.levelPreviewStageCanvas.addEventListener("mouseup", handleLevelPreviewStageCanvasMouseUp);
     elements.levelPreviewStageCanvas.addEventListener("click", handleLevelPreviewStageCanvasClick);
     elements.levelPreviewStageCanvas.addEventListener("mousemove", handleLevelPreviewStageCanvasMouseMove);
     elements.levelPreviewStageCanvas.addEventListener("mouseleave", handleLevelPreviewStageCanvasMouseLeave);
+    elements.levelPreviewStageCanvas.addEventListener("wheel", handleLevelPreviewStageCanvasWheel, { passive: false });
   }
   initializeLevelPreviewDialogDrag();
   initializeLevelPreviewThumbLayoutObserver();
@@ -800,17 +1055,50 @@ function initialize() {
   elements.testAnswerSheetBtn.addEventListener("click", toggleAnswerSheetTestMode);
 
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      closeHotspotEditorModal();
-      closeDialogModal();
+    if (tryHandleRuntimeAnswerSheetCompletionHoldInput(event)) {
+      return;
+    }
+    if (tryHandleRuntimeTitleScreenAdvanceInput(event)) {
+      return;
+    }
+    if (tryHandleRuntimeLevelSelectCheatKeyDown(event)) {
+      return;
+    }
+    if (tryHandleRuntimeLevelSelectCarouselKeyDown(event)) {
+      return;
+    }
+    if (event.key !== "Escape") {
+      return;
+    }
+    if (handleRuntimeEscapeKeyDown(event)) {
+      return;
+    }
+    closeHotspotEditorModal();
+    closeDialogModal();
+    if (!IS_RUNTIME_MODE) {
       closeLevelPreviewModal();
-      closeComputerInterfaceRectModal();
-      closeGuiBackgroundRectModal();
-      closeAnswerSheetEditorModal();
+    }
+    closeComputerInterfaceRectModal();
+    closeGuiBackgroundRectModal();
+    closeAnswerSheetEditorModal();
+  });
+  window.addEventListener("mousedown", (event) => {
+    if (tryHandleRuntimeAnswerSheetCompletionHoldInput(event)) {
+      return;
+    }
+    tryHandleRuntimeTitleScreenAdvanceInput(event);
+  });
+  window.addEventListener("contextmenu", (event) => {
+    if (IS_RUNTIME_MODE) {
+      event.preventDefault();
     }
   });
 
   window.addEventListener("resize", () => {
+    if (IS_RUNTIME_MODE) {
+      renderLevelPreviewModal();
+      return;
+    }
     drawCanvas();
     drawComputerInterfaceRectCanvas();
     drawGuiBackgroundRectCanvas();
@@ -821,6 +1109,9 @@ function initialize() {
 function buildDefaultState() {
   const level = createLevel(1);
   return {
+    gameTitle: DEFAULT_GAME_TITLE,
+    gameIconFileName: "",
+    gameIconDataUrl: "",
     levels: [level],
     inventoryImageLibrary: [],
     guiImageLibrary: [],
@@ -837,6 +1128,14 @@ function buildDefaultState() {
 
 function loadState() {
   const fallback = buildDefaultState();
+  const runtimeState = getRuntimePublishedState();
+  if (runtimeState) {
+    try {
+      return normalizeLoadedState(runtimeState, fallback);
+    } catch (error) {
+      console.warn("Could not load published runtime state:", error);
+    }
+  }
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) {
     return fallback;
@@ -887,8 +1186,12 @@ function normalizeLoadedState(parsed, fallback) {
   if (!levels.length) {
     return fallback;
   }
+  const gameIcon = normalizeGameIconSelection(parsed);
 
   const loaded = {
+    gameTitle: cleanName(parsed.gameTitle || parsed.gameName, DEFAULT_GAME_TITLE),
+    gameIconFileName: gameIcon.fileName,
+    gameIconDataUrl: gameIcon.dataUrl,
     levels,
     inventoryImageLibrary: Array.isArray(parsed.inventoryImageLibrary)
       ? parsed.inventoryImageLibrary.map(normalizeInventoryImageLibraryEntry).filter(Boolean)
@@ -1050,7 +1353,16 @@ function createAnswerSheetEditorTestState() {
     slotToToken: {},
     checkedCheckboxIds: [],
     showResults: false,
+    runtimeCompletionHoldActive: false,
+    runtimeCompletionHoldStartedAtMs: 0,
     resultsButtonRect: null,
+    resultsButtonHoldActive: false,
+    resultsButtonHoldStartedAtMs: 0,
+    resultsButtonReleaseReverseActive: false,
+    resultsButtonReleaseReverseStartedAtMs: 0,
+    resultsButtonReleaseReverseStartProgress: 0,
+    resultsButtonPreloadKey: "",
+    resultsButtonLastFrameSource: "",
     draggingTokenId: "",
     draggingTokenReusable: false,
     dragRect: null,
@@ -1074,6 +1386,28 @@ function loadImageFromSource(source) {
     image.onerror = () => reject(new Error("Could not decode image."));
     image.src = source;
   });
+}
+
+function getLevelPreviewStageCanvasContext(canvas) {
+  if (!canvas || typeof canvas.getContext !== "function") {
+    return null;
+  }
+  const contextOptionCandidates = [{ alpha: false, desynchronized: false }, { alpha: false }, {}];
+  for (const options of contextOptionCandidates) {
+    try {
+      const context = canvas.getContext("2d", options);
+      if (context) {
+        return context;
+      }
+    } catch (_error) {
+      // Fall back through progressively more compatible context options.
+    }
+  }
+  try {
+    return canvas.getContext("2d");
+  } catch (_error) {
+    return null;
+  }
 }
 
 function queueAnswerSheetCanvasRedraw() {
@@ -1689,10 +2023,18 @@ function normalizeAnswerSheetRect(rawRect) {
   if (!normalized) {
     return null;
   }
-  if (answerSheetEditor && answerSheetEditor.testMode) {
+  if (isAnswerSheetEditorTestModeActive()) {
     return normalized;
   }
   return snapAnswerSheetRectToGrid(normalized);
+}
+
+function isAnswerSheetEditorTestModeActive() {
+  try {
+    return Boolean(answerSheetEditor && answerSheetEditor.testMode);
+  } catch (error) {
+    return false;
+  }
 }
 
 function normalizeAnswerSheetItemRect(rawRect) {
@@ -2320,6 +2662,115 @@ function ensureUniqueIds(items, prefix) {
   return normalized;
 }
 
+function normalizeLevelHintImageEntry(rawHintImage) {
+  if (!rawHintImage) {
+    return null;
+  }
+  if (typeof rawHintImage === "string") {
+    const source = String(rawHintImage).trim();
+    if (!source) {
+      return null;
+    }
+    return {
+      id: createId("level_hint"),
+      image: source,
+      fileName: "",
+    };
+  }
+  if (typeof rawHintImage !== "object") {
+    return null;
+  }
+  const image = String(
+    rawHintImage.image ||
+      rawHintImage.sourceImage ||
+      rawHintImage.hintImage ||
+      rawHintImage.src ||
+      ""
+  ).trim();
+  if (!image) {
+    return null;
+  }
+  return {
+    id: String(rawHintImage.id || createId("level_hint")),
+    image,
+    fileName: String(rawHintImage.fileName || rawHintImage.name || ""),
+  };
+}
+
+function normalizeLevelHintImages(rawHintImages) {
+  const sourceArray = Array.isArray(rawHintImages) ? rawHintImages : [];
+  return ensureUniqueIds(sourceArray.map(normalizeLevelHintImageEntry).filter(Boolean), "level_hint");
+}
+
+function normalizeLevelSelectionImageEntry(rawImage, rawFileName = "") {
+  let image = "";
+  let fileName = String(rawFileName || "");
+  if (typeof rawImage === "string") {
+    image = String(rawImage).trim();
+  } else if (rawImage && typeof rawImage === "object") {
+    image = String(rawImage.image || rawImage.sourceImage || rawImage.levelSelectionImage || rawImage.src || "").trim();
+    if (!fileName) {
+      fileName = String(rawImage.fileName || rawImage.name || "");
+    }
+  }
+  if (!image) {
+    return { image: "", fileName: "" };
+  }
+  return {
+    image,
+    fileName: String(fileName || ""),
+  };
+}
+
+function normalizeLevelSelectionImage(levelLike) {
+  if (!levelLike || typeof levelLike !== "object") {
+    return { image: "", fileName: "" };
+  }
+  const rawFileName =
+    levelLike.levelSelectionImageFileName ||
+    levelLike.levelSelectImageFileName ||
+    levelLike.selectionImageFileName ||
+    levelLike.levelSelectionScreenImageFileName ||
+    levelLike.levelCardImageFileName ||
+    "";
+  const candidateImages = [
+    levelLike.levelSelectionImage,
+    levelLike.levelSelectImage,
+    levelLike.selectionImage,
+    levelLike.levelSelectionScreenImage,
+    levelLike.levelSelectScreenImage,
+    levelLike.levelCardImage,
+    levelLike.levelSelectCardImage,
+  ];
+  for (const candidateImage of candidateImages) {
+    const normalized = normalizeLevelSelectionImageEntry(candidateImage, rawFileName);
+    if (normalized.image) {
+      return normalized;
+    }
+  }
+  return { image: "", fileName: "" };
+}
+
+function normalizeLevelDemoInclusion(levelLike) {
+  if (!levelLike || typeof levelLike !== "object") {
+    return false;
+  }
+  if (Object.prototype.hasOwnProperty.call(levelLike, "includeInDemo")) {
+    return Boolean(levelLike.includeInDemo);
+  }
+  return Boolean(
+    levelLike.inDemo ||
+      levelLike.isDemoLevel ||
+      levelLike.demoLevel ||
+      levelLike.includeInDemoBuild ||
+      levelLike.demo
+  );
+}
+
+function isLevelIncludedInDemo(level) {
+  return normalizeLevelDemoInclusion(level);
+}
+
 function normalizeAnswerSheet(rawSheet) {
   if (!rawSheet || typeof rawSheet !== "object") {
     return createEmptyAnswerSheet();
@@ -2434,11 +2885,18 @@ function normalizeLevel(inputLevel) {
   if (!inputLevel || typeof inputLevel !== "object") {
     return null;
   }
+  const levelSelectionImage = normalizeLevelSelectionImage(inputLevel);
   return {
     id: String(inputLevel.id || createId("level")),
     name: String(inputLevel.name || "Untitled Level"),
+    includeInDemo: normalizeLevelDemoInclusion(inputLevel),
     evidence: Array.isArray(inputLevel.evidence) ? inputLevel.evidence.map(normalizeEvidence).filter(Boolean) : [],
     answerSheet: normalizeAnswerSheet(inputLevel.answerSheet),
+    hintImages: normalizeLevelHintImages(
+      inputLevel.hintImages || inputLevel.hints || inputLevel.hintImageSequence || inputLevel.hintSequence
+    ),
+    levelSelectionImage: levelSelectionImage.image,
+    levelSelectionImageFileName: levelSelectionImage.fileName,
   };
 }
 
@@ -2570,11 +3028,19 @@ function normalizeInventoryItem(rawItem) {
   const isComputerInterface = hasExplicitComputerInterfaceFlag
     ? Boolean(rawItem.isComputerInterface || rawItem.computerInterface)
     : interfaceImages.length > 0 || interfaceImageIds.length > 0;
+  const hasExplicitLargeViewFlag =
+    Object.prototype.hasOwnProperty.call(rawItem, "allowLargeView") ||
+    Object.prototype.hasOwnProperty.call(rawItem, "canViewLargeImage") ||
+    Object.prototype.hasOwnProperty.call(rawItem, "canViewLargerImage");
+  const allowLargeView = hasExplicitLargeViewFlag
+    ? Boolean(rawItem.allowLargeView || rawItem.canViewLargeImage || rawItem.canViewLargerImage)
+    : false;
   return {
     id: String(rawItem.id || createId("item")),
     image: String(rawItem.image),
     fileName: String(rawItem.fileName || "Inventory item"),
     sourceInventoryImageId: String(rawItem.sourceInventoryImageId || rawItem.inventoryImageId || ""),
+    allowLargeView,
     isComputerInterface,
     computerInterfaceImageIds: interfaceImageIds,
     computerInterfaceImages: interfaceImages,
@@ -2664,6 +3130,10 @@ function createDefaultSoundEffectSlots() {
     tokenSlotPlace: createEmptySoundEffectSlot(),
     checkboxClick: createEmptySoundEffectSlot(),
     checkboxUncheck: createEmptySoundEffectSlot(),
+    newHintReveal: createEmptySoundEffectSlot(),
+    answerSheetAllCorrect: createEmptySoundEffectSlot(),
+    medalsCaseOpen: createEmptySoundEffectSlot(),
+    medalsCaseClose: createEmptySoundEffectSlot(),
   };
 }
 
@@ -2680,6 +3150,22 @@ function getRawSoundEffectSlotByKey(rawSlots, slotKey) {
     tokenSlotPlace: ["token_slot_place", "slotPlace", "slot", "tokenSlotSound", "tokenInsertSfx"],
     checkboxClick: ["checkbox", "check", "checkboxClickSound", "checkboxSfx", "checkboxToggleSfx"],
     checkboxUncheck: ["checkboxUncheckSound", "checkboxUncheckSfx", "checkboxOffSfx", "checkboxUntickSfx", "uncheck"],
+    newHintReveal: ["new_hint_reveal", "newHint", "hintReveal", "hintRevealedSound", "newHintRevealSfx", "hintSfx"],
+    answerSheetAllCorrect: [
+      "answer_sheet_all_correct",
+      "answerSheetComplete",
+      "answerSheetSolved",
+      "allCorrectSound",
+      "allCorrectSfx",
+      "answerSheetAllCorrectSfx",
+    ],
+    medalsCaseOpen: ["medalsCaseOpenSound", "medalsCaseOpenSfx", "medalCabinetOpenSound", "medalCabinetOpenSfx"],
+    medalsCaseClose: [
+      "medalsCaseCloseSound",
+      "medalsCaseCloseSfx",
+      "medalCabinetCloseSound",
+      "medalCabinetCloseSfx",
+    ],
   };
   const aliases = aliasMap[slotKey] || [];
   for (const alias of aliases) {
@@ -2787,20 +3273,117 @@ function normalizeSoundEffectSlots(rawSlots, rawLibrary = []) {
     "checkbox uncheck",
     "toggle off",
   ]);
+  normalized.newHintReveal = assignNormalizedSoundEffectSlotFromLegacyEntries(legacyEntries, [
+    "new hint",
+    "hint reveal",
+    "hint",
+    "reveal",
+    "clue",
+  ]);
+  normalized.answerSheetAllCorrect = assignNormalizedSoundEffectSlotFromLegacyEntries(legacyEntries, [
+    "all correct",
+    "solved",
+    "complete",
+    "victory",
+    "success",
+  ]);
+  normalized.medalsCaseOpen = assignNormalizedSoundEffectSlotFromLegacyEntries(legacyEntries, [
+    "medals open",
+    "medal open",
+    "case open",
+    "cabinet open",
+  ]);
+  normalized.medalsCaseClose = assignNormalizedSoundEffectSlotFromLegacyEntries(legacyEntries, [
+    "medals close",
+    "medal close",
+    "case close",
+    "cabinet close",
+  ]);
   return normalized;
 }
 
+function normalizeGuiImageFrameSources(rawSources) {
+  if (!Array.isArray(rawSources)) {
+    return [];
+  }
+  const seenSources = new Set();
+  const normalized = [];
+  rawSources.forEach((source) => {
+    const normalizedSource = String(source || "").trim();
+    if (!normalizedSource || seenSources.has(normalizedSource)) {
+      return;
+    }
+    seenSources.add(normalizedSource);
+    normalized.push(normalizedSource);
+  });
+  return normalized;
+}
+
+function getGuiImageFrameSources(entry) {
+  if (!entry || typeof entry !== "object") {
+    return [];
+  }
+  const normalizedFrames = normalizeGuiImageFrameSources(entry.frameImages);
+  if (normalizedFrames.length) {
+    return normalizedFrames;
+  }
+  const primaryImage = String(entry.image || "").trim();
+  return primaryImage ? [primaryImage] : [];
+}
+
+function getGuiImageFrameCount(entry) {
+  return getGuiImageFrameSources(entry).length;
+}
+
+function getGuiImageFrameSourceAtProgress(entry, progress = 0) {
+  const frameSources = getGuiImageFrameSources(entry);
+  if (!frameSources.length) {
+    return "";
+  }
+  const clampedProgress = clamp(Number(progress) || 0, 0, 1);
+  const frameIndex = clamp(Math.round(clampedProgress * Math.max(0, frameSources.length - 1)), 0, frameSources.length - 1);
+  return String(frameSources[frameIndex] || "").trim();
+}
+
+function getGuiImageFrameSourcesByProgressPreference(entry, progress = 0) {
+  const frameSources = getGuiImageFrameSources(entry);
+  if (!frameSources.length) {
+    return [];
+  }
+  const clampedProgress = clamp(Number(progress) || 0, 0, 1);
+  const frameIndex = clamp(Math.round(clampedProgress * Math.max(0, frameSources.length - 1)), 0, frameSources.length - 1);
+  const orderedSources = [];
+  for (let index = frameIndex; index >= 0; index -= 1) {
+    orderedSources.push(String(frameSources[index] || "").trim());
+  }
+  for (let index = frameIndex + 1; index < frameSources.length; index += 1) {
+    orderedSources.push(String(frameSources[index] || "").trim());
+  }
+  return orderedSources.filter(Boolean);
+}
+
 function normalizeGuiImageLibraryEntry(rawEntry) {
-  if (!rawEntry || typeof rawEntry !== "object" || !rawEntry.image) {
+  if (!rawEntry || typeof rawEntry !== "object") {
     return null;
   }
+  const normalizedFrameSources = normalizeGuiImageFrameSources(
+    rawEntry.frameImages || rawEntry.frames || rawEntry.images || rawEntry.sequence
+  );
+  const primaryImage = String(rawEntry.image || normalizedFrameSources[0] || "").trim();
+  if (!primaryImage) {
+    return null;
+  }
+  const frameImages = normalizedFrameSources.length
+    ? normalizeGuiImageFrameSources([primaryImage, ...normalizedFrameSources])
+    : [primaryImage];
   const triggerRect = normalizeInterfaceTriggerRect(
     rawEntry.triggerRect || rawEntry.clickRect || rawEntry.hitRect || rawEntry.backgroundTriggerRect
   );
   const isBackground = Boolean(rawEntry.isBackground || rawEntry.background);
   return {
     id: String(rawEntry.id || createId("gui_library")),
-    image: String(rawEntry.image),
+    image: primaryImage,
+    frameImages: frameImages.length > 1 ? frameImages : null,
     fileName: String(rawEntry.fileName || "GUI image"),
     isBackground,
     triggerRect: isBackground ? triggerRect : null,
@@ -2813,6 +3396,14 @@ function createDefaultSettingsGuiAssets() {
     sliderHandle: "",
     checkmark: "",
     closeButton: "",
+    [GUI_QUIT_WINDOW_SLOT_KEY]: "",
+    [GUI_MEDAL_CABINET_SLOT_KEY]: "",
+    [GUI_DEMO_MEDAL_CABINET_SLOT_KEY]: "",
+    [GUI_VIEW_MEDALS_BUTTON_SLOT_KEY]: "",
+    hintsButtonIdle: "",
+    hintsButtonPressed: "",
+    checkAnswersFillIdleFrames: "",
+    checkAnswersFillPressedFrames: "",
     cursorDefault: "",
     cursorPointer: "",
     cursorGrabbing: "",
@@ -2829,6 +3420,49 @@ function normalizeSettingsGuiAssets(rawAssets) {
     sliderHandle: String(rawAssets.sliderHandle || rawAssets.sliderHandleImageId || "").trim(),
     checkmark: String(rawAssets.checkmark || rawAssets.checkmarkImageId || "").trim(),
     closeButton: String(rawAssets.closeButton || rawAssets.closeButtonImageId || rawAssets.closeIcon || "").trim(),
+    [GUI_QUIT_WINDOW_SLOT_KEY]: String(
+      rawAssets[GUI_QUIT_WINDOW_SLOT_KEY] ||
+        rawAssets.quitWindowImageId ||
+        rawAssets.quitDialog ||
+        rawAssets.quitDialogImageId ||
+        ""
+    ).trim(),
+    [GUI_MEDAL_CABINET_SLOT_KEY]: String(
+      rawAssets[GUI_MEDAL_CABINET_SLOT_KEY] ||
+        rawAssets.levelSelectMedals ||
+        rawAssets.medalCabinet ||
+        rawAssets.medalCabinetFrames ||
+        ""
+    ).trim(),
+    [GUI_DEMO_MEDAL_CABINET_SLOT_KEY]: String(
+      rawAssets[GUI_DEMO_MEDAL_CABINET_SLOT_KEY] ||
+        rawAssets.demoLevelSelectMedals ||
+        rawAssets.demoMedalCabinet ||
+        rawAssets.demoMedalCabinetFrames ||
+        ""
+    ).trim(),
+    [GUI_VIEW_MEDALS_BUTTON_SLOT_KEY]: String(
+      rawAssets[GUI_VIEW_MEDALS_BUTTON_SLOT_KEY] ||
+        rawAssets.viewMedalsButton ||
+        rawAssets.viewMedals ||
+        ""
+    ).trim(),
+    hintsButtonIdle: String(rawAssets.hintsButtonIdle || rawAssets.hintsIdle || "").trim(),
+    hintsButtonPressed: String(rawAssets.hintsButtonPressed || rawAssets.hintsPressed || "").trim(),
+    checkAnswersFillIdleFrames: String(
+      rawAssets.checkAnswersFillIdleFrames ||
+        rawAssets.checkAnswersFillIdle ||
+        rawAssets.checkAnswersButtonHoldIdleFrames ||
+        rawAssets.resultsButtonHoldIdleFrames ||
+        ""
+    ).trim(),
+    checkAnswersFillPressedFrames: String(
+      rawAssets.checkAnswersFillPressedFrames ||
+        rawAssets.checkAnswersFillPressed ||
+        rawAssets.checkAnswersButtonHoldPressedFrames ||
+        rawAssets.resultsButtonHoldPressedFrames ||
+        ""
+    ).trim(),
     cursorDefault: String(
       rawAssets.cursorDefault || rawAssets.defaultCursor || rawAssets.mouseCursorDefault || rawAssets.cursorImageId || ""
     ).trim(),
@@ -2848,6 +3482,7 @@ function normalizeSettingsGuiAssets(rawAssets) {
 
 function createDefaultGuiBackgroundSlots() {
   return {
+    title: "",
     settings: "",
     evidence: "",
     answers: "",
@@ -2861,6 +3496,15 @@ function normalizeGuiBackgroundSlots(rawSlots) {
     return fallback;
   }
   return {
+    title: String(
+      rawSlots.title ||
+        rawSlots.titleBackground ||
+        rawSlots.titleScreen ||
+        rawSlots.titleScreenBackground ||
+        rawSlots.titleBackgroundImageId ||
+        rawSlots.titleScreenBackgroundImageId ||
+        ""
+    ).trim(),
     settings: String(rawSlots.settings || rawSlots.settingsBackground || rawSlots.settingsBackgroundImageId || "").trim(),
     evidence: String(rawSlots.evidence || rawSlots.evidenceBackground || rawSlots.evidenceBackgroundImageId || "").trim(),
     answers: String(rawSlots.answers || rawSlots.answersBackground || rawSlots.answersBackgroundImageId || "").trim(),
@@ -3138,7 +3782,12 @@ function ensureSelections(targetState = state) {
     if (!level || typeof level !== "object") {
       continue;
     }
+    level.includeInDemo = normalizeLevelDemoInclusion(level);
     level.answerSheet = normalizeAnswerSheet(level.answerSheet);
+    level.hintImages = normalizeLevelHintImages(level.hintImages || level.hints);
+    const levelSelectionImage = normalizeLevelSelectionImage(level);
+    level.levelSelectionImage = levelSelectionImage.image;
+    level.levelSelectionImageFileName = levelSelectionImage.fileName;
   }
 
   const selectedLevel = targetState.levels.find((level) => level.id === targetState.selectedLevelId) || targetState.levels[0];
@@ -3177,6 +3826,24 @@ function getAnswerSheetForLevel(level) {
     level.answerSheet = normalizeAnswerSheet(level.answerSheet);
   }
   return level.answerSheet;
+}
+
+function getLevelHintImages(level) {
+  if (!level || typeof level !== "object") {
+    return [];
+  }
+  level.hintImages = normalizeLevelHintImages(level.hintImages || level.hints);
+  return level.hintImages;
+}
+
+function getLevelSelectionImage(level) {
+  if (!level || typeof level !== "object") {
+    return { image: "", fileName: "" };
+  }
+  const normalized = normalizeLevelSelectionImage(level);
+  level.levelSelectionImage = normalized.image;
+  level.levelSelectionImageFileName = normalized.fileName;
+  return normalized;
 }
 
 function getSelectedEvidence() {
@@ -3364,9 +4031,22 @@ function drawLevelPreviewStageCursorOverlay(stageCtx, gameRect, targetState = st
   const scaleY = Number(gameRect.height || 0) / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT;
   const drawWidth = Math.max(1, cursorImage.naturalWidth * scaleX);
   const drawHeight = Math.max(1, cursorImage.naturalHeight * scaleY);
-  stageCtx.save();
-  stageCtx.drawImage(cursorImage, levelPreviewStageCursorOverlayState.x, levelPreviewStageCursorOverlayState.y, drawWidth, drawHeight);
-  stageCtx.restore();
+  drawLevelPreviewImageAtRect(
+    stageCtx,
+    cursorImage,
+    {
+      x: levelPreviewStageCursorOverlayState.x,
+      y: levelPreviewStageCursorOverlayState.y,
+      width: drawWidth,
+      height: drawHeight,
+    },
+    {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+      pixelAlign: true,
+    }
+  );
 }
 
 function setLevelPreviewStageCursor(mode, targetState = state) {
@@ -3561,15 +4241,37 @@ function getGuiImageById(imageId, targetState = state) {
   return library.find((entry) => entry.id === imageId) || null;
 }
 
-function createOrReuseGuiImageLibraryEntry(imageSource, fileName, targetState = state) {
-  if (!imageSource) {
+function isGuiMultiFrameSlotKey(slotKey) {
+  return GUI_MULTI_FRAME_SLOT_KEYS.has(String(slotKey || "").trim());
+}
+
+function sortGuiFrameSelectionFiles(files) {
+  return [...files].sort((left, right) => {
+    const leftName = String(left && left.name ? left.name : "");
+    const rightName = String(right && right.name ? right.name : "");
+    return GUI_FRAME_FILE_NAME_COLLATOR.compare(leftName, rightName);
+  });
+}
+
+function createOrReuseGuiImageLibraryEntry(imageSource, fileName, targetState = state, options = {}) {
+  const normalizedFrameImages = normalizeGuiImageFrameSources(options.frameImages);
+  const primaryImage = String(imageSource || normalizedFrameImages[0] || "").trim();
+  if (!primaryImage) {
     return null;
   }
+  const frameImages = normalizedFrameImages.length ? normalizedFrameImages : [primaryImage];
+  const skipReuse = Boolean(options.skipReuse);
   const library = getGuiImageLibrary(targetState);
-  const existing = library.find((entry) => entry.image === imageSource);
+  const existing = skipReuse ? null : library.find((entry) => entry.image === primaryImage);
   if (existing) {
     if ((!existing.fileName || existing.fileName === "GUI image") && fileName) {
       existing.fileName = String(fileName);
+    }
+    existing.image = primaryImage;
+    if (frameImages.length > 1) {
+      existing.frameImages = frameImages;
+    } else if (!Array.isArray(existing.frameImages) || existing.frameImages.length <= 1) {
+      existing.frameImages = null;
     }
     existing.isBackground = Boolean(existing.isBackground);
     existing.triggerRect = existing.isBackground ? normalizeInterfaceTriggerRect(existing.triggerRect) : null;
@@ -3577,7 +4279,8 @@ function createOrReuseGuiImageLibraryEntry(imageSource, fileName, targetState = 
   }
   const created = {
     id: createId("gui_library"),
-    image: String(imageSource),
+    image: primaryImage,
+    frameImages: frameImages.length > 1 ? frameImages : null,
     fileName: String(fileName || "GUI image"),
     isBackground: false,
     triggerRect: null,
@@ -3816,14 +4519,19 @@ function replaceGuiImageInLibrary(
   fileName,
   previousDimensions,
   nextDimensions,
+  frameImages = null,
   targetState = state
 ) {
   const entry = getGuiImageById(imageId, targetState);
-  if (!entry || !imageSource) {
+  const normalizedFrameImages = normalizeGuiImageFrameSources(frameImages);
+  const primaryImage = String(imageSource || normalizedFrameImages[0] || "").trim();
+  if (!entry || !primaryImage) {
     return false;
   }
   const previousRect = Boolean(entry.isBackground) && entry.triggerRect ? { ...entry.triggerRect } : null;
-  entry.image = String(imageSource);
+  const normalizedFrames = normalizedFrameImages.length ? normalizedFrameImages : [primaryImage];
+  entry.image = primaryImage;
+  entry.frameImages = normalizedFrames.length > 1 ? normalizedFrames : null;
   entry.fileName = String(fileName || entry.fileName || "GUI image");
   entry.isBackground = Boolean(entry.isBackground);
   if (!entry.isBackground) {
@@ -4150,6 +4858,80 @@ function renameSelectedLevel(event) {
   renderLevelList();
 }
 
+function toggleSelectedLevelDemoInclusion(event) {
+  const level = getSelectedLevel();
+  if (!level) {
+    return;
+  }
+  level.includeInDemo = Boolean(event && event.target && event.target.checked);
+  saveState();
+  renderLevelList();
+  renderMetaInputs();
+}
+
+function handleGameTitleInput(event) {
+  if (!event || !event.target) {
+    return;
+  }
+  const nextGameTitle = cleanName(event.target.value, DEFAULT_GAME_TITLE);
+  if (state.gameTitle === nextGameTitle) {
+    return;
+  }
+  state.gameTitle = nextGameTitle;
+  saveState();
+}
+
+function triggerGameIconPicker() {
+  if (!elements.gameIconInput) {
+    return;
+  }
+  elements.gameIconInput.click();
+}
+
+async function handleGameIconInputChange(event) {
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
+  if (!file) {
+    return;
+  }
+
+  if (!/\.ico$/i.test(String(file.name || ""))) {
+    window.alert("Please choose a .ico file for the published EXE icon.");
+    event.target.value = "";
+    return;
+  }
+
+  try {
+    const dataUrl = await readFileAsDataUrl(file);
+    const normalizedDataUrl = normalizeGameIconDataUrl(dataUrl);
+    if (!normalizedDataUrl) {
+      throw new Error("Could not read the .ico file.");
+    }
+    const normalizedFileName = normalizeGameIconFileName(file.name);
+    const hasChanged =
+      state.gameIconDataUrl !== normalizedDataUrl || state.gameIconFileName !== normalizedFileName;
+    if (hasChanged) {
+      state.gameIconFileName = normalizedFileName;
+      state.gameIconDataUrl = normalizedDataUrl;
+      saveState();
+      renderToolbar();
+    }
+  } catch (error) {
+    console.error("Could not load game icon:", error);
+    window.alert(`Could not load "${file.name}" as a .ico file.`);
+  }
+  event.target.value = "";
+}
+
+function clearGameIconSelection() {
+  if (!state.gameIconDataUrl && !state.gameIconFileName) {
+    return;
+  }
+  state.gameIconFileName = "";
+  state.gameIconDataUrl = "";
+  saveState();
+  renderToolbar();
+}
+
 function selectLevelFromList(event) {
   if (Date.now() < suppressLevelClickUntil) {
     return;
@@ -4210,6 +4992,7 @@ async function uploadEvidencePhotos(event) {
     ensureSelections();
     saveState();
     renderAll();
+    focusEvidenceNameInputForRename({ selectAll: true });
   }
   event.target.value = "";
 }
@@ -4277,6 +5060,26 @@ function renameSelectedEvidence(event) {
   renderEvidenceList();
 }
 
+function focusEvidenceNameInputForRename(options = {}) {
+  const shouldSelectAll = Boolean(options && options.selectAll);
+  if (!elements.evidenceNameInput || elements.evidenceNameInput.disabled) {
+    return;
+  }
+  window.requestAnimationFrame(() => {
+    if (!elements.evidenceNameInput || elements.evidenceNameInput.disabled) {
+      return;
+    }
+    try {
+      elements.evidenceNameInput.focus({ preventScroll: true });
+    } catch (_error) {
+      elements.evidenceNameInput.focus();
+    }
+    if (shouldSelectAll) {
+      elements.evidenceNameInput.select();
+    }
+  });
+}
+
 function selectEvidenceFromList(event) {
   if (Date.now() < suppressEvidenceClickUntil) {
     return;
@@ -4295,6 +5098,7 @@ function selectEvidenceFromList(event) {
   ensureSelections();
   saveState();
   renderAll();
+  focusEvidenceNameInputForRename({ selectAll: true });
 }
 
 function handleEvidenceDragStart(event) {
@@ -5127,27 +5931,47 @@ function getDefaultGuiBackgroundTriggerRectForSection(sectionId, imageWidth, ima
   );
 }
 
-async function assignGuiImageFileToSlot(slotKey, file, mode = "set") {
+async function assignGuiImageFileToSlot(slotKey, files, mode = "set") {
   const definition = getGuiImageSlotDefinition(slotKey);
-  if (!definition || !file) {
+  const fileList = Array.isArray(files) ? files.filter(Boolean) : files ? [files] : [];
+  if (!definition || !fileList.length) {
     return false;
   }
+  const supportsMultiFrame = isGuiMultiFrameSlotKey(definition.key);
+  if (!supportsMultiFrame && fileList.length > 1) {
+    throw new Error("This GUI slot only accepts one image.");
+  }
+  const orderedFiles = supportsMultiFrame ? sortGuiFrameSelectionFiles(fileList) : [fileList[0]];
+  const frameImages = [];
+  for (const selectedFile of orderedFiles) {
+    frameImages.push(await readFileAsDataUrl(selectedFile));
+  }
+  const imageSource = String(frameImages[0] || "").trim();
+  if (!imageSource) {
+    return false;
+  }
+  const fileName =
+    orderedFiles.length > 1
+      ? `${definition.label} sequence`
+      : String(orderedFiles[0].name || definition.label || "GUI image");
   const normalizedMode = mode === "replace" ? "replace" : "set";
   const currentEntry = getGuiSlotAssignedImage(slotKey);
   const currentImageId = currentEntry ? currentEntry.id : "";
   const currentImageSource = currentEntry ? currentEntry.image : "";
-
-  const imageSource = await readFileAsDataUrl(file);
-  const nextDimensions = await getImageDimensions(imageSource);
+  const nextDimensions = definition.kind === "background" ? await getImageDimensions(imageSource) : null;
 
   if (normalizedMode === "replace" && currentEntry) {
-    const previousDimensions = currentImageSource ? await getImageDimensions(currentImageSource).catch(() => null) : null;
+    const previousDimensions =
+      definition.kind === "background" && currentImageSource
+        ? await getImageDimensions(currentImageSource).catch(() => null)
+        : null;
     const replaced = replaceGuiImageInLibrary(
       currentImageId,
       imageSource,
-      file.name,
+      fileName,
       previousDimensions,
-      nextDimensions
+      nextDimensions,
+      frameImages
     );
     if (!replaced) {
       throw new Error("GUI image not found for replace.");
@@ -5160,12 +5984,17 @@ async function assignGuiImageFileToSlot(slotKey, file, mode = "set") {
       !elements.guiBackgroundRectModal.classList.contains("hidden") &&
       guiBackgroundRectEditor.imageId === currentImageId
     ) {
-      openGuiBackgroundRectModal(currentImageId);
+      openGuiBackgroundRectModal(currentImageId, {
+        slotKey: guiBackgroundRectEditor.slotKey || definition.key,
+      });
     }
     return true;
   }
 
-  const createdEntry = createOrReuseGuiImageLibraryEntry(imageSource, file.name);
+  const createdEntry = createOrReuseGuiImageLibraryEntry(imageSource, fileName, state, {
+    frameImages,
+    skipReuse: supportsMultiFrame && frameImages.length > 1,
+  });
   if (!createdEntry) {
     throw new Error("Could not create GUI image.");
   }
@@ -5176,33 +6005,42 @@ async function assignGuiImageFileToSlot(slotKey, file, mode = "set") {
   }
 
   if (definition.kind === "background") {
-    const sectionId = definition.sectionId;
-    const previousRect = currentEntry && currentEntry.triggerRect ? { ...currentEntry.triggerRect } : null;
-    const previousDimensions = currentImageSource ? await getImageDimensions(currentImageSource).catch(() => null) : null;
     setGuiLibraryImageBackgroundFlag(createdEntry.id, true);
-    if (previousRect) {
-      createdEntry.triggerRect = remapInterfaceTriggerRectForImageResize(
-        previousRect,
-        previousDimensions ? previousDimensions.width : null,
-        previousDimensions ? previousDimensions.height : null,
-        nextDimensions.width,
-        nextDimensions.height
-      );
-    } else if (!normalizeInterfaceTriggerRect(createdEntry.triggerRect)) {
-      createdEntry.triggerRect = getDefaultGuiBackgroundTriggerRectForSection(
-        sectionId,
-        nextDimensions.width,
-        nextDimensions.height
-      );
-    } else {
-      createdEntry.triggerRect = clampInterfaceTriggerRectToImageBounds(
-        createdEntry.triggerRect,
-        nextDimensions.width,
-        nextDimensions.height
-      );
+    if (isGuiBackgroundTriggerRectEditableDefinition(definition)) {
+      const sectionId = definition.sectionId;
+      const previousRect = currentEntry && currentEntry.triggerRect ? { ...currentEntry.triggerRect } : null;
+      const previousDimensions = currentImageSource ? await getImageDimensions(currentImageSource).catch(() => null) : null;
+      if (previousRect) {
+        createdEntry.triggerRect = remapInterfaceTriggerRectForImageResize(
+          previousRect,
+          previousDimensions ? previousDimensions.width : null,
+          previousDimensions ? previousDimensions.height : null,
+          nextDimensions.width,
+          nextDimensions.height
+        );
+      } else if (!normalizeInterfaceTriggerRect(createdEntry.triggerRect)) {
+        createdEntry.triggerRect = getDefaultGuiBackgroundTriggerRectForSection(
+          sectionId,
+          nextDimensions.width,
+          nextDimensions.height
+        );
+      } else {
+        createdEntry.triggerRect = clampInterfaceTriggerRectToImageBounds(
+          createdEntry.triggerRect,
+          nextDimensions.width,
+          nextDimensions.height
+        );
+      }
     }
   }
   return true;
+}
+
+function configureGuiSlotFilePickerInput(inputElement, slotKey) {
+  if (!inputElement) {
+    return;
+  }
+  inputElement.multiple = isGuiMultiFrameSlotKey(slotKey);
 }
 
 function triggerGuiSlotSetFromDisk(slotKey) {
@@ -5211,6 +6049,7 @@ function triggerGuiSlotSetFromDisk(slotKey) {
   }
   pendingGuiSlotSetKey = slotKey;
   if (elements.guiLibraryUploadInput) {
+    configureGuiSlotFilePickerInput(elements.guiLibraryUploadInput, slotKey);
     elements.guiLibraryUploadInput.value = "";
     elements.guiLibraryUploadInput.click();
   }
@@ -5222,6 +6061,7 @@ function triggerGuiSlotReplaceFromDisk(slotKey) {
   }
   pendingGuiSlotReplaceKey = slotKey;
   if (elements.guiLibraryReplaceInput) {
+    configureGuiSlotFilePickerInput(elements.guiLibraryReplaceInput, slotKey);
     elements.guiLibraryReplaceInput.value = "";
     elements.guiLibraryReplaceInput.click();
   }
@@ -5230,18 +6070,22 @@ function triggerGuiSlotReplaceFromDisk(slotKey) {
 async function handleGuiSlotSetInputChange(event) {
   const slotKey = String(pendingGuiSlotSetKey || "");
   pendingGuiSlotSetKey = "";
-  const file = event.target.files && event.target.files.length ? event.target.files[0] : null;
-  if (!slotKey || !file) {
+  const files = event.target.files ? Array.from(event.target.files).filter(Boolean) : [];
+  if (!slotKey || !files.length) {
     event.target.value = "";
     return;
   }
   try {
-    await assignGuiImageFileToSlot(slotKey, file, "set");
+    await assignGuiImageFileToSlot(slotKey, files, "set");
     saveState();
     renderAll();
   } catch (error) {
     console.error("Set GUI slot image failed:", error);
-    window.alert(`Could not set "${file.name}" for this GUI element.`);
+    window.alert(
+      files.length === 1
+        ? `Could not set "${files[0].name}" for this GUI element.`
+        : `Could not set ${files.length} images for this GUI element.`
+    );
   }
   event.target.value = "";
 }
@@ -5249,18 +6093,22 @@ async function handleGuiSlotSetInputChange(event) {
 async function handleGuiSlotReplaceInputChange(event) {
   const slotKey = String(pendingGuiSlotReplaceKey || "");
   pendingGuiSlotReplaceKey = "";
-  const file = event.target.files && event.target.files.length ? event.target.files[0] : null;
-  if (!slotKey || !file) {
+  const files = event.target.files ? Array.from(event.target.files).filter(Boolean) : [];
+  if (!slotKey || !files.length) {
     event.target.value = "";
     return;
   }
   try {
-    await assignGuiImageFileToSlot(slotKey, file, "replace");
+    await assignGuiImageFileToSlot(slotKey, files, "replace");
     saveState();
     renderAll();
   } catch (error) {
     console.error("Replace GUI slot image failed:", error);
-    window.alert(`Could not replace image with "${file.name}" for this GUI element.`);
+    window.alert(
+      files.length === 1
+        ? `Could not replace image with "${files[0].name}" for this GUI element.`
+        : `Could not replace image with ${files.length} selected images for this GUI element.`
+    );
   }
   event.target.value = "";
 }
@@ -5282,6 +6130,23 @@ function handleGuiLibraryListClick(event) {
       return;
     }
     triggerGuiSlotReplaceFromDisk(slotKey);
+    return;
+  }
+
+  const editRectButton = event.target.closest("button[data-edit-gui-slot-rect-key]");
+  if (editRectButton) {
+    const slotKey = String(editRectButton.dataset.editGuiSlotRectKey || "");
+    if (!slotKey) {
+      return;
+    }
+    const assignedImage = getGuiSlotAssignedImage(slotKey);
+    if (!assignedImage) {
+      return;
+    }
+    if (!assignedImage.isBackground) {
+      setGuiLibraryImageBackgroundFlag(assignedImage.id, true);
+    }
+    openGuiBackgroundRectModal(assignedImage.id, { slotKey });
   }
 }
 
@@ -5357,6 +6222,7 @@ function assignSelectedInventoryImageToHotspot() {
     image: inventoryImage.image,
     fileName: inventoryImage.fileName,
     sourceInventoryImageId: imageId,
+    allowLargeView: false,
     isComputerInterface: false,
     computerInterfaceImageIds: [],
   });
@@ -5435,11 +6301,28 @@ function handleInventoryItemListChange(event) {
     return;
   }
 
-  const toggleInput = event.target.closest("input[data-toggle-interface-item-id]");
-  if (!toggleInput) {
+  const interfaceToggleInput = event.target.closest("input[data-toggle-interface-item-id]");
+  if (interfaceToggleInput) {
+    const itemId = interfaceToggleInput.dataset.toggleInterfaceItemId;
+    if (!itemId) {
+      return;
+    }
+    const item = hotspot.inventoryItems.find((entry) => entry.id === itemId);
+    if (!item) {
+      return;
+    }
+    ensureItemInterfaceImageIds(item);
+    item.isComputerInterface = Boolean(interfaceToggleInput.checked);
+    saveState();
+    renderHotspotPanel();
     return;
   }
-  const itemId = toggleInput.dataset.toggleInterfaceItemId;
+
+  const largeViewToggleInput = event.target.closest("input[data-toggle-large-view-item-id]");
+  if (!largeViewToggleInput) {
+    return;
+  }
+  const itemId = largeViewToggleInput.dataset.toggleLargeViewItemId;
   if (!itemId) {
     return;
   }
@@ -5447,8 +6330,7 @@ function handleInventoryItemListChange(event) {
   if (!item) {
     return;
   }
-  ensureItemInterfaceImageIds(item);
-  item.isComputerInterface = Boolean(toggleInput.checked);
+  item.allowLargeView = Boolean(largeViewToggleInput.checked);
   saveState();
   renderHotspotPanel();
 }
@@ -5846,7 +6728,16 @@ function drawComputerInterfaceRectCanvas() {
     imageHeight: image.naturalHeight,
   };
 
-  computerInterfaceRectCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  drawLevelPreviewImageAtRect(
+    computerInterfaceRectCtx,
+    image,
+    { x: drawX, y: drawY, width: drawWidth, height: drawHeight },
+    {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+    }
+  );
   computerInterfaceRectCtx.strokeStyle = "rgba(20, 70, 79, 0.9)";
   computerInterfaceRectCtx.lineWidth = 1.5;
   computerInterfaceRectCtx.strokeRect(drawX, drawY, drawWidth, drawHeight);
@@ -5899,7 +6790,7 @@ function toComputerInterfaceRectImageSpace(event, options = {}) {
   };
 }
 
-function openGuiBackgroundRectModal(imageId) {
+function openGuiBackgroundRectModal(imageId, options = {}) {
   if (!elements.guiBackgroundRectModal || !elements.guiBackgroundRectCanvas) {
     return;
   }
@@ -5914,14 +6805,41 @@ function openGuiBackgroundRectModal(imageId) {
     window.alert("Mark this GUI image as a background first.");
     return;
   }
+  const preferredSlotKey = String(options.slotKey || "").trim();
+  const preferredDefinition = getGuiImageSlotDefinition(preferredSlotKey);
+  let resolvedSlotKey = "";
+  if (preferredDefinition && preferredDefinition.kind === "background") {
+    const preferredImageId = getGuiSlotAssignedImageId(preferredSlotKey);
+    if (preferredImageId && preferredImageId === imageEntry.id) {
+      resolvedSlotKey = preferredSlotKey;
+    }
+  }
+  if (!resolvedSlotKey) {
+    const matchedDefinition = GUI_IMAGE_SLOT_DEFINITIONS.find((definition) => {
+      if (!definition || definition.kind !== "background") {
+        return false;
+      }
+      return getGuiSlotAssignedImageId(definition.key) === imageEntry.id;
+    });
+    resolvedSlotKey = matchedDefinition ? String(matchedDefinition.key || "") : "";
+  }
+  const resolvedDefinition = getGuiImageSlotDefinition(resolvedSlotKey);
+  if (!isGuiBackgroundTriggerRectEditableDefinition(resolvedDefinition)) {
+    window.alert("This GUI background does not use a click rectangle.");
+    return;
+  }
 
   guiBackgroundRectEditor.imageId = imageEntry.id;
+  guiBackgroundRectEditor.slotKey = resolvedSlotKey;
   guiBackgroundRectEditor.image = null;
   guiBackgroundRectEditor.viewport = null;
   guiBackgroundRectEditor.drawing = false;
   guiBackgroundRectEditor.startX = 0;
   guiBackgroundRectEditor.startY = 0;
   guiBackgroundRectEditor.draftRect = imageEntry.triggerRect ? { ...imageEntry.triggerRect } : null;
+  if (elements.guiBackgroundRectTitle) {
+    elements.guiBackgroundRectTitle.textContent = GUI_BACKGROUND_RECT_MODAL_DEFAULT_TITLE;
+  }
   elements.guiBackgroundRectModal.classList.remove("hidden");
   setGuiBackgroundRectHint("Loading image...");
   drawGuiBackgroundRectCanvas();
@@ -5949,8 +6867,12 @@ function closeGuiBackgroundRectModal() {
   if (elements.guiBackgroundRectModal) {
     elements.guiBackgroundRectModal.classList.add("hidden");
   }
+  if (elements.guiBackgroundRectTitle) {
+    elements.guiBackgroundRectTitle.textContent = GUI_BACKGROUND_RECT_MODAL_DEFAULT_TITLE;
+  }
   guiBackgroundRectEditor = {
     imageId: null,
+    slotKey: "",
     image: null,
     viewport: null,
     draftRect: null,
@@ -6046,15 +6968,16 @@ function setGuiBackgroundRectHint(overrideText = "") {
     elements.guiBackgroundRectHint.textContent = overrideText;
     return;
   }
+  const slotDefinition = getGuiImageSlotDefinition(guiBackgroundRectEditor.slotKey);
   const rect = normalizeInterfaceTriggerRect(guiBackgroundRectEditor.draftRect);
   if (!rect) {
     elements.guiBackgroundRectHint.textContent =
       "Drag on the image to define where players must click to open this background.";
     return;
   }
-  elements.guiBackgroundRectHint.textContent = `Click rect x:${Math.round(rect.x)} y:${Math.round(rect.y)} w:${Math.round(
-    rect.width
-  )} h:${Math.round(rect.height)}`;
+  elements.guiBackgroundRectHint.textContent = `Click rect x:${Math.round(rect.x)} y:${Math.round(
+    rect.y
+  )} w:${Math.round(rect.width)} h:${Math.round(rect.height)}`;
 }
 
 function syncGuiBackgroundRectCanvasResolution() {
@@ -6119,7 +7042,16 @@ function drawGuiBackgroundRectCanvas() {
     imageHeight: image.naturalHeight,
   };
 
-  guiBackgroundRectCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  drawLevelPreviewImageAtRect(
+    guiBackgroundRectCtx,
+    image,
+    { x: drawX, y: drawY, width: drawWidth, height: drawHeight },
+    {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+    }
+  );
   guiBackgroundRectCtx.strokeStyle = "rgba(20, 70, 79, 0.9)";
   guiBackgroundRectCtx.lineWidth = 1.5;
   guiBackgroundRectCtx.strokeRect(drawX, drawY, drawWidth, drawHeight);
@@ -6373,6 +7305,159 @@ function removeSelectedLevelAnswerSheetImage() {
   renderAll();
 }
 
+async function uploadLevelHintImages(event) {
+  const level = getSelectedLevel();
+  const fileList = event && event.target && event.target.files ? Array.from(event.target.files) : [];
+  if (!level || !fileList.length) {
+    if (event && event.target) {
+      event.target.value = "";
+    }
+    return;
+  }
+  const hintImages = getLevelHintImages(level);
+  let addedCount = 0;
+  for (const file of fileList) {
+    try {
+      const image = await readFileAsDataUrl(file);
+      hintImages.push({
+        id: createId("level_hint"),
+        image,
+        fileName: file.name || "",
+      });
+      addedCount += 1;
+    } catch (error) {
+      console.error("Level hint image upload failed:", error);
+      window.alert(`Could not load "${file.name}" as a hint image.`);
+    }
+  }
+  if (addedCount > 0) {
+    saveState();
+    renderLevelHintsPanel();
+  }
+  if (event && event.target) {
+    event.target.value = "";
+  }
+}
+
+async function uploadSelectedLevelSelectionImage(event) {
+  const level = getSelectedLevel();
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
+  if (!level || !file) {
+    if (event && event.target) {
+      event.target.value = "";
+    }
+    return;
+  }
+  try {
+    const image = await readFileAsDataUrl(file);
+    level.levelSelectionImage = image;
+    level.levelSelectionImageFileName = String(file.name || "");
+    saveState();
+    renderLevelSelectionImagePanel();
+  } catch (error) {
+    console.error("Level selection image upload failed:", error);
+    window.alert(`Could not load "${file.name}" as a level selection image.`);
+  }
+  if (event && event.target) {
+    event.target.value = "";
+  }
+}
+
+function removeSelectedLevelSelectionImage() {
+  const level = getSelectedLevel();
+  if (!level) {
+    return;
+  }
+  const selectionImage = getLevelSelectionImage(level);
+  if (!selectionImage.image) {
+    return;
+  }
+  level.levelSelectionImage = "";
+  level.levelSelectionImageFileName = "";
+  saveState();
+  renderLevelSelectionImagePanel();
+}
+
+function moveSelectedLevelHintImage(hintImageId, direction) {
+  const level = getSelectedLevel();
+  if (!level || !hintImageId) {
+    return false;
+  }
+  const hintImages = getLevelHintImages(level);
+  const currentIndex = hintImages.findIndex((entry) => entry && entry.id === hintImageId);
+  if (currentIndex < 0) {
+    return false;
+  }
+  const delta = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+  if (!delta) {
+    return false;
+  }
+  const nextIndex = clamp(currentIndex + delta, 0, hintImages.length - 1);
+  if (nextIndex === currentIndex) {
+    return false;
+  }
+  const [moved] = hintImages.splice(currentIndex, 1);
+  hintImages.splice(nextIndex, 0, moved);
+  return true;
+}
+
+function removeSelectedLevelHintImageById(hintImageId) {
+  const level = getSelectedLevel();
+  if (!level || !hintImageId) {
+    return false;
+  }
+  const hintImages = getLevelHintImages(level);
+  const nextHintImages = hintImages.filter((entry) => entry && entry.id !== hintImageId);
+  if (nextHintImages.length === hintImages.length) {
+    return false;
+  }
+  level.hintImages = nextHintImages;
+  return true;
+}
+
+function handleLevelHintsListClick(event) {
+  const removeButton = event.target.closest("button[data-remove-level-hint-id]");
+  if (removeButton) {
+    const hintImageId = String(removeButton.dataset.removeLevelHintId || "");
+    if (!hintImageId) {
+      return;
+    }
+    if (!removeSelectedLevelHintImageById(hintImageId)) {
+      return;
+    }
+    saveState();
+    renderLevelHintsPanel();
+    return;
+  }
+
+  const moveUpButton = event.target.closest("button[data-move-up-level-hint-id]");
+  if (moveUpButton) {
+    const hintImageId = String(moveUpButton.dataset.moveUpLevelHintId || "");
+    if (!hintImageId) {
+      return;
+    }
+    if (!moveSelectedLevelHintImage(hintImageId, "up")) {
+      return;
+    }
+    saveState();
+    renderLevelHintsPanel();
+    return;
+  }
+
+  const moveDownButton = event.target.closest("button[data-move-down-level-hint-id]");
+  if (moveDownButton) {
+    const hintImageId = String(moveDownButton.dataset.moveDownLevelHintId || "");
+    if (!hintImageId) {
+      return;
+    }
+    if (!moveSelectedLevelHintImage(hintImageId, "down")) {
+      return;
+    }
+    saveState();
+    renderLevelHintsPanel();
+  }
+}
+
 function openAnswerSheetEditorModalForLevel(level, options = {}) {
   finishAnswerSheetTokenInlineEdit({ commit: true });
   restoreAnswerSheetCanvasShellHome();
@@ -6441,6 +7526,7 @@ function openAnswerSheetEditorModalForLevel(level, options = {}) {
   answerSheetEditor.editingTokenId = "";
   answerSheetEditor.editingTokenOriginalText = "";
   answerSheetEditor.suppressInlineTokenBlur = false;
+  answerSheetEditor.inlineTokenFocusRequestId = 0;
   answerSheetEditor.placedImageCache = new Map();
   elements.answerSheetEditorModal.classList.toggle("answer-sheet-preview-only", previewOnly);
   elements.answerSheetEditorModal.classList.remove("hidden");
@@ -6451,6 +7537,13 @@ function openAnswerSheetEditorModalForLevel(level, options = {}) {
   setAnswerSheetEditorHint();
   resetAnswerSheetView();
   setAnswerSheetEditorHint();
+  window.requestAnimationFrame(() => {
+    try {
+      window.focus();
+    } catch (_error) {
+      // Ignore environments that disallow explicit focus calls.
+    }
+  });
 }
 
 function openAnswerSheetEditorModalForSelectedLevel(options = {}) {
@@ -6523,6 +7616,7 @@ function closeAnswerSheetEditorModal() {
     editingTokenOriginalText: "",
     inlineTokenInput: null,
     suppressInlineTokenBlur: false,
+    inlineTokenFocusRequestId: 0,
     placedImageCache: new Map(),
   };
 }
@@ -7174,6 +8268,10 @@ function handleAnswerSheetCanvasWheel(event) {
   if (!isAnswerSheetCanvasActive()) {
     return;
   }
+  if (isLevelPreviewQuitWindowBlockingAnswerSheetInput()) {
+    event.preventDefault();
+    return;
+  }
   if (!answerSheetEditor.viewport) {
     return;
   }
@@ -7219,16 +8317,33 @@ function drawAnswerSheetCanvas() {
   const { width, height } = resolution;
   const useDarkGridTheme = Boolean(answerSheetEditor.darkGridTheme);
   const useBlackTestBackground = Boolean(answerSheetEditor.testMode);
+  const completionHoldUiLockActive = isRuntimeAnswerSheetCompletionHoldUiLockActive();
+  const completionHoldCinematicProgress = completionHoldUiLockActive
+    ? getRuntimeAnswerSheetCompletionHoldCinematicProgress(answerSheetEditor.testState)
+    : 0;
+  const completionHoldHasFullyFaded = completionHoldUiLockActive && completionHoldCinematicProgress >= 1;
   answerSheetCtx.clearRect(0, 0, width, height);
   const previewGameRect = previewStageActive ? getLevelPreviewFittedGameRect(width, height) : null;
   let previewBackgroundRender = null;
   if (previewStageActive && previewGameRect) {
-    answerSheetCtx.fillStyle = LEVEL_PREVIEW_BOXING_COLOR;
-    answerSheetCtx.fillRect(0, 0, width, height);
-    previewBackgroundRender = drawLevelPreviewBackgroundForSection(answerSheetCtx, previewGameRect, "answers");
-    if (!previewBackgroundRender || previewBackgroundRender.status !== "ready") {
+    if (completionHoldHasFullyFaded) {
       answerSheetCtx.fillStyle = "#000";
-      answerSheetCtx.fillRect(previewGameRect.x, previewGameRect.y, previewGameRect.width, previewGameRect.height);
+      answerSheetCtx.fillRect(0, 0, width, height);
+      previewBackgroundRender = {
+        status: "hold",
+        entries: [],
+        selectedEntry: null,
+        targetRects: [],
+        drawnImageRect: null,
+      };
+    } else {
+      answerSheetCtx.fillStyle = LEVEL_PREVIEW_BOXING_COLOR;
+      answerSheetCtx.fillRect(0, 0, width, height);
+      previewBackgroundRender = drawLevelPreviewBackgroundForSection(answerSheetCtx, previewGameRect, "answers");
+      if (!previewBackgroundRender || previewBackgroundRender.status !== "ready") {
+        answerSheetCtx.fillStyle = "#000";
+        answerSheetCtx.fillRect(previewGameRect.x, previewGameRect.y, previewGameRect.width, previewGameRect.height);
+      }
     }
   } else {
     answerSheetCtx.fillStyle = useBlackTestBackground ? "#000" : useDarkGridTheme ? "#0b0c10" : "#fff";
@@ -7261,11 +8376,21 @@ function drawAnswerSheetCanvas() {
       return;
     }
     clearLevelPreviewStageHitRegions();
+    const completionHoldUiLockActive = isRuntimeAnswerSheetCompletionHoldUiLockActive();
+    if (completionHoldUiLockActive) {
+      return;
+    }
     drawLevelPreviewStageSections(answerSheetCtx, previewStageLayout, {
       activeSection: "answers",
       interactive: true,
+      backgroundTargetRects: previewBackgroundRender ? previewBackgroundRender.targetRects : [],
     });
     addLevelPreviewBackgroundTargetHitRegions(previewBackgroundRender ? previewBackgroundRender.targetRects : []);
+    drawLevelPreviewHintsButton(answerSheetCtx, previewStageLayout, { activeSection: "answers" });
+    drawLevelPreviewHintOverlay(answerSheetCtx, previewStageLayout, getLevelPreviewLevel());
+    if (previewGameRect) {
+      drawLevelPreviewQuitWindowOverlay(answerSheetCtx, previewGameRect);
+    }
     drawLevelPreviewStageCursorOverlay(answerSheetCtx, previewGameRect);
   };
 
@@ -7280,30 +8405,47 @@ function drawAnswerSheetCanvas() {
   const availableWidth = Math.max(1, previewAnswerSheetFrameRect.width - viewPadding * 2);
   const availableHeight = Math.max(1, previewAnswerSheetFrameRect.height - viewPadding * 2);
   const fitScale = Math.min(availableWidth / sheetDimensions.width, availableHeight / sheetDimensions.height);
-  const scale = fitScale * answerSheetEditor.zoom;
-  const drawWidth = sheetDimensions.width * scale;
-  const drawHeight = sheetDimensions.height * scale;
-  const centeredX = previewAnswerSheetFrameRect.x + (previewAnswerSheetFrameRect.width - drawWidth) / 2;
-  const centeredY = previewAnswerSheetFrameRect.y + (previewAnswerSheetFrameRect.height - drawHeight) / 2;
+  const baseScale = fitScale * answerSheetEditor.zoom;
+  const baseDrawWidth = sheetDimensions.width * baseScale;
+  const baseDrawHeight = sheetDimensions.height * baseScale;
+  const centeredX = previewAnswerSheetFrameRect.x + (previewAnswerSheetFrameRect.width - baseDrawWidth) / 2;
+  const centeredY = previewAnswerSheetFrameRect.y + (previewAnswerSheetFrameRect.height - baseDrawHeight) / 2;
   const clampedPan = clampAnswerSheetPanOffsets(
     answerSheetEditor.panX,
     answerSheetEditor.panY,
-    drawWidth,
-    drawHeight,
+    baseDrawWidth,
+    baseDrawHeight,
     previewAnswerSheetFrameRect.width,
     previewAnswerSheetFrameRect.height
   );
   answerSheetEditor.panX = clampedPan.x;
   answerSheetEditor.panY = clampedPan.y;
-  const drawX = centeredX + answerSheetEditor.panX;
-  const drawY = centeredY + answerSheetEditor.panY;
+  const baseDrawX = centeredX + answerSheetEditor.panX;
+  const baseDrawY = centeredY + answerSheetEditor.panY;
+  let drawX = baseDrawX;
+  let drawY = baseDrawY;
+  let drawWidth = baseDrawWidth;
+  let drawHeight = baseDrawHeight;
+  let renderedScale = baseScale;
+  if (completionHoldUiLockActive) {
+    const targetScale = Math.min(width / sheetDimensions.width, height / sheetDimensions.height);
+    const targetDrawWidth = sheetDimensions.width * targetScale;
+    const targetDrawHeight = sheetDimensions.height * targetScale;
+    const targetDrawX = (width - targetDrawWidth) / 2;
+    const targetDrawY = (height - targetDrawHeight) / 2;
+    drawX = baseDrawX + (targetDrawX - baseDrawX) * completionHoldCinematicProgress;
+    drawY = baseDrawY + (targetDrawY - baseDrawY) * completionHoldCinematicProgress;
+    drawWidth = baseDrawWidth + (targetDrawWidth - baseDrawWidth) * completionHoldCinematicProgress;
+    drawHeight = baseDrawHeight + (targetDrawHeight - baseDrawHeight) * completionHoldCinematicProgress;
+    renderedScale = drawWidth / Math.max(1, sheetDimensions.width);
+  }
 
   answerSheetEditor.viewport = {
     drawX,
     drawY,
     drawWidth,
     drawHeight,
-    scale,
+    scale: renderedScale,
     fitScale,
     imageWidth: sheetDimensions.width,
     imageHeight: sheetDimensions.height,
@@ -7322,7 +8464,7 @@ function drawAnswerSheetCanvas() {
       drawY,
       drawWidth,
       drawHeight,
-      scale,
+      renderedScale,
       sheetDimensions.width,
       sheetDimensions.height,
       useDarkGridTheme
@@ -7336,8 +8478,14 @@ function drawAnswerSheetCanvas() {
       setAnswerSheetCanvasCursor("grabbing");
     } else if (answerSheetEditor.panning) {
       setAnswerSheetCanvasCursor("grabbing");
-    } else {
+    } else if (completionHoldUiLockActive) {
       setAnswerSheetCanvasCursor("default");
+    } else if (!answerSheetEditor.previewOnly) {
+      const testState = answerSheetEditor.testState && typeof answerSheetEditor.testState === "object"
+        ? answerSheetEditor.testState
+        : null;
+      const hasHoveredInteractiveTarget = Boolean(testState && (testState.hoveredTokenId || testState.hoveredCheckboxId));
+      setAnswerSheetCanvasCursor(hasHoveredInteractiveTarget ? "pointer" : "default");
     }
   } else if (answerSheetEditor.moving) {
     setAnswerSheetCanvasCursor("grabbing");
@@ -7362,12 +8510,28 @@ function drawAnswerSheetCanvas() {
     });
     drawAnswerSheetTestModeOverlays(answerSheet, answerSheetFontFamily, answerSheetFontWeight, answerSheetTextColor);
     drawAnswerSheetTestResultsButton();
-    syncAnswerSheetInlineTokenEditorLayout();
     finalizePreviewStageFrame();
+    if (completionHoldUiLockActive && !completionHoldHasFullyFaded) {
+      drawAnswerSheetRuntimeCompletionHoldOuterFade(
+        width,
+        height,
+        {
+          x: drawX,
+          y: drawY,
+          width: drawWidth,
+          height: drawHeight,
+        },
+        completionHoldCinematicProgress
+      );
+      queueAnswerSheetCanvasRedraw();
+    }
+    syncAnswerSheetInlineTokenEditorLayout();
     return;
   }
   if (answerSheetEditor.testState && typeof answerSheetEditor.testState === "object") {
     answerSheetEditor.testState.resultsButtonRect = null;
+    stopAnswerSheetTestResultsButtonHold(answerSheetEditor.testState);
+    stopAnswerSheetTestResultsButtonReleaseReverse(answerSheetEditor.testState);
   }
   const highlightedGroupId = answerSheetEditor.selectGroupMode
     ? answerSheetEditor.hoveredGroupId || answerSheetEditor.selectedGroupId
@@ -7680,7 +8844,16 @@ function drawAnswerSheetPlacedImages(answerSheet, options = {}) {
     answerSheetCtx.rect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
     answerSheetCtx.clip();
     if (imageElement) {
-      answerSheetCtx.drawImage(imageElement, canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+      drawLevelPreviewImageAtRect(
+        answerSheetCtx,
+        imageElement,
+        canvasRect,
+        {
+          highQualityResample: false,
+          colorTune: false,
+          sharpen: false,
+        }
+      );
     } else {
       answerSheetCtx.fillStyle = ANSWER_SHEET_IMAGE_PLACEHOLDER_FILL;
       answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
@@ -8419,6 +9592,67 @@ function syncAnswerSheetInlineTokenEditorLayout() {
   input.style.textAlign = editingGroupBox ? "left" : textAlign === "left" ? "left" : textAlign === "right" ? "right" : "center";
 }
 
+function focusAnswerSheetInlineTokenEditorInput(input, options = {}) {
+  if (!input || !input.isConnected) {
+    return;
+  }
+  const shouldSelectAll = options.selectAll !== false;
+  const focusRequestId = (Number(answerSheetEditor.inlineTokenFocusRequestId) || 0) + 1;
+  answerSheetEditor.inlineTokenFocusRequestId = focusRequestId;
+  const applyFocus = () => {
+    if (answerSheetEditor.inlineTokenFocusRequestId !== focusRequestId) {
+      return;
+    }
+    if (!input || !input.isConnected || input.hidden) {
+      return;
+    }
+    const documentHasFocus = typeof document.hasFocus === "function" ? document.hasFocus() : true;
+    if (!documentHasFocus) {
+      try {
+        window.focus();
+      } catch (_error) {
+        // Ignore environments that disallow explicit focus calls.
+      }
+    }
+    try {
+      input.focus({ preventScroll: true });
+    } catch (_error) {
+      input.focus();
+    }
+    if (shouldSelectAll && document.activeElement === input) {
+      try {
+        input.setSelectionRange(0, input.value.length);
+      } catch (_error) {
+        try {
+          input.select();
+        } catch (_error2) {
+          // Some environments can reject selection APIs immediately after focus.
+        }
+      }
+    }
+  };
+  const queueFocusAttempt = (delayMs) => {
+    window.setTimeout(() => {
+      if (answerSheetEditor.inlineTokenFocusRequestId !== focusRequestId) {
+        return;
+      }
+      if (document.activeElement !== input) {
+        applyFocus();
+      }
+    }, delayMs);
+  };
+  applyFocus();
+  window.requestAnimationFrame(() => {
+    if (answerSheetEditor.inlineTokenFocusRequestId !== focusRequestId) {
+      return;
+    }
+    if (document.activeElement !== input) {
+      applyFocus();
+    }
+  });
+  [0, 24, 64, 120, 220, 360].forEach(queueFocusAttempt);
+}
+
 function beginAnswerSheetTokenInlineEdit(itemId, itemType = ANSWER_SHEET_DRAW_MODE_TOKEN) {
   if (
     !itemId ||
@@ -8470,8 +9704,7 @@ function beginAnswerSheetTokenInlineEdit(itemId, itemType = ANSWER_SHEET_DRAW_MO
   input.value = itemText;
   drawAnswerSheetCanvas();
   syncAnswerSheetInlineTokenEditorLayout();
-  input.focus({ preventScroll: true });
-  input.select();
+  focusAnswerSheetInlineTokenEditorInput(input, { selectAll: true });
   return true;
 }
 
@@ -8488,6 +9721,7 @@ function finishAnswerSheetTokenInlineEdit(options = {}) {
     answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
     answerSheetEditor.editingTokenId = "";
     answerSheetEditor.editingTokenOriginalText = "";
+    answerSheetEditor.inlineTokenFocusRequestId += 1;
     return false;
   }
   const level = getAnswerSheetEditorLevel();
@@ -8516,6 +9750,7 @@ function finishAnswerSheetTokenInlineEdit(options = {}) {
   answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
   answerSheetEditor.editingTokenId = "";
   answerSheetEditor.editingTokenOriginalText = "";
+  answerSheetEditor.inlineTokenFocusRequestId += 1;
   if (changed && answerSheet) {
     pruneAnswerSheetLinks(answerSheet);
     saveState();
@@ -8871,6 +10106,15 @@ function syncAnswerSheetTestState(answerSheet) {
   if (typeof testState.showResults !== "boolean") {
     testState.showResults = false;
   }
+  if (typeof testState.runtimeCompletionHoldActive !== "boolean") {
+    testState.runtimeCompletionHoldActive = false;
+  }
+  if (
+    !Number.isFinite(Number(testState.runtimeCompletionHoldStartedAtMs)) ||
+    Number(testState.runtimeCompletionHoldStartedAtMs) < 0
+  ) {
+    testState.runtimeCompletionHoldStartedAtMs = 0;
+  }
   if (
     !testState.resultsButtonRect ||
     typeof testState.resultsButtonRect !== "object" ||
@@ -8880,6 +10124,36 @@ function syncAnswerSheetTestState(answerSheet) {
     !Number.isFinite(Number(testState.resultsButtonRect.height))
   ) {
     testState.resultsButtonRect = null;
+  }
+  if (typeof testState.resultsButtonHoldActive !== "boolean") {
+    testState.resultsButtonHoldActive = false;
+  }
+  if (!Number.isFinite(Number(testState.resultsButtonHoldStartedAtMs)) || Number(testState.resultsButtonHoldStartedAtMs) < 0) {
+    testState.resultsButtonHoldStartedAtMs = 0;
+  }
+  if (typeof testState.resultsButtonReleaseReverseActive !== "boolean") {
+    testState.resultsButtonReleaseReverseActive = false;
+  }
+  if (
+    !Number.isFinite(Number(testState.resultsButtonReleaseReverseStartedAtMs)) ||
+    Number(testState.resultsButtonReleaseReverseStartedAtMs) < 0
+  ) {
+    testState.resultsButtonReleaseReverseStartedAtMs = 0;
+  }
+  if (!Number.isFinite(Number(testState.resultsButtonReleaseReverseStartProgress))) {
+    testState.resultsButtonReleaseReverseStartProgress = 0;
+  } else {
+    testState.resultsButtonReleaseReverseStartProgress = clamp(
+      Number(testState.resultsButtonReleaseReverseStartProgress),
+      0,
+      1
+    );
+  }
+  if (typeof testState.resultsButtonPreloadKey !== "string") {
+    testState.resultsButtonPreloadKey = "";
+  }
+  if (typeof testState.resultsButtonLastFrameSource !== "string") {
+    testState.resultsButtonLastFrameSource = "";
   }
   if (
     !testState.staticLayerBitmapCanvas ||
@@ -9121,12 +10395,236 @@ function getAnswerSheetCheckboxGroupIdsForCheckbox(answerSheet, checkboxId) {
     .map((group) => group.id);
 }
 
+function isRuntimeAnswerSheetCompletionHoldActive(testState = answerSheetEditor.testState) {
+  if (!IS_RUNTIME_MODE || !testState || typeof testState !== "object") {
+    return false;
+  }
+  return Boolean(testState.runtimeCompletionHoldActive) && Number(testState.runtimeCompletionHoldStartedAtMs) > 0;
+}
+
+function getRuntimeAnswerSheetCompletionHoldElapsedMs(
+  testState = answerSheetEditor.testState,
+  nowMs = performance.now()
+) {
+  if (!isRuntimeAnswerSheetCompletionHoldActive(testState)) {
+    return 0;
+  }
+  const startedAtMs = Number(testState.runtimeCompletionHoldStartedAtMs);
+  if (!Number.isFinite(startedAtMs) || startedAtMs <= 0) {
+    return 0;
+  }
+  return Math.max(0, Number(nowMs) - startedAtMs);
+}
+
+function isRuntimeAnswerSheetCompletionHoldUiLockActive() {
+  return Boolean(
+    isRuntimeAnswerSheetCompletionHoldActive(answerSheetEditor.testState) &&
+      levelPreviewState.activeSection === "answers" &&
+      answerSheetEditor.previewOnly &&
+      answerSheetEditor.testMode
+  );
+}
+
+function getRuntimeAnswerSheetCompletionHoldCinematicProgress(
+  testState = answerSheetEditor.testState,
+  nowMs = performance.now()
+) {
+  if (!isRuntimeAnswerSheetCompletionHoldActive(testState)) {
+    return 0;
+  }
+  const elapsedMs = getRuntimeAnswerSheetCompletionHoldElapsedMs(testState, nowMs);
+  const durationMs = Math.max(1, Number(ANSWER_SHEET_RUNTIME_COMPLETION_HOLD_CINEMATIC_DURATION_MS) || 1);
+  const normalized = clamp(elapsedMs / durationMs, 0, 1);
+  return normalized * normalized * (3 - 2 * normalized);
+}
+
+function drawAnswerSheetRuntimeCompletionHoldOuterFade(canvasWidth, canvasHeight, focusRect, progress = 0) {
+  if (!answerSheetCtx || !focusRect) {
+    return;
+  }
+  const width = Math.max(1, Math.round(Number(canvasWidth) || 1));
+  const height = Math.max(1, Math.round(Number(canvasHeight) || 1));
+  const focusX = Number(focusRect.x);
+  const focusY = Number(focusRect.y);
+  const focusWidth = Number(focusRect.width);
+  const focusHeight = Number(focusRect.height);
+  if (
+    !Number.isFinite(focusX) ||
+    !Number.isFinite(focusY) ||
+    !Number.isFinite(focusWidth) ||
+    !Number.isFinite(focusHeight) ||
+    focusWidth <= 0 ||
+    focusHeight <= 0
+  ) {
+    return;
+  }
+  const normalizedProgress = clamp(Number(progress), 0, 1);
+  const alpha = clamp(
+    normalizedProgress * (Number(ANSWER_SHEET_RUNTIME_COMPLETION_HOLD_OUTER_FADE_MAX_ALPHA) || 1),
+    0,
+    1
+  );
+  if (alpha <= 0) {
+    return;
+  }
+  const left = clamp(Math.floor(focusX), 0, width);
+  const top = clamp(Math.floor(focusY), 0, height);
+  const right = clamp(Math.ceil(focusX + focusWidth), 0, width);
+  const bottom = clamp(Math.ceil(focusY + focusHeight), 0, height);
+  const centerHeight = Math.max(0, bottom - top);
+  const leftWidth = Math.max(0, left);
+  const rightWidth = Math.max(0, width - right);
+  const topHeight = Math.max(0, top);
+  const bottomHeight = Math.max(0, height - bottom);
+  answerSheetCtx.save();
+  answerSheetCtx.fillStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`;
+  if (topHeight > 0) {
+    answerSheetCtx.fillRect(0, 0, width, topHeight);
+  }
+  if (bottomHeight > 0) {
+    answerSheetCtx.fillRect(0, bottom, width, bottomHeight);
+  }
+  if (leftWidth > 0 && centerHeight > 0) {
+    answerSheetCtx.fillRect(0, top, leftWidth, centerHeight);
+  }
+  if (rightWidth > 0 && centerHeight > 0) {
+    answerSheetCtx.fillRect(right, top, rightWidth, centerHeight);
+  }
+  answerSheetCtx.restore();
+}
+
+function startRuntimeAnswerSheetCompletionHold(runtimeLevelId = "") {
+  if (!IS_RUNTIME_MODE) {
+    return false;
+  }
+  if (!answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
+    answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  }
+  const testState = answerSheetEditor.testState;
+  const nowMs = performance.now();
+  const wasActive = isRuntimeAnswerSheetCompletionHoldActive(testState);
+  testState.runtimeCompletionHoldActive = true;
+  if (!wasActive || !(Number(testState.runtimeCompletionHoldStartedAtMs) > 0)) {
+    testState.runtimeCompletionHoldStartedAtMs = nowMs;
+  }
+  stopAnswerSheetTestResultsButtonHold(testState);
+  stopAnswerSheetTestResultsButtonReleaseReverse(testState);
+  testState.hoveredSlotId = "";
+  testState.hoveredTokenId = "";
+  testState.hoveredCheckboxId = "";
+  testState.draggingTokenId = "";
+  testState.draggingTokenReusable = false;
+  testState.dragRect = null;
+  testState.dragOffsetX = 0;
+  testState.dragOffsetY = 0;
+  testState.dragOriginSlotId = "";
+  levelPreviewStageHoveredHotspotId = "";
+  levelPreviewStageHoveredThumbEvidenceId = "";
+  levelPreviewStageHoveredInventoryItemId = "";
+  levelPreviewStageHoveredInventoryInterfaceTabId = "";
+  levelPreviewState.hintsButtonPressed = false;
+  levelPreviewState.hintOverlayOpen = false;
+  levelPreviewState.hintImageIndex = -1;
+  levelPreviewState.suppressHintOverlayClick = false;
+  if (levelPreviewState.hintNextButtonPressed) {
+    levelPreviewState.hintNextButtonPressed = false;
+  }
+  stopLevelPreviewHintNextButtonHold();
+  stopLevelPreviewHintNextButtonReleaseReverse();
+  setLevelPreviewStageCursor("default");
+  setLevelPreviewStageCursorOverlayPosition(null, false);
+  const normalizedLevelId = String(runtimeLevelId || answerSheetEditor.levelId || levelPreviewState.levelId || "");
+  if (normalizedLevelId) {
+    levelPreviewState.answerSheetTestStateLevelId = normalizedLevelId;
+    levelPreviewState.answerSheetTestState = testState;
+  }
+  queueAnswerSheetCanvasRedraw();
+  return !wasActive;
+}
+
+function continueRuntimeAnswerSheetAfterCompletionHold() {
+  if (!IS_RUNTIME_MODE || !isRuntimeAnswerSheetCompletionHoldActive()) {
+    return false;
+  }
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  const runtimeLevelId = String(level && level.id ? level.id : answerSheetEditor.levelId || levelPreviewState.levelId || "");
+  if (answerSheet) {
+    resetAnswerSheetTestState(answerSheet);
+  } else {
+    answerSheetEditor.testState = createAnswerSheetEditorTestState();
+  }
+  if (runtimeLevelId) {
+    clearRuntimeAnswerSheetProgressForLevel(runtimeLevelId);
+    levelPreviewState.answerSheetTestStateLevelId = runtimeLevelId;
+    levelPreviewState.answerSheetTestState = answerSheetEditor.testState;
+  }
+  returnToRuntimeLevelSelectScreen({
+    suppressClickDurationMs: 220,
+    openMedalsOverlay: true,
+  });
+  return true;
+}
+
+function tryHandleRuntimeAnswerSheetCompletionHoldInput(event) {
+  if (!isRuntimeAnswerSheetCompletionHoldActive()) {
+    return false;
+  }
+  const holdElapsedMs = getRuntimeAnswerSheetCompletionHoldElapsedMs();
+  if (
+    holdElapsedMs < ANSWER_SHEET_RUNTIME_COMPLETION_HOLD_INPUT_DEBOUNCE_MS &&
+    event &&
+    typeof event.type === "string" &&
+    (event.type === "mousedown" ||
+      event.type === "pointerdown" ||
+      event.type === "mouseup" ||
+      event.type === "pointerup" ||
+      event.type === "click" ||
+      event.type === "keydown")
+  ) {
+    return false;
+  }
+  const advanced = continueRuntimeAnswerSheetAfterCompletionHold();
+  if (!advanced) {
+    return false;
+  }
+  if (event) {
+    event.preventDefault();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    if (typeof event.stopPropagation === "function") {
+      event.stopPropagation();
+    }
+  }
+  return true;
+}
+
+function finalizeAnswerSheetTestInteractionProgress(answerSheet, wasAllCorrect) {
+  const nowAllCorrect = isAnswerSheetTestFullyCorrect(answerSheet, answerSheetEditor.testState);
+  if (!IS_RUNTIME_MODE) {
+    return nowAllCorrect;
+  }
+  const runtimeLevelId = String(answerSheetEditor.levelId || levelPreviewState.levelId || "");
+  if (runtimeLevelId) {
+    if (!wasAllCorrect && nowAllCorrect) {
+      markRuntimeLevelCompleted(runtimeLevelId);
+      clearRuntimeAnswerSheetProgressForLevel(runtimeLevelId);
+      startRuntimeAnswerSheetCompletionHold(runtimeLevelId);
+    } else if (!isRuntimeAnswerSheetCompletionHoldActive()) {
+      persistRuntimeAnswerSheetProgressForLevel(runtimeLevelId, answerSheet, answerSheetEditor.testState);
+    }
+  }
+  return nowAllCorrect;
+}
+
 function toggleAnswerSheetTestCheckbox(answerSheet, checkboxId) {
   if (!answerSheet || !checkboxId) {
     return false;
   }
   syncAnswerSheetTestState(answerSheet);
   const testState = answerSheetEditor.testState;
+  const wasAllCorrect = isAnswerSheetTestFullyCorrect(answerSheet, testState);
   const checkboxIdSet = new Set(
     (Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : []).map((checkbox) => checkbox.id)
   );
@@ -9138,6 +10636,10 @@ function toggleAnswerSheetTestCheckbox(answerSheet, checkboxId) {
     checkedIdSet.delete(checkboxId);
     testState.checkedCheckboxIds = [...checkedIdSet];
     playLevelPreviewSoundEffect("checkboxUncheck");
+    const nowAllCorrect = finalizeAnswerSheetTestInteractionProgress(answerSheet, wasAllCorrect);
+    if (!wasAllCorrect && nowAllCorrect) {
+      playLevelPreviewSoundEffect("answerSheetAllCorrect");
+    }
     return true;
   }
 
@@ -9156,6 +10658,10 @@ function toggleAnswerSheetTestCheckbox(answerSheet, checkboxId) {
   checkedIdSet.add(checkboxId);
   testState.checkedCheckboxIds = [...checkedIdSet];
   playLevelPreviewSoundEffect("checkboxClick");
+  const nowAllCorrect = finalizeAnswerSheetTestInteractionProgress(answerSheet, wasAllCorrect);
+  if (!wasAllCorrect && nowAllCorrect) {
+    playLevelPreviewSoundEffect("answerSheetAllCorrect");
+  }
   return true;
 }
 
@@ -9323,6 +10829,7 @@ function endAnswerSheetTestTokenDrag(answerSheet, imagePoint) {
   }
   syncAnswerSheetTestState(answerSheet);
   const testState = answerSheetEditor.testState;
+  const wasAllCorrect = isAnswerSheetTestFullyCorrect(answerSheet, testState);
   const tokenId = testState.draggingTokenId;
   if (!tokenId) {
     return false;
@@ -9394,10 +10901,199 @@ function endAnswerSheetTestTokenDrag(answerSheet, imagePoint) {
   testState.dragOffsetY = 0;
   testState.dragOriginSlotId = "";
   testState.hoveredSlotId = "";
+  const nowAllCorrect = finalizeAnswerSheetTestInteractionProgress(answerSheet, wasAllCorrect);
+  if (!wasAllCorrect && nowAllCorrect) {
+    playLevelPreviewSoundEffect("answerSheetAllCorrect");
+  }
   return true;
 }
 
-function getAnswerSheetTestResultsButtonRect() {
+function getAnswerSheetTestResultsButtonHoldProgress(testState = answerSheetEditor.testState, nowMs = performance.now()) {
+  if (!testState || typeof testState !== "object" || !testState.resultsButtonHoldActive) {
+    return 0;
+  }
+  const startedAtMs = Number(testState.resultsButtonHoldStartedAtMs);
+  if (!Number.isFinite(startedAtMs) || startedAtMs <= 0) {
+    return 0;
+  }
+  const elapsedMs = Math.max(0, Number(nowMs) - startedAtMs);
+  return clamp(elapsedMs / ANSWER_SHEET_RESULTS_BUTTON_HOLD_DURATION_MS, 0, 1);
+}
+
+function getAnswerSheetTestResultsButtonReleaseReverseProgress(
+  testState = answerSheetEditor.testState,
+  nowMs = performance.now()
+) {
+  if (!testState || typeof testState !== "object" || !testState.resultsButtonReleaseReverseActive) {
+    return 0;
+  }
+  const startedAtMs = Number(testState.resultsButtonReleaseReverseStartedAtMs);
+  const startProgress = clamp(Number(testState.resultsButtonReleaseReverseStartProgress), 0, 1);
+  if (!Number.isFinite(startedAtMs) || startedAtMs <= 0 || startProgress <= 0) {
+    return 0;
+  }
+  const elapsedMs = Math.max(0, Number(nowMs) - startedAtMs);
+  return clamp(startProgress - elapsedMs / ANSWER_SHEET_RESULTS_BUTTON_HOLD_DURATION_MS, 0, 1);
+}
+
+function stopAnswerSheetTestResultsButtonReleaseReverse(testState = answerSheetEditor.testState) {
+  if (!testState || typeof testState !== "object") {
+    return false;
+  }
+  const changed =
+    Boolean(testState.resultsButtonReleaseReverseActive) ||
+    Number(testState.resultsButtonReleaseReverseStartedAtMs) > 0 ||
+    Number(testState.resultsButtonReleaseReverseStartProgress) > 0;
+  testState.resultsButtonReleaseReverseActive = false;
+  testState.resultsButtonReleaseReverseStartedAtMs = 0;
+  testState.resultsButtonReleaseReverseStartProgress = 0;
+  return changed;
+}
+
+function getAnswerSheetTestResultsButtonVisualProgress(testState = answerSheetEditor.testState, nowMs = performance.now()) {
+  if (!testState || typeof testState !== "object") {
+    return 0;
+  }
+  if (testState.resultsButtonHoldActive) {
+    return getAnswerSheetTestResultsButtonHoldProgress(testState, nowMs);
+  }
+  const reverseProgress = getAnswerSheetTestResultsButtonReleaseReverseProgress(testState, nowMs);
+  if (testState.resultsButtonReleaseReverseActive && reverseProgress <= 0) {
+    stopAnswerSheetTestResultsButtonReleaseReverse(testState);
+  }
+  return reverseProgress;
+}
+
+function startAnswerSheetTestResultsButtonHold(testState = answerSheetEditor.testState) {
+  if (!testState || typeof testState !== "object") {
+    return false;
+  }
+  const nowMs = performance.now();
+  const visualProgress = getAnswerSheetTestResultsButtonVisualProgress(testState, nowMs);
+  stopAnswerSheetTestResultsButtonReleaseReverse(testState);
+  testState.resultsButtonHoldActive = true;
+  testState.resultsButtonHoldStartedAtMs =
+    nowMs - clamp(visualProgress, 0, 1) * ANSWER_SHEET_RESULTS_BUTTON_HOLD_DURATION_MS;
+  return true;
+}
+
+function stopAnswerSheetTestResultsButtonHold(testState = answerSheetEditor.testState) {
+  if (!testState || typeof testState !== "object") {
+    return false;
+  }
+  const changed = Boolean(testState.resultsButtonHoldActive) || Number(testState.resultsButtonHoldStartedAtMs) > 0;
+  testState.resultsButtonHoldActive = false;
+  testState.resultsButtonHoldStartedAtMs = 0;
+  return changed;
+}
+
+function startAnswerSheetTestResultsButtonReleaseReverse(
+  testState = answerSheetEditor.testState,
+  startProgress = getAnswerSheetTestResultsButtonVisualProgress(testState)
+) {
+  if (!testState || typeof testState !== "object") {
+    return false;
+  }
+  const normalizedStartProgress = clamp(Number(startProgress), 0, 1);
+  stopAnswerSheetTestResultsButtonHold(testState);
+  if (normalizedStartProgress <= 0) {
+    return stopAnswerSheetTestResultsButtonReleaseReverse(testState);
+  }
+  testState.resultsButtonReleaseReverseActive = true;
+  testState.resultsButtonReleaseReverseStartedAtMs = performance.now();
+  testState.resultsButtonReleaseReverseStartProgress = normalizedStartProgress;
+  return true;
+}
+
+function getAnswerSheetTestResultsButtonFrameEntries() {
+  return {
+    idleEntry: getSettingsGuiAssetImageBySlot("checkAnswersFillIdleFrames"),
+    pressedEntry: getSettingsGuiAssetImageBySlot("checkAnswersFillPressedFrames"),
+  };
+}
+
+function preloadAnswerSheetTestResultsButtonFrames(testState = answerSheetEditor.testState) {
+  if (!testState || typeof testState !== "object") {
+    return;
+  }
+  const { idleEntry, pressedEntry } = getAnswerSheetTestResultsButtonFrameEntries();
+  const idleSources = getGuiImageFrameSources(idleEntry);
+  const pressedSources = getGuiImageFrameSources(pressedEntry);
+  const preloadKey = [
+    idleEntry && idleEntry.id ? idleEntry.id : "",
+    idleSources.length,
+    pressedEntry && pressedEntry.id ? pressedEntry.id : "",
+    pressedSources.length,
+  ].join("|");
+  if (testState.resultsButtonPreloadKey === preloadKey) {
+    return;
+  }
+  testState.resultsButtonPreloadKey = preloadKey;
+  testState.resultsButtonLastFrameSource = "";
+  const uniqueSources = [];
+  const seenSources = new Set();
+  [...idleSources, ...pressedSources].forEach((source) => {
+    const normalizedSource = String(source || "").trim();
+    if (!normalizedSource || seenSources.has(normalizedSource)) {
+      return;
+    }
+    seenSources.add(normalizedSource);
+    uniqueSources.push(normalizedSource);
+  });
+  let redrawCallbackCount = 0;
+  uniqueSources.forEach((source) => {
+    if (redrawCallbackCount < 2) {
+      redrawCallbackCount += 1;
+      getOrLoadAnswerSheetImageSource(source, () => {
+        queueAnswerSheetCanvasRedraw();
+      });
+    } else {
+      getOrLoadAnswerSheetImageSource(source);
+    }
+  });
+}
+
+function getAnswerSheetTestResultsButtonBitmapImage(testState = answerSheetEditor.testState) {
+  preloadAnswerSheetTestResultsButtonFrames(testState);
+  const usePressedSequence = Boolean(testState && testState.resultsButtonHoldActive);
+  const visualProgress = getAnswerSheetTestResultsButtonVisualProgress(testState);
+  const { idleEntry, pressedEntry } = getAnswerSheetTestResultsButtonFrameEntries();
+  const preferredEntry = usePressedSequence ? pressedEntry : idleEntry;
+  const fallbackEntry = usePressedSequence ? idleEntry : pressedEntry;
+  const frameProgress = visualProgress;
+  const candidateSources = [];
+  candidateSources.push(...getGuiImageFrameSourcesByProgressPreference(preferredEntry, frameProgress));
+  candidateSources.push(...getGuiImageFrameSourcesByProgressPreference(fallbackEntry, frameProgress));
+  if (testState && testState.resultsButtonLastFrameSource) {
+    candidateSources.push(String(testState.resultsButtonLastFrameSource));
+  }
+  if (!candidateSources.length) {
+    return null;
+  }
+  const seenCandidateSources = new Set();
+  for (const source of candidateSources) {
+    const normalizedSource = String(source || "").trim();
+    if (!normalizedSource || seenCandidateSources.has(normalizedSource)) {
+      continue;
+    }
+    seenCandidateSources.add(normalizedSource);
+    const bitmapImage = getOrLoadAnswerSheetImageSource(normalizedSource);
+    if (bitmapImage && bitmapImage.naturalWidth > 0 && bitmapImage.naturalHeight > 0) {
+      if (testState && typeof testState === "object") {
+        testState.resultsButtonLastFrameSource = normalizedSource;
+      }
+      return bitmapImage;
+    }
+  }
+  return null;
+}
+
+function hasAnswerSheetTestResultsButtonBitmapAssets() {
+  const { idleEntry, pressedEntry } = getAnswerSheetTestResultsButtonFrameEntries();
+  return getGuiImageFrameCount(idleEntry) > 0 || getGuiImageFrameCount(pressedEntry) > 0;
+}
+
+function getAnswerSheetTestResultsButtonImageRect() {
   const viewport = answerSheetEditor.viewport;
   if (!viewport) {
     return null;
@@ -9407,23 +11103,38 @@ function getAnswerSheetTestResultsButtonRect() {
       ? answerSheetEditor.testState
       : createAnswerSheetEditorTestState();
   const label = testState.showResults ? "Hide Results" : "Check Answers";
-  answerSheetCtx.save();
-  answerSheetCtx.font = '600 12px "Space Grotesk", sans-serif';
-  const textWidth = answerSheetCtx.measureText(label).width;
-  answerSheetCtx.restore();
-  const width = Math.max(108, Math.ceil(textWidth + 18));
-  const height = 28;
-  const margin = 10;
-  const x = clamp(
-    viewport.drawX + viewport.drawWidth - width - margin,
-    viewport.drawX + 2,
-    viewport.drawX + Math.max(2, viewport.drawWidth - width - 2)
+  const safeImageWidth = Math.max(1, Number(viewport.imageWidth) || 1);
+  const safeImageHeight = Math.max(1, Number(viewport.imageHeight) || 1);
+  const canonicalScale = Math.max(
+    0.0001,
+    Math.min(safeImageWidth / LEVEL_PREVIEW_GAME_NATIVE_WIDTH, safeImageHeight / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT)
   );
-  const y = clamp(
-    viewport.drawY + viewport.drawHeight - height - margin,
-    viewport.drawY + 2,
-    viewport.drawY + Math.max(2, viewport.drawHeight - height - 2)
-  );
+  const requestedWidth = Math.max(1, Math.round(ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_WIDTH * canonicalScale));
+  const requestedHeight = Math.max(1, Math.round(ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_HEIGHT * canonicalScale));
+  const margin = Math.max(1, Math.round(ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_MARGIN * canonicalScale));
+  const maxWidth = Math.max(1, safeImageWidth - 2);
+  const maxHeight = Math.max(1, safeImageHeight - 2);
+  const width = clamp(requestedWidth, 1, maxWidth);
+  const height = clamp(requestedHeight, 1, maxHeight);
+  const x = clamp(safeImageWidth - width - margin, 0, Math.max(0, safeImageWidth - width));
+  const y = clamp(safeImageHeight - height - margin, 0, Math.max(0, safeImageHeight - height));
+  return { x, y, width, height, label };
+}
+
+function getAnswerSheetTestResultsButtonRect() {
+  const imageRect = getAnswerSheetTestResultsButtonImageRect();
+  if (!imageRect) {
+    return null;
+  }
+  const canvasRect = answerSheetImageRectToCanvasRect(imageRect);
+  if (!canvasRect) {
+    return null;
+  }
+  const label = String(imageRect.label || "");
+  const x = Number(canvasRect.x);
+  const y = Number(canvasRect.y);
+  const width = Number(canvasRect.width);
+  const height = Number(canvasRect.height);
   return { x, y, width, height, label };
 }
 
@@ -9435,9 +11146,19 @@ function drawAnswerSheetTestResultsButton() {
     answerSheetEditor.testState = createAnswerSheetEditorTestState();
   }
   const testState = answerSheetEditor.testState;
+  const shouldShowEditorResultsButton = !answerSheetEditor.previewOnly && !IS_RUNTIME_MODE;
+  if (!shouldShowEditorResultsButton) {
+    testState.showResults = false;
+    testState.resultsButtonRect = null;
+    stopAnswerSheetTestResultsButtonHold(testState);
+    stopAnswerSheetTestResultsButtonReleaseReverse(testState);
+    return;
+  }
   const buttonRect = getAnswerSheetTestResultsButtonRect();
   if (!buttonRect) {
     testState.resultsButtonRect = null;
+    stopAnswerSheetTestResultsButtonHold(testState);
+    stopAnswerSheetTestResultsButtonReleaseReverse(testState);
     return;
   }
   testState.resultsButtonRect = {
@@ -9446,6 +11167,8 @@ function drawAnswerSheetTestResultsButton() {
     width: buttonRect.width,
     height: buttonRect.height,
   };
+  stopAnswerSheetTestResultsButtonHold(testState);
+  stopAnswerSheetTestResultsButtonReleaseReverse(testState);
   answerSheetCtx.save();
   answerSheetCtx.fillStyle = "rgba(12, 16, 20, 0.9)";
   answerSheetCtx.strokeStyle = testState.showResults ? ANSWER_SHEET_TEST_RESULT_CORRECT_COLOR : "rgba(223, 232, 238, 0.94)";
@@ -9488,6 +11211,48 @@ function isPointInsideAnswerSheetTestResultsButton(canvasPoint) {
     canvasPoint.y >= rect.y &&
     canvasPoint.y <= rect.y + rect.height
   );
+}
+
+function isAnswerSheetTestFullyCorrect(answerSheet, testState = answerSheetEditor.testState) {
+  if (!answerSheet || !testState || typeof testState !== "object") {
+    return false;
+  }
+  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  const slotToToken = testState.slotToToken && typeof testState.slotToToken === "object" ? testState.slotToToken : {};
+  const tokenIdSet = new Set(tokens.map((token) => token.id));
+  let requiredCount = 0;
+  for (const slot of slots) {
+    const correctTokenId = String(slot && slot.correctTokenId ? slot.correctTokenId : "");
+    if (!correctTokenId || !tokenIdSet.has(correctTokenId)) {
+      continue;
+    }
+    requiredCount += 1;
+    const selectedTokenId = String(slotToToken[slot.id] || "");
+    if (selectedTokenId !== correctTokenId) {
+      return false;
+    }
+  }
+
+  const checkedCheckboxIdSet = new Set(normalizeInterfaceImageIdArray(testState.checkedCheckboxIds));
+  const checkboxGroups = Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups : [];
+  for (const group of checkboxGroups) {
+    const checkboxIds = normalizeInterfaceImageIdArray(group && group.checkboxIds);
+    if (!checkboxIds.length) {
+      continue;
+    }
+    const checkboxIdSet = new Set(checkboxIds);
+    const correctCheckboxId = String(group && group.correctCheckboxId ? group.correctCheckboxId : "");
+    if (!correctCheckboxId || !checkboxIdSet.has(correctCheckboxId)) {
+      continue;
+    }
+    requiredCount += 1;
+    const selectedCheckboxId = checkboxIds.find((checkboxId) => checkedCheckboxIdSet.has(checkboxId)) || "";
+    if (selectedCheckboxId !== correctCheckboxId) {
+      return false;
+    }
+  }
+  return requiredCount > 0;
 }
 
 function getAnswerSheetTestResultStatusMaps(answerSheet) {
@@ -9551,9 +11316,11 @@ function drawAnswerSheetTestResultOutlineAtImageRect(imageRect, color, options =
     return;
   }
   const useInsetRect = options.useInsetRect !== false;
-  const outlineRect = useInsetRect ? getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect) || canvasRect : canvasRect;
   const baseLineWidth = Number.isFinite(Number(options.lineWidth)) ? Number(options.lineWidth) : 2.4;
   const lineWidth = scaleAnswerSheetCanvasValue(baseLineWidth, { min: 0.35 });
+  const outlineRect = useInsetRect
+    ? getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect, { lineWidth }) || canvasRect
+    : canvasRect;
   const chamfer = options.chamfer === true;
   answerSheetCtx.save();
   answerSheetCtx.strokeStyle = color;
@@ -9595,6 +11362,193 @@ function drawAnswerSheetTestResultHighlights(answerSheet) {
       { chamfer: false, useInsetRect: false, lineWidth: 2.4 }
     );
   }
+}
+
+function traceAnswerSheetTestOutlinePath(outlineRect, options = {}) {
+  if (!outlineRect) {
+    return false;
+  }
+  if (options && options.chamfer) {
+    const providedChamfer = Number(options.chamferSize);
+    const chamferSize = Number.isFinite(providedChamfer)
+      ? Math.max(0, providedChamfer)
+      : getAnswerSheetTestChamferSizeForRect(outlineRect);
+    return traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize);
+  }
+  answerSheetCtx.beginPath();
+  answerSheetCtx.rect(outlineRect.x, outlineRect.y, outlineRect.width, outlineRect.height);
+  return true;
+}
+
+function drawAnswerSheetRuntimeCompletionNeonRacewayOutline(outlineRect, options = {}) {
+  if (!outlineRect || !Number.isFinite(outlineRect.width) || !Number.isFinite(outlineRect.height)) {
+    return;
+  }
+  const elapsedMs = Math.max(0, Number(options && options.elapsedMs) || 0);
+  const lineWidth = Math.max(
+    0.25,
+    Number(options && options.lineWidth) || scaleAnswerSheetCanvasValue(1.45, { min: 0.42 })
+  );
+  const traceOptions = {
+    chamfer: Boolean(options && options.chamfer),
+    chamferSize: Number(options && options.chamferSize),
+  };
+  const baseColor =
+    options && typeof options.baseColor === "string" && options.baseColor.trim()
+      ? normalizeAnswerSheetTextColor(options.baseColor)
+      : "";
+  const pulsePhase =
+    ((elapsedMs % ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_PULSE_PERIOD_MS) /
+      ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_PULSE_PERIOD_MS) *
+    Math.PI *
+    2;
+  const pulse = 0.5 + Math.sin(pulsePhase) * 0.5;
+  const primaryDashLength = Math.max(
+    1,
+    scaleAnswerSheetCanvasValue(2.35 + pulse * 0.38, { min: 0.95 })
+  );
+  const primaryGapLength = Math.max(
+    1,
+    scaleAnswerSheetCanvasValue(0.84 + pulse * 0.22, { min: 0.65 })
+  );
+  const secondaryDashLength = Math.max(
+    1,
+    scaleAnswerSheetCanvasValue(1.42 + pulse * 0.24, { min: 0.72 })
+  );
+  const secondaryGapLength = Math.max(
+    1,
+    scaleAnswerSheetCanvasValue(1.22 + pulse * 0.3, { min: 0.8 })
+  );
+  const sparkDashLength = Math.max(
+    1,
+    scaleAnswerSheetCanvasValue(0.46 + pulse * 0.12, { min: 0.3 })
+  );
+  const sparkGapLength = Math.max(
+    1,
+    scaleAnswerSheetCanvasValue(2.3 + pulse * 0.62, { min: 1.25 })
+  );
+  const primaryTravel = primaryDashLength + primaryGapLength;
+  const secondaryTravel = secondaryDashLength + secondaryGapLength;
+  const sparkTravel = sparkDashLength + sparkGapLength;
+  const primaryOffset =
+    -((elapsedMs / ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_PRIMARY_LAP_MS) * primaryTravel * 8.4);
+  const secondaryOffset =
+    (elapsedMs / ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_SECONDARY_LAP_MS) * secondaryTravel * 7.2;
+  const sparkOffset =
+    -((elapsedMs / ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_SPARK_LAP_MS) * sparkTravel * 10.9);
+  const neonTrackColor = "rgba(3, 10, 24, 0.94)";
+  const neonLaneAColor = "rgba(0, 255, 244, 0.98)";
+  const neonLaneBColor = "rgba(255, 70, 197, 0.96)";
+  const neonSparkColor = "rgba(255, 241, 116, 0.98)";
+  const neonCoreColor = "rgba(233, 255, 255, 0.98)";
+  const accentAuraColor = baseColor || "rgba(73, 255, 225, 0.98)";
+
+  answerSheetCtx.save();
+  answerSheetCtx.setLineDash([]);
+  answerSheetCtx.lineCap = "round";
+  answerSheetCtx.lineJoin = "round";
+  answerSheetCtx.miterLimit = 2;
+  answerSheetCtx.globalCompositeOperation = "lighter";
+  answerSheetCtx.setLineDash([
+    Math.max(1, primaryDashLength * 1.34),
+    Math.max(1, primaryGapLength * 1.18),
+  ]);
+  answerSheetCtx.lineDashOffset = primaryOffset * 0.82;
+  answerSheetCtx.globalAlpha = 0.36 + pulse * 0.26;
+  answerSheetCtx.strokeStyle = accentAuraColor;
+  answerSheetCtx.lineWidth = lineWidth * (2.45 + pulse * 0.48);
+  answerSheetCtx.shadowColor = accentAuraColor;
+  answerSheetCtx.shadowBlur = scaleAnswerSheetCanvasValue(
+    ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_GLOW_BLUR_UNITS + pulse * 4.4,
+    { min: 2.2 }
+  );
+  answerSheetCtx.shadowOffsetX = 0;
+  answerSheetCtx.shadowOffsetY = 0;
+  if (traceAnswerSheetTestOutlinePath(outlineRect, traceOptions)) {
+    answerSheetCtx.stroke();
+  }
+
+  answerSheetCtx.shadowColor = "rgba(0, 0, 0, 0)";
+  answerSheetCtx.shadowBlur = 0;
+  answerSheetCtx.shadowOffsetX = 0;
+  answerSheetCtx.shadowOffsetY = 0;
+
+  answerSheetCtx.globalCompositeOperation = "source-over";
+  answerSheetCtx.setLineDash([
+    Math.max(1, primaryDashLength * 1.08),
+    Math.max(1, primaryGapLength * 1.05),
+  ]);
+  answerSheetCtx.lineDashOffset = primaryOffset * 0.95;
+  answerSheetCtx.globalAlpha = 0.5 + pulse * 0.28;
+  answerSheetCtx.lineWidth = lineWidth * (2.1 + pulse * 0.32);
+  answerSheetCtx.strokeStyle = neonTrackColor;
+  if (traceAnswerSheetTestOutlinePath(outlineRect, traceOptions)) {
+    answerSheetCtx.stroke();
+  }
+
+  answerSheetCtx.globalCompositeOperation = "lighter";
+  answerSheetCtx.setLineDash([primaryDashLength, primaryGapLength]);
+  answerSheetCtx.lineDashOffset = primaryOffset;
+  answerSheetCtx.globalAlpha = 0.98;
+  answerSheetCtx.lineWidth = lineWidth * (1.52 + pulse * 0.16);
+  answerSheetCtx.strokeStyle = neonLaneAColor;
+  answerSheetCtx.shadowColor = neonLaneAColor;
+  answerSheetCtx.shadowBlur = scaleAnswerSheetCanvasValue(
+    ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_GLOW_BLUR_UNITS * (0.85 + pulse * 0.25),
+    { min: 2 }
+  );
+  if (traceAnswerSheetTestOutlinePath(outlineRect, traceOptions)) {
+    answerSheetCtx.stroke();
+  }
+
+  answerSheetCtx.setLineDash([secondaryDashLength, secondaryGapLength]);
+  answerSheetCtx.lineDashOffset = secondaryOffset;
+  answerSheetCtx.globalAlpha = 0.96;
+  answerSheetCtx.lineWidth = lineWidth * (1.17 + pulse * 0.15);
+  answerSheetCtx.strokeStyle = neonLaneBColor;
+  answerSheetCtx.shadowColor = neonLaneBColor;
+  answerSheetCtx.shadowBlur = scaleAnswerSheetCanvasValue(
+    ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_GLOW_BLUR_UNITS * (0.7 + pulse * 0.2),
+    { min: 1.6 }
+  );
+  if (traceAnswerSheetTestOutlinePath(outlineRect, traceOptions)) {
+    answerSheetCtx.stroke();
+  }
+
+  answerSheetCtx.setLineDash([sparkDashLength, sparkGapLength]);
+  answerSheetCtx.lineDashOffset = sparkOffset;
+  answerSheetCtx.globalAlpha = 0.98;
+  answerSheetCtx.lineWidth = lineWidth * (0.82 + pulse * 0.12);
+  answerSheetCtx.strokeStyle = neonSparkColor;
+  answerSheetCtx.shadowColor = neonSparkColor;
+  answerSheetCtx.shadowBlur = scaleAnswerSheetCanvasValue(
+    ANSWER_SHEET_RUNTIME_COMPLETION_NEON_RACEWAY_GLOW_BLUR_UNITS * (0.5 + pulse * 0.22),
+    { min: 1.2 }
+  );
+  if (traceAnswerSheetTestOutlinePath(outlineRect, traceOptions)) {
+    answerSheetCtx.stroke();
+  }
+
+  answerSheetCtx.setLineDash([]);
+  answerSheetCtx.shadowColor = "rgba(0, 0, 0, 0)";
+  answerSheetCtx.shadowBlur = 0;
+  answerSheetCtx.shadowOffsetX = 0;
+  answerSheetCtx.shadowOffsetY = 0;
+
+  answerSheetCtx.globalCompositeOperation = "lighter";
+  answerSheetCtx.setLineDash([
+    Math.max(1, primaryDashLength * 0.44),
+    Math.max(1, primaryGapLength * 1.52),
+  ]);
+  answerSheetCtx.lineDashOffset = secondaryOffset * 1.18;
+  answerSheetCtx.globalAlpha = 0.88;
+  answerSheetCtx.lineWidth = Math.max(scaleAnswerSheetCanvasValue(0.42, { min: 0.2 }), lineWidth * 0.54);
+  answerSheetCtx.strokeStyle = neonCoreColor;
+  if (traceAnswerSheetTestOutlinePath(outlineRect, traceOptions)) {
+    answerSheetCtx.stroke();
+  }
+
+  answerSheetCtx.restore();
 }
 
 function createAnswerSheetBitmapCanvas(width, height) {
@@ -9691,14 +11645,20 @@ function drawAnswerSheetBitmapToViewport(bitmapCanvas) {
     return;
   }
   answerSheetCtx.save();
-  answerSheetCtx.imageSmoothingEnabled = true;
-  answerSheetCtx.imageSmoothingQuality = "high";
-  answerSheetCtx.drawImage(
+  drawLevelPreviewImageAtRect(
+    answerSheetCtx,
     bitmapCanvas,
-    viewport.drawX,
-    viewport.drawY,
-    viewport.drawWidth,
-    viewport.drawHeight
+    {
+      x: viewport.drawX,
+      y: viewport.drawY,
+      width: viewport.drawWidth,
+      height: viewport.drawHeight,
+    },
+    {
+      highQualityResample: false,
+      colorTune: false,
+      sharpen: false,
+    }
   );
   answerSheetCtx.restore();
 }
@@ -9713,14 +11673,15 @@ function drawAnswerSheetBitmapAtImageRect(bitmapCanvas, imageRect) {
     return;
   }
   answerSheetCtx.save();
-  answerSheetCtx.imageSmoothingEnabled = true;
-  answerSheetCtx.imageSmoothingQuality = "high";
-  answerSheetCtx.drawImage(
+  drawLevelPreviewImageAtRect(
+    answerSheetCtx,
     bitmapCanvas,
-    targetCanvasRect.x,
-    targetCanvasRect.y,
-    targetCanvasRect.width,
-    targetCanvasRect.height
+    targetCanvasRect,
+    {
+      highQualityResample: false,
+      colorTune: false,
+      sharpen: false,
+    }
   );
   answerSheetCtx.restore();
 }
@@ -9747,6 +11708,7 @@ function getAnswerSheetTestStaticLayerBitmapKey(
 ) {
   const renderInfo =
     options && options.renderInfo ? options.renderInfo : getAnswerSheetBitmapRenderInfo(answerSheet, options);
+  const suppressSlotAndCheckboxOutlines = Boolean(options && options.suppressSlotAndCheckboxOutlines);
   const slots = Array.isArray(answerSheet && answerSheet.slots) ? answerSheet.slots : [];
   const labels = Array.isArray(answerSheet && answerSheet.labels) ? answerSheet.labels : [];
   const groupBoxes = Array.isArray(answerSheet && answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
@@ -9760,13 +11722,18 @@ function getAnswerSheetTestStaticLayerBitmapKey(
     fontFamily: normalizeAnswerSheetFontFamily(answerSheetFontFamily),
     fontWeight: normalizeAnswerSheetFontWeight(answerSheetFontWeight),
     textColor: normalizeAnswerSheetTextColor(answerSheetTextColor),
-    slotSignature: slots.map((slot) => ({
-      id: String(slot && slot.id ? slot.id : ""),
-      rect: serializeAnswerSheetBitmapRect(slot && slot.rect),
-      textColor: normalizeAnswerSheetTextColor((slot && slot.textColor) || ANSWER_SHEET_TEST_SLOT_OUTLINE_DEFAULT_COLOR),
-      textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(slot),
-      textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(slot),
-    })),
+    suppressSlotAndCheckboxOutlines,
+    slotSignature: suppressSlotAndCheckboxOutlines
+      ? []
+      : slots.map((slot) => ({
+          id: String(slot && slot.id ? slot.id : ""),
+          rect: serializeAnswerSheetBitmapRect(slot && slot.rect),
+          textColor: normalizeAnswerSheetTextColor(
+            (slot && slot.textColor) || ANSWER_SHEET_TEST_SLOT_OUTLINE_DEFAULT_COLOR
+          ),
+          textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(slot),
+          textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(slot),
+        })),
     labelSignature: labels.map((label) => ({
       id: String(label && label.id ? label.id : ""),
       rect: serializeAnswerSheetBitmapRect(label && label.rect),
@@ -9789,13 +11756,15 @@ function getAnswerSheetTestStaticLayerBitmapKey(
       textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(groupBox),
       textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(groupBox),
     })),
-    checkboxSignature: checkboxes.map((checkbox) => ({
-      id: String(checkbox && checkbox.id ? checkbox.id : ""),
-      rect: serializeAnswerSheetBitmapRect(checkbox && checkbox.rect),
-      textColor: normalizeAnswerSheetCheckboxOutlineColor((checkbox && checkbox.textColor) || ""),
-      textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(checkbox),
-      textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(checkbox),
-    })),
+    checkboxSignature: suppressSlotAndCheckboxOutlines
+      ? []
+      : checkboxes.map((checkbox) => ({
+          id: String(checkbox && checkbox.id ? checkbox.id : ""),
+          rect: serializeAnswerSheetBitmapRect(checkbox && checkbox.rect),
+          textColor: normalizeAnswerSheetCheckboxOutlineColor((checkbox && checkbox.textColor) || ""),
+          textGlowRadius: getEffectiveAnswerSheetTextGlowRadius(checkbox),
+          textGlowOpacity: getEffectiveAnswerSheetTextGlowOpacity(checkbox),
+        })),
   });
 }
 
@@ -9808,6 +11777,7 @@ function getOrBuildAnswerSheetTestStaticLayerBitmap(
 ) {
   syncAnswerSheetTestState(answerSheet);
   const testState = answerSheetEditor.testState;
+  const suppressSlotAndCheckboxOutlines = Boolean(options && options.suppressSlotAndCheckboxOutlines);
   const renderInfo = getAnswerSheetBitmapRenderInfo(answerSheet, options);
   const staticLayerKey = getAnswerSheetTestStaticLayerBitmapKey(
     answerSheet,
@@ -9845,9 +11815,11 @@ function getOrBuildAnswerSheetTestStaticLayerBitmap(
     const checkboxes = Array.isArray(answerSheet && answerSheet.checkboxes) ? answerSheet.checkboxes : [];
     const groupBoxes = Array.isArray(answerSheet && answerSheet.groupBoxes) ? answerSheet.groupBoxes : [];
 
-    slots.forEach((slot) => {
-      drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect);
-    });
+    if (!suppressSlotAndCheckboxOutlines) {
+      slots.forEach((slot) => {
+        drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect);
+      });
+    }
     labels.forEach((label) => {
       drawAnswerSheetItemTextAtImageRect(
         label,
@@ -9857,9 +11829,11 @@ function getOrBuildAnswerSheetTestStaticLayerBitmap(
         answerSheetTextColor
       );
     });
-    checkboxes.forEach((checkbox, index) => {
-      drawAnswerSheetCheckboxRect(checkbox, index, false, false, false);
-    });
+    if (!suppressSlotAndCheckboxOutlines) {
+      checkboxes.forEach((checkbox, index) => {
+        drawAnswerSheetCheckboxRect(checkbox, index, false, false, false);
+      });
+    }
     groupBoxes.forEach((groupBox, index) => {
       drawAnswerSheetGroupBoxRect(
         groupBox,
@@ -10012,10 +11986,19 @@ function renderAnswerSheetTestInteractionLayerBitmap(answerSheet, options = {}) 
   const hoveredCheckboxId = String(options && options.hoveredCheckboxId ? options.hoveredCheckboxId : "");
   const checkedCheckboxIdSet =
     options && options.checkedCheckboxIdSet instanceof Set ? options.checkedCheckboxIdSet : new Set();
+  const slotStatusById =
+    options && options.slotStatusById && typeof options.slotStatusById === "object" ? options.slotStatusById : {};
   const checkboxStatusById =
     options && options.checkboxStatusById && typeof options.checkboxStatusById === "object"
       ? options.checkboxStatusById
       : {};
+  const drawCelebrationSlotOutlines = Boolean(options && options.drawCelebrationSlotOutlines);
+  const completionMarqueeElapsedMsRaw =
+    options && options.completionMarqueeElapsedMs != null ? Number(options.completionMarqueeElapsedMs) : Number.NaN;
+  const completionMarqueeElapsedMs =
+    Number.isFinite(completionMarqueeElapsedMsRaw) && completionMarqueeElapsedMsRaw >= 0
+      ? completionMarqueeElapsedMsRaw
+      : null;
 
   let drewSomething = false;
   interactionContext.clearRect(0, 0, interactionCanvas.width, interactionCanvas.height);
@@ -10025,6 +12008,20 @@ function renderAnswerSheetTestInteractionLayerBitmap(answerSheet, options = {}) 
     renderInfo.sourceHeight,
     renderInfo.renderScale,
     () => {
+    if (drawCelebrationSlotOutlines && completionMarqueeElapsedMs !== null) {
+      const slots = Array.isArray(answerSheet && answerSheet.slots) ? answerSheet.slots : [];
+      slots.forEach((slot) => {
+        const status = slotStatusById[slot.id];
+        if (status !== "correct") {
+          return;
+        }
+        drawAnswerSheetTestSlotRectAtImageRect(slot, slot.rect, {
+          resultColor: getAnswerSheetTestResultColorForStatus(status),
+          completionMarqueeElapsedMs,
+        });
+        drewSomething = true;
+      });
+    }
     if (hoveredSlotId) {
       const hoveredSlot = getAnswerSheetSlotById(answerSheet, hoveredSlotId);
       if (hoveredSlot) {
@@ -10034,15 +12031,19 @@ function renderAnswerSheetTestInteractionLayerBitmap(answerSheet, options = {}) 
     }
     const checkboxes = Array.isArray(answerSheet && answerSheet.checkboxes) ? answerSheet.checkboxes : [];
     checkboxes.forEach((checkbox, index) => {
-      const resultColor = getAnswerSheetTestResultColorForStatus(checkboxStatusById[checkbox.id]);
+      const checkboxStatus = checkboxStatusById[checkbox.id];
+      const resultColor = getAnswerSheetTestResultColorForStatus(checkboxStatus);
       const isChecked = checkedCheckboxIdSet.has(checkbox.id);
       const isHovered = hoveredCheckboxId === checkbox.id;
       if (!resultColor && !isChecked && !isHovered) {
         return;
       }
+      const completionMarqueeForCheckbox =
+        completionMarqueeElapsedMs !== null && checkboxStatus === "correct" ? completionMarqueeElapsedMs : null;
       drawAnswerSheetCheckboxRect(checkbox, index, false, false, isChecked, {
         hoverHighlight: isHovered,
         resultColor,
+        completionMarqueeElapsedMs: completionMarqueeForCheckbox,
       });
       drewSomething = true;
     });
@@ -10066,21 +12067,33 @@ function drawAnswerSheetTestModeOverlays(
   const slotToTokenEntries = Object.entries(testState.slotToToken || {}).filter(([slotId, tokenId]) => {
     return Boolean(getAnswerSheetSlotById(answerSheet, slotId) && tokenById.has(tokenId));
   });
-  const resultStatusMaps = testState.showResults
+  const interactiveResultStatusMaps = testState.showResults
     ? getAnswerSheetTestResultStatusMaps(answerSheet)
     : { slotStatusById: {}, checkboxStatusById: {} };
-  const slotStatusById = resultStatusMaps.slotStatusById;
-  const checkboxStatusById = resultStatusMaps.checkboxStatusById;
-  const hoveredSlotId = testState.draggingTokenId ? String(testState.hoveredSlotId || "") : "";
-  const hoveredTokenId = testState.draggingTokenId ? "" : String(testState.hoveredTokenId || "");
-  const hoveredCheckboxId = testState.draggingTokenId ? "" : String(testState.hoveredCheckboxId || "");
+  const slotStatusById = interactiveResultStatusMaps.slotStatusById;
+  const checkboxStatusById = interactiveResultStatusMaps.checkboxStatusById;
+  const completionHoldActive = isRuntimeAnswerSheetCompletionHoldActive(testState);
+  const hoveredSlotId = completionHoldActive ? "" : testState.draggingTokenId ? String(testState.hoveredSlotId || "") : "";
+  const hoveredTokenId = completionHoldActive ? "" : testState.draggingTokenId ? "" : String(testState.hoveredTokenId || "");
+  const hoveredCheckboxId = completionHoldActive
+    ? ""
+    : testState.draggingTokenId
+    ? ""
+    : String(testState.hoveredCheckboxId || "");
+  const draggingTokenId = completionHoldActive ? "" : String(testState.draggingTokenId || "");
+  const draggingToken = draggingTokenId ? tokenById.get(draggingTokenId) || null : null;
+  const draggingRect = draggingToken ? cloneAnswerSheetRect(testState.dragRect) : null;
+  const hasDraggingTokenOverlay = Boolean(draggingToken && draggingRect);
+  const draggingTokenReusable = hasDraggingTokenOverlay && reusableTokenIdSet.has(draggingTokenId);
   const renderInfo = getAnswerSheetBitmapRenderInfo(answerSheet);
   const staticLayerBitmap = getOrBuildAnswerSheetTestStaticLayerBitmap(
     answerSheet,
     answerSheetFontFamily,
     answerSheetFontWeight,
     answerSheetTextColor,
-    { renderScale: renderInfo.renderScale }
+    {
+      renderScale: renderInfo.renderScale,
+    }
   );
   drawAnswerSheetBitmapToViewport(staticLayerBitmap);
 
@@ -10111,6 +12124,13 @@ function drawAnswerSheetTestModeOverlays(
   };
 
   for (const token of tokens) {
+    if (hasDraggingTokenOverlay && token.id === draggingTokenId) {
+      if (draggingTokenReusable) {
+        // Reusable tokens keep their source copy while a dragged copy follows the pointer.
+        drawTokenBitmapAtRect(token, cloneAnswerSheetRect(token.rect));
+      }
+      continue;
+    }
     const tokenReusable = reusableTokenIdSet.has(token.id);
     const targetRect = tokenReusable
       ? cloneAnswerSheetRect(token.rect)
@@ -10137,13 +12157,6 @@ function drawAnswerSheetTestModeOverlays(
       resultColor,
     });
   });
-  if (testState.draggingTokenId && testState.draggingTokenReusable) {
-    const draggingToken = tokenById.get(testState.draggingTokenId) || null;
-    const draggingRect = cloneAnswerSheetRect(testState.dragRect);
-    if (draggingToken && draggingRect) {
-      drawTokenBitmapAtRect(draggingToken, draggingRect);
-    }
-  }
 
   const checkboxLayerBitmap = renderAnswerSheetTestInteractionLayerBitmap(answerSheet, {
     hoveredCheckboxId,
@@ -10152,6 +12165,12 @@ function drawAnswerSheetTestModeOverlays(
     renderScale: renderInfo.renderScale,
   });
   drawAnswerSheetBitmapToViewport(checkboxLayerBitmap);
+
+  if (hasDraggingTokenOverlay) {
+    const draggingSlotId = draggingTokenReusable ? "" : String(testState.tokenToSlot[draggingTokenId] || "");
+    const draggingResultColor = getAnswerSheetTestResultColorForStatus(slotStatusById[draggingSlotId]);
+    drawTokenBitmapAtRect(draggingToken, draggingRect, { resultColor: draggingResultColor });
+  }
 }
 
 function toggleAnswerSheetTestMode() {
@@ -10467,16 +12486,24 @@ function traceAnswerSheetTestChamferedRectPath(rect, chamferSize) {
   return true;
 }
 
-function getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect) {
+function getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect, options = {}) {
   if (!canvasRect) {
     return null;
   }
-  const maxInset = Math.max(0, canvasRect.height / 2 - 1);
-  const outlineInsetY = clamp(canvasRect.height * 0.06, 0.6, Math.max(0.6, Math.min(4, maxInset)));
+  const lineWidth = Number.isFinite(Number(options.lineWidth)) ? Math.max(0, Number(options.lineWidth)) : 0;
+  // Keep strokes fully inside token bitmaps so both vertical and horizontal edges
+  // render at the same thickness after blitting to preview/runtime surfaces.
+  const strokeSafetyInset = lineWidth > 0 ? lineWidth / 2 + 0.2 : 0;
+  const maxInsetX = Math.max(0, canvasRect.width / 2 - 0.5);
+  const maxInsetY = Math.max(0, canvasRect.height / 2 - 0.5);
+  const preferredInsetX = clamp(canvasRect.width * 0.015, 0.4, 2.2);
+  const preferredInsetY = clamp(canvasRect.height * 0.06, 0.6, 4);
+  const outlineInsetX = Math.min(maxInsetX, Math.max(preferredInsetX, strokeSafetyInset));
+  const outlineInsetY = Math.min(maxInsetY, Math.max(preferredInsetY, strokeSafetyInset));
   return {
-    x: canvasRect.x,
+    x: canvasRect.x + outlineInsetX,
     y: canvasRect.y + outlineInsetY,
-    width: canvasRect.width,
+    width: Math.max(1, canvasRect.width - outlineInsetX * 2),
     height: Math.max(1, canvasRect.height - outlineInsetY * 2),
   };
 }
@@ -10509,7 +12536,13 @@ function drawAnswerSheetTestSlotRectAtImageRect(slot, imageRect, options = {}) {
   if (!canvasRect) {
     return;
   }
-  const slotOutlineColorBase = getAnswerSheetTestSlotOutlineColor(slot);
+  const completionMarqueeElapsedMs =
+    options && options.completionMarqueeElapsedMs != null ? Number(options.completionMarqueeElapsedMs) : Number.NaN;
+  const showCompletionMarquee =
+    Number.isFinite(completionMarqueeElapsedMs) && completionMarqueeElapsedMs >= 0;
+  const hasResultColor = Boolean(options && typeof options.resultColor === "string" && options.resultColor.trim());
+  const resultColor = hasResultColor ? normalizeAnswerSheetTextColor(options.resultColor) : "";
+  const slotOutlineColorBase = hasResultColor ? resultColor : getAnswerSheetTestSlotOutlineColor(slot);
   const slotOutlineColor =
     options && options.hoverHighlight
       ? getAnswerSheetColorWithBoostedHsvValue(
@@ -10522,30 +12555,34 @@ function drawAnswerSheetTestSlotRectAtImageRect(slot, imageRect, options = {}) {
   const glowColor = getAnswerSheetTextGlowCssColor(slotOutlineColor, textGlowOpacity);
   const strokeWidth = scaleAnswerSheetCanvasValue(1.15, { min: 0.35 });
   const innerGlowStrokeWidth = strokeWidth + Math.max(scaleAnswerSheetCanvasValue(0.3, { min: 0.05 }), textGlowRadius * 0.15);
-  const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect);
+  const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect, { lineWidth: strokeWidth });
   if (!outlineRect) {
     return;
   }
   const chamferSize = getAnswerSheetTestChamferSizeForRect(outlineRect);
   answerSheetCtx.save();
-  answerSheetCtx.fillStyle = "#000";
-  if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
-    answerSheetCtx.fill();
+  if (!showCompletionMarquee) {
+    answerSheetCtx.fillStyle = "#000";
+    if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+      answerSheetCtx.fill();
+    }
   }
-  answerSheetCtx.strokeStyle = slotOutlineColor;
-  answerSheetCtx.lineWidth = strokeWidth;
-  if (textGlowRadius > 0 && textGlowOpacity > 0) {
-    answerSheetCtx.shadowColor = glowColor;
-    answerSheetCtx.shadowBlur = textGlowRadius;
-    answerSheetCtx.shadowOffsetX = 0;
-    answerSheetCtx.shadowOffsetY = 0;
-  }
-  if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
-    answerSheetCtx.stroke();
+  if (!showCompletionMarquee) {
+    answerSheetCtx.strokeStyle = slotOutlineColor;
+    answerSheetCtx.lineWidth = strokeWidth;
+    if (textGlowRadius > 0 && textGlowOpacity > 0) {
+      answerSheetCtx.shadowColor = glowColor;
+      answerSheetCtx.shadowBlur = textGlowRadius;
+      answerSheetCtx.shadowOffsetX = 0;
+      answerSheetCtx.shadowOffsetY = 0;
+    }
+    if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
+      answerSheetCtx.stroke();
+    }
   }
   answerSheetCtx.restore();
 
-  if (textGlowRadius > 0 && textGlowOpacity > 0) {
+  if (!showCompletionMarquee && textGlowRadius > 0 && textGlowOpacity > 0) {
     answerSheetCtx.save();
     if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
       answerSheetCtx.clip();
@@ -10560,6 +12597,15 @@ function drawAnswerSheetTestSlotRectAtImageRect(slot, imageRect, options = {}) {
       answerSheetCtx.stroke();
     }
     answerSheetCtx.restore();
+  }
+  if (showCompletionMarquee) {
+    drawAnswerSheetRuntimeCompletionNeonRacewayOutline(outlineRect, {
+      elapsedMs: completionMarqueeElapsedMs,
+      baseColor: resultColor || slotOutlineColor,
+      chamfer: true,
+      chamferSize,
+      lineWidth: strokeWidth,
+    });
   }
 }
 
@@ -10638,7 +12684,7 @@ function drawAnswerSheetTestTokenRectAtImageRect(
   const fillColor = getAnswerSheetCssColorWithAlpha(tokenTextColor, 0.18);
   const strokeWidth = scaleAnswerSheetCanvasValue(1.15, { min: 0.35 });
   const innerGlowStrokeWidth = strokeWidth + Math.max(scaleAnswerSheetCanvasValue(0.3, { min: 0.05 }), textGlowRadius * 0.15);
-  const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect);
+  const outlineRect = getAnswerSheetTestOutlineRectFromCanvasRect(canvasRect, { lineWidth: strokeWidth });
   if (!outlineRect) {
     return;
   }
@@ -10651,12 +12697,6 @@ function drawAnswerSheetTestTokenRectAtImageRect(
   }
   answerSheetCtx.strokeStyle = tokenTextColor;
   answerSheetCtx.lineWidth = strokeWidth;
-  if (textGlowRadius > 0 && textGlowOpacity > 0) {
-    answerSheetCtx.shadowColor = glowColor;
-    answerSheetCtx.shadowBlur = textGlowRadius;
-    answerSheetCtx.shadowOffsetX = 0;
-    answerSheetCtx.shadowOffsetY = 0;
-  }
   if (traceAnswerSheetTestChamferedRectPath(outlineRect, chamferSize)) {
     answerSheetCtx.stroke();
   }
@@ -11148,21 +13188,27 @@ function drawAnswerSheetCheckboxRect(
   const glowColor = hasOutlineGlow
     ? getAnswerSheetTextGlowCssColor(highlightedOutlineColor, textGlowOpacity)
     : "rgba(0, 0, 0, 0)";
+  const completionMarqueeElapsedMs =
+    options && options.completionMarqueeElapsedMs != null ? Number(options.completionMarqueeElapsedMs) : Number.NaN;
+  const showCompletionMarquee =
+    inTestMode && Number.isFinite(completionMarqueeElapsedMs) && completionMarqueeElapsedMs >= 0;
   const innerGlowStrokeWidth =
     outlineLineWidth + Math.max(scaleAnswerSheetCanvasValue(0.3, { min: 0.05 }), textGlowRadius * 0.15);
 
   answerSheetCtx.save();
   answerSheetCtx.fillStyle = ANSWER_SHEET_CHECKBOX_FILL;
-  answerSheetCtx.strokeStyle = highlightedOutlineColor;
-  answerSheetCtx.lineWidth = outlineLineWidth;
-  if (hasOutlineGlow) {
-    answerSheetCtx.shadowColor = glowColor;
-    answerSheetCtx.shadowBlur = textGlowRadius;
-    answerSheetCtx.shadowOffsetX = 0;
-    answerSheetCtx.shadowOffsetY = 0;
-  }
   answerSheetCtx.fillRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
-  answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  if (!showCompletionMarquee) {
+    answerSheetCtx.strokeStyle = highlightedOutlineColor;
+    answerSheetCtx.lineWidth = outlineLineWidth;
+    if (hasOutlineGlow) {
+      answerSheetCtx.shadowColor = glowColor;
+      answerSheetCtx.shadowBlur = textGlowRadius;
+      answerSheetCtx.shadowOffsetX = 0;
+      answerSheetCtx.shadowOffsetY = 0;
+    }
+    answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
+  }
   if (selected) {
     answerSheetCtx.shadowColor = "rgba(0, 0, 0, 0)";
     answerSheetCtx.shadowBlur = 0;
@@ -11179,7 +13225,7 @@ function drawAnswerSheetCheckboxRect(
     );
   }
   answerSheetCtx.restore();
-  if (hasOutlineGlow) {
+  if (!showCompletionMarquee && hasOutlineGlow) {
     answerSheetCtx.save();
     answerSheetCtx.beginPath();
     answerSheetCtx.rect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
@@ -11192,6 +13238,14 @@ function drawAnswerSheetCheckboxRect(
     answerSheetCtx.shadowOffsetY = 0;
     answerSheetCtx.strokeRect(canvasRect.x, canvasRect.y, canvasRect.width, canvasRect.height);
     answerSheetCtx.restore();
+  }
+  if (showCompletionMarquee) {
+    drawAnswerSheetRuntimeCompletionNeonRacewayOutline(canvasRect, {
+      elapsedMs: completionMarqueeElapsedMs,
+      baseColor: hasResultColor ? resultColor : highlightedOutlineColor,
+      chamfer: false,
+      lineWidth: outlineLineWidth,
+    });
   }
   if (checked) {
     answerSheetCtx.save();
@@ -11325,6 +13379,26 @@ function handleAnswerSheetPointerDown(event) {
   if (!isAnswerSheetCanvasActive()) {
     return;
   }
+  if (isLevelPreviewQuitWindowBlockingAnswerSheetInput()) {
+    event.preventDefault();
+    return;
+  }
+  if (
+    answerSheetEditor.previewOnly &&
+    levelPreviewState.activeSection === "answers" &&
+    levelPreviewState.hintOverlayOpen
+  ) {
+    closeLevelPreviewHintOverlay();
+    renderLevelPreviewModal();
+    event.preventDefault();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    if (typeof event.stopPropagation === "function") {
+      event.stopPropagation();
+    }
+    return;
+  }
   if (event.button !== 0 && event.button !== 2) {
     return;
   }
@@ -11334,6 +13408,11 @@ function handleAnswerSheetPointerDown(event) {
 
   const panRequested = event.button === 2;
   if (panRequested) {
+    // Right-click panning is an editor affordance only; keep preview/runtime answer sheets fixed.
+    if (answerSheetEditor.previewOnly || IS_RUNTIME_MODE) {
+      event.preventDefault();
+      return;
+    }
     const point = getCanvasPoint(event, elements.answerSheetCanvas);
     answerSheetEditor.panning = true;
     answerSheetEditor.moving = false;
@@ -11378,10 +13457,19 @@ function handleAnswerSheetPointerDown(event) {
   }
 
   if (answerSheetEditor.testMode) {
+    if (tryHandleRuntimeAnswerSheetCompletionHoldInput(event)) {
+      return;
+    }
+    if (isRuntimeAnswerSheetCompletionHoldActive(answerSheetEditor.testState)) {
+      event.preventDefault();
+      return;
+    }
     if (event.button === 0 && isPointInsideAnswerSheetTestResultsButton(canvasPoint)) {
       if (!answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
         answerSheetEditor.testState = createAnswerSheetEditorTestState();
       }
+      stopAnswerSheetTestResultsButtonHold(answerSheetEditor.testState);
+      stopAnswerSheetTestResultsButtonReleaseReverse(answerSheetEditor.testState);
       answerSheetEditor.testState.showResults = !Boolean(answerSheetEditor.testState.showResults);
       answerSheetEditor.testState.hoveredTokenId = "";
       answerSheetEditor.testState.hoveredCheckboxId = "";
@@ -11654,6 +13742,13 @@ function handleAnswerSheetPointerDown(event) {
 }
 
 function handleAnswerSheetPointerMove(event) {
+  if (!isAnswerSheetCanvasActive()) {
+    return;
+  }
+  if (isLevelPreviewQuitWindowBlockingAnswerSheetInput()) {
+    event.preventDefault();
+    return;
+  }
   if (answerSheetEditor.panning) {
     const point = getCanvasPoint(event, elements.answerSheetCanvas);
     const dx = point.x - answerSheetEditor.panStartX;
@@ -11674,6 +13769,28 @@ function handleAnswerSheetPointerMove(event) {
     }
     syncAnswerSheetTestState(answerSheet);
     const testState = answerSheetEditor.testState;
+    if (isRuntimeAnswerSheetCompletionHoldActive(testState)) {
+      if (testState.hoveredSlotId || testState.hoveredTokenId || testState.hoveredCheckboxId) {
+        testState.hoveredSlotId = "";
+        testState.hoveredTokenId = "";
+        testState.hoveredCheckboxId = "";
+        drawAnswerSheetCanvas();
+        setAnswerSheetEditorHint();
+      }
+      event.preventDefault();
+      return;
+    }
+    if (testState.resultsButtonHoldActive) {
+      const canvasPoint = getCanvasPoint(event, elements.answerSheetCanvas);
+      if (!isPointInsideAnswerSheetTestResultsButton(canvasPoint)) {
+        const holdProgress = getAnswerSheetTestResultsButtonHoldProgress(testState);
+        startAnswerSheetTestResultsButtonReleaseReverse(testState, holdProgress);
+        drawAnswerSheetCanvas();
+        setAnswerSheetEditorHint();
+      }
+      event.preventDefault();
+      return;
+    }
     if (testState.draggingTokenId) {
       const imagePoint = toAnswerSheetImageSpace(event, { allowOutside: true });
       if (!imagePoint) {
@@ -11884,6 +14001,15 @@ function handleAnswerSheetPointerMove(event) {
 }
 
 function handleAnswerSheetPointerUp(event) {
+  if (!isAnswerSheetCanvasActive()) {
+    return;
+  }
+  if (isLevelPreviewQuitWindowBlockingAnswerSheetInput()) {
+    if (event) {
+      event.preventDefault();
+    }
+    return;
+  }
   if (event && event.type === "mouseleave") {
     let shouldRedraw = false;
     if (
@@ -11913,13 +14039,41 @@ function handleAnswerSheetPointerUp(event) {
       }
       return;
     }
+    if (!answerSheetEditor.testState || typeof answerSheetEditor.testState !== "object") {
+      answerSheetEditor.testState = createAnswerSheetEditorTestState();
+    }
+    const testState = answerSheetEditor.testState;
+    if (isRuntimeAnswerSheetCompletionHoldActive(testState)) {
+      if (event) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (testState.resultsButtonHoldActive) {
+      const canvasPoint =
+        event && event.type !== "mouseleave" ? getCanvasPoint(event, elements.answerSheetCanvas) : null;
+      const releasedInside = canvasPoint ? isPointInsideAnswerSheetTestResultsButton(canvasPoint) : false;
+      const holdProgress = getAnswerSheetTestResultsButtonHoldProgress(testState);
+      const holdCompleted = releasedInside && holdProgress >= 1;
+      startAnswerSheetTestResultsButtonReleaseReverse(testState, holdProgress);
+      if (holdCompleted) {
+        testState.showResults = !Boolean(testState.showResults);
+      }
+      testState.hoveredTokenId = "";
+      testState.hoveredCheckboxId = "";
+      drawAnswerSheetCanvas();
+      setAnswerSheetEditorHint();
+      if (event) {
+        event.preventDefault();
+      }
+      return;
+    }
     const level = getAnswerSheetEditorLevel();
     const answerSheet = level ? getAnswerSheetForLevel(level) : null;
     const imagePoint = event && event.type !== "mouseleave" ? toAnswerSheetImageSpace(event) : null;
     if (answerSheet) {
       endAnswerSheetTestTokenDrag(answerSheet, imagePoint);
       syncAnswerSheetTestState(answerSheet);
-      const testState = answerSheetEditor.testState;
       if (event && event.type === "mouseleave") {
         testState.hoveredTokenId = "";
         testState.hoveredCheckboxId = "";
@@ -13113,6 +15267,86 @@ function renderLevelAnswerSheetPanel() {
     `${maskName} | ${slotCount} slot(s), ${tokenCount} token(s), ${checkboxCount} checkbox(es), ${labelCount} label(s), ${groupBoxCount} group box(es), ${placedImageCount} image overlay(s), ${groupCount} color group(s), ${checkboxGroupCount} checkbox group(s)`;
 }
 
+function renderLevelHintsPanel() {
+  const level = getSelectedLevel();
+  const hasLevel = Boolean(level);
+  const hintImages = hasLevel ? getLevelHintImages(level) : [];
+  if (elements.levelHintsUploadInput) {
+    elements.levelHintsUploadInput.disabled = !hasLevel;
+  }
+  if (!elements.levelHintsSummary || !elements.levelHintsList) {
+    return;
+  }
+  if (!hasLevel) {
+    elements.levelHintsSummary.textContent = "No level selected.";
+    elements.levelHintsList.innerHTML = '<p class="list-empty">No level selected.</p>';
+    return;
+  }
+  if (!hintImages.length) {
+    elements.levelHintsSummary.textContent = "No hint images selected for this level yet.";
+    elements.levelHintsList.innerHTML = '<p class="list-empty">No hint images added yet.</p>';
+    return;
+  }
+  elements.levelHintsSummary.textContent = `${hintImages.length} hint image(s) in sequence.`;
+  elements.levelHintsList.innerHTML = hintImages
+    .map((entry, index) => {
+      const hintId = escapeHtml(String(entry.id || ""));
+      const label = entry.fileName ? String(entry.fileName) : `Hint ${index + 1}`;
+      const moveUpDisabled = index === 0 ? ' disabled="disabled"' : "";
+      const moveDownDisabled = index === hintImages.length - 1 ? ' disabled="disabled"' : "";
+      return (
+        '<div class="level-hint-image">' +
+        `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(label)}">` +
+        '<div class="level-hint-image-main">' +
+        `<span class="level-hint-image-name">${escapeHtml(label)}</span>` +
+        `<span class="level-hint-image-meta">Hint ${index + 1}</span>` +
+        "</div>" +
+        '<div class="level-hint-image-actions">' +
+        `<button type="button" class="btn" data-move-up-level-hint-id="${hintId}"${moveUpDisabled}>Up</button>` +
+        `<button type="button" class="btn" data-move-down-level-hint-id="${hintId}"${moveDownDisabled}>Down</button>` +
+        `<button type="button" class="btn btn-danger" data-remove-level-hint-id="${hintId}">Remove</button>` +
+        "</div>" +
+        "</div>"
+      );
+    })
+    .join("");
+}
+
+function renderLevelSelectionImagePanel() {
+  const level = getSelectedLevel();
+  const hasLevel = Boolean(level);
+  const selectionImage = hasLevel ? getLevelSelectionImage(level) : { image: "", fileName: "" };
+  if (elements.levelSelectionImageUploadInput) {
+    elements.levelSelectionImageUploadInput.disabled = !hasLevel;
+  }
+  if (elements.removeLevelSelectionImageBtn) {
+    elements.removeLevelSelectionImageBtn.disabled = !hasLevel || !selectionImage.image;
+  }
+  if (!elements.levelSelectionImageSummary || !elements.levelSelectionImagePreview) {
+    return;
+  }
+  if (!hasLevel) {
+    elements.levelSelectionImageSummary.textContent = "No level selected.";
+    elements.levelSelectionImagePreview.innerHTML = '<p class="list-empty">No level selected.</p>';
+    return;
+  }
+  if (!selectionImage.image) {
+    elements.levelSelectionImageSummary.textContent = "No level selection image assigned yet.";
+    elements.levelSelectionImagePreview.innerHTML = '<p class="list-empty">No image selected yet.</p>';
+    return;
+  }
+  const label = selectionImage.fileName ? String(selectionImage.fileName) : "Level selection image";
+  elements.levelSelectionImageSummary.textContent = `${label} assigned to this level.`;
+  elements.levelSelectionImagePreview.innerHTML =
+    '<div class="level-selection-image-card">' +
+    `<img src="${escapeHtml(selectionImage.image)}" alt="${escapeHtml(label)}">` +
+    '<div class="level-selection-image-main">' +
+    `<span class="level-selection-image-name">${escapeHtml(label)}</span>` +
+    '<span class="level-selection-image-meta">Used on the level selection screen.</span>' +
+    "</div>" +
+    "</div>";
+}
+
 function getAnswerSheetTokenLabel(answerSheet, tokenId) {
   const index = answerSheet.tokens.findIndex((token) => token.id === tokenId);
   return index >= 0 ? `Token ${index + 1}` : "Unlinked Token";
@@ -13609,6 +15843,9 @@ function removeDialogImage() {
 function exportLevelsJson() {
   const payload = {
     exportedAt: new Date().toISOString(),
+    gameTitle: cleanName(state.gameTitle, DEFAULT_GAME_TITLE),
+    gameIconFileName: state.gameIconFileName || "",
+    gameIconDataUrl: state.gameIconDataUrl || "",
     levels: state.levels,
     inventoryImageLibrary: state.inventoryImageLibrary,
     guiImageLibrary: state.guiImageLibrary,
@@ -13625,6 +15862,1105 @@ function exportLevelsJson() {
   anchor.download = `deduction-levels-${timestamp}.json`;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+function buildDemoGameName(gameName) {
+  const cleanGameName = cleanName(gameName, DEFAULT_GAME_TITLE);
+  return /\bdemo\b/i.test(cleanGameName) ? cleanGameName : `${cleanGameName} Demo`;
+}
+
+function applyDemoMedalAssetsToSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object") {
+    return;
+  }
+  const settingsAssets = getSettingsGuiAssets(snapshot);
+  const demoMedalsImageId = String(settingsAssets[GUI_DEMO_MEDAL_CABINET_SLOT_KEY] || "").trim();
+  if (!demoMedalsImageId || !getGuiImageById(demoMedalsImageId, snapshot)) {
+    return;
+  }
+  settingsAssets[GUI_MEDAL_CABINET_SLOT_KEY] = demoMedalsImageId;
+}
+
+function buildDemoStateSnapshot() {
+  const snapshot = buildStateSnapshot();
+  const demoLevels = Array.isArray(snapshot.levels) ? snapshot.levels.filter(isLevelIncludedInDemo) : [];
+  snapshot.levels = demoLevels;
+  if (!demoLevels.length) {
+    return snapshot;
+  }
+  applyDemoMedalAssetsToSnapshot(snapshot);
+  if (!demoLevels.some((level) => level && level.id === snapshot.selectedLevelId)) {
+    snapshot.selectedLevelId = demoLevels[0].id;
+    snapshot.selectedEvidenceId = null;
+    snapshot.selectedHotspotId = null;
+  }
+  snapshot.gameTitle = buildDemoGameName(snapshot.gameTitle);
+  ensureSelections(snapshot);
+  return snapshot;
+}
+
+function getPublishButtonForTarget(publishTarget) {
+  return publishTarget === "demo" ? elements.publishDemoBtn : elements.publishGameBtn;
+}
+
+function setPublishButtonsDisabled(disabled) {
+  if (elements.publishGameBtn) {
+    elements.publishGameBtn.disabled = Boolean(disabled);
+  }
+  if (elements.publishDemoBtn) {
+    elements.publishDemoBtn.disabled = Boolean(disabled);
+  }
+}
+
+function publishDemoBuild(event) {
+  return publishGameBuild(event, { publishTarget: "demo" });
+}
+
+async function publishGameBuild(event, options = {}) {
+  if (!canPublishGameBuild()) {
+    window.alert("Publishing is only available in the desktop Electron editor.");
+    return;
+  }
+  const host = getEditorHostBridge();
+  if (!host) {
+    window.alert("Desktop host bridge unavailable.");
+    return;
+  }
+
+  ensureSelections();
+  const selectedLevel = getSelectedLevel();
+  const publishTarget = options && options.publishTarget === "demo" ? "demo" : "game";
+  const isDemoPublish = publishTarget === "demo";
+  const stateSnapshot = isDemoPublish ? buildDemoStateSnapshot() : buildStateSnapshot();
+  const publishLevels = Array.isArray(stateSnapshot.levels) ? stateSnapshot.levels.filter(Boolean) : [];
+  if (isDemoPublish && !publishLevels.length) {
+    window.alert("Flag at least one level as part of the demo before publishing the demo build.");
+    return;
+  }
+  const configuredGameName = cleanName(state.gameTitle, DEFAULT_GAME_TITLE);
+  const publishGameName = isDemoPublish ? buildDemoGameName(configuredGameName) : configuredGameName;
+  const changeOutputDirectory = Boolean(event && event.shiftKey);
+  const publishButton = getPublishButtonForTarget(publishTarget);
+  const previousButtonLabel = publishButton ? publishButton.textContent : "";
+  if (publishButton) {
+    setPublishButtonsDisabled(true);
+    publishButton.textContent = isDemoPublish ? "Publishing Demo..." : "Publishing...";
+  }
+
+  try {
+    const selectedPublishLevel =
+      (selectedLevel && publishLevels.find((level) => level && level.id === selectedLevel.id)) ||
+      publishLevels.find((level) => level && level.id === stateSnapshot.selectedLevelId) ||
+      publishLevels[0] ||
+      null;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      publishTarget,
+      gameName: publishGameName,
+      gameIconFileName: state.gameIconFileName || "",
+      gameIconDataUrl: state.gameIconDataUrl || "",
+      selectedLevelId: selectedPublishLevel ? selectedPublishLevel.id : null,
+      changeOutputDirectory,
+      state: stateSnapshot,
+    };
+    const result = await host.publishGame(payload);
+    if (!result || typeof result !== "object") {
+      throw new Error("No response from the desktop host.");
+    }
+    if (result.canceled) {
+      return;
+    }
+    if (!result.ok) {
+      throw new Error(result.message || "Publish failed.");
+    }
+    if (result.launched === false) {
+      const launchErrorMessage = result.launchError || "Unknown launch error.";
+      window.alert(`Publish succeeded, but auto-launch failed: ${launchErrorMessage}`);
+    }
+  } catch (error) {
+    console.error(`${isDemoPublish ? "Publish demo" : "Publish game"} failed:`, error);
+    window.alert(`Publish failed: ${error && error.message ? error.message : "Unknown error."}`);
+  } finally {
+    if (publishButton) {
+      publishButton.textContent = previousButtonLabel || (isDemoPublish ? "Publish Demo" : "Publish Game");
+      setPublishButtonsDisabled(false);
+    }
+  }
+}
+
+function startRuntimePlayerExperience() {
+  document.body.classList.add("runtime-mode");
+  loadRuntimePlayerProgress();
+  const preferredLevelId = String(runtimePlayerProgress.currentLevelId || "") || getRuntimeStartLevelId();
+  const selectedLevel = selectRuntimeLevelForPreview(preferredLevelId);
+  if (!selectedLevel) {
+    stopRuntimeBootLoadingScreen();
+    return;
+  }
+  setRuntimeCurrentLevel(selectedLevel.id, { save: false });
+  saveRuntimePlayerProgress();
+  setRuntimeFrontFlowPhase(RUNTIME_FRONT_FLOW_PHASE_TITLE);
+  renderAll();
+  openLevelPreviewModal();
+  stopRuntimeBootLoadingScreen();
+  preloadRuntimeFrontFlowAssets();
+  renderLevelPreviewModal();
+  queueLevelPreviewStageCanvasRedraw();
+  void syncRuntimeFullscreenCheckboxFromHost();
+}
+
+function stopRuntimeBootLoadingScreen() {
+  if (!IS_RUNTIME_MODE) {
+    return;
+  }
+  const loadingScreen = window.__DGE_RUNTIME_LOADING_SCREEN__;
+  if (loadingScreen && typeof loadingScreen.stop === "function") {
+    try {
+      loadingScreen.stop();
+    } catch (error) {
+      console.warn("Could not stop runtime loading screen:", error);
+    }
+  }
+  window.__DGE_RUNTIME_LOADING_SCREEN__ = null;
+}
+
+function tryHandleRuntimeTitleScreenAdvanceInput(event) {
+  if (
+    !IS_RUNTIME_MODE ||
+    !event ||
+    runtimeFrontFlowState.phase !== RUNTIME_FRONT_FLOW_PHASE_TITLE ||
+    !elements.levelPreviewModal ||
+    elements.levelPreviewModal.classList.contains("hidden") ||
+    levelPreviewState.quitWindowOpen
+  ) {
+    return false;
+  }
+  const eventType = String(event.type || "");
+  if (eventType === "mousedown" || eventType === "pointerdown") {
+    const existingSuppressUntil = Number(levelPreviewSettingsSliderState.suppressClickUntil) || 0;
+    levelPreviewSettingsSliderState.suppressClickUntil = Math.max(existingSuppressUntil, Date.now() + 220);
+  }
+  setRuntimeFrontFlowPhase(RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT);
+  renderLevelPreviewModal();
+  if (typeof event.preventDefault === "function") {
+    event.preventDefault();
+  }
+  if (typeof event.stopImmediatePropagation === "function") {
+    event.stopImmediatePropagation();
+  }
+  if (typeof event.stopPropagation === "function") {
+    event.stopPropagation();
+  }
+  return true;
+}
+
+function handleRuntimeEscapeKeyDown(event) {
+  if (!IS_RUNTIME_MODE) {
+    return false;
+  }
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return false;
+  }
+  let handled = false;
+  if (runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_GAME) {
+    if (levelPreviewState.quitWindowOpen) {
+      handled = true;
+    } else {
+      handled = returnToRuntimeLevelSelectScreen();
+    }
+  } else if (runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_TITLE) {
+    if (levelPreviewState.quitWindowOpen) {
+      closeLevelPreviewQuitWindow({ render: false });
+    }
+    handled = returnToRuntimeLevelSelectScreen();
+  } else {
+    if (isRuntimeMedalsOverlayVisible()) {
+      handled = closeRuntimeMedalsOverlay();
+    } else {
+      handled = openLevelPreviewQuitWindow({ forceRender: true });
+    }
+  }
+  if (!handled) {
+    return false;
+  }
+  if (event) {
+    event.preventDefault();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    if (typeof event.stopPropagation === "function") {
+      event.stopPropagation();
+    }
+  }
+  return true;
+}
+
+function getRuntimeStartLevelId() {
+  const requestedLevelId =
+    typeof RUNTIME_CONFIG.startLevelId === "string" ? RUNTIME_CONFIG.startLevelId.trim() : "";
+  const levels = Array.isArray(state.levels) ? state.levels.filter((entry) => Boolean(entry && entry.id)) : [];
+  const hasEvidence = (level) =>
+    Boolean(
+      level &&
+        Array.isArray(level.evidence) &&
+        level.evidence.some((entry) => Boolean(entry && entry.sourceImage))
+    );
+  const requestedLevel = requestedLevelId ? levels.find((entry) => entry.id === requestedLevelId) || null : null;
+  if (requestedLevel && hasEvidence(requestedLevel)) {
+    return requestedLevel.id;
+  }
+  const firstLevelWithEvidence = levels.find((entry) => hasEvidence(entry));
+  if (firstLevelWithEvidence) {
+    return firstLevelWithEvidence.id;
+  }
+  if (requestedLevel) {
+    return requestedLevel.id;
+  }
+  return levels.length ? levels[0].id : "";
+}
+
+function getRuntimeStartEvidenceId(level) {
+  if (!level || !Array.isArray(level.evidence)) {
+    return "";
+  }
+  const requestedEvidenceId =
+    typeof RUNTIME_CONFIG.startEvidenceId === "string" ? RUNTIME_CONFIG.startEvidenceId.trim() : "";
+  if (requestedEvidenceId) {
+    const requestedEvidence = level.evidence.find(
+      (entry) => entry && entry.id === requestedEvidenceId && entry.sourceImage
+    );
+    if (requestedEvidence) {
+      return requestedEvidence.id;
+    }
+  }
+  const firstEvidence = level.evidence.find((entry) => entry && entry.id && entry.sourceImage);
+  return firstEvidence ? firstEvidence.id : "";
+}
+
+function getRuntimeFrontFlowLevels() {
+  return Array.isArray(state.levels) ? state.levels.filter((entry) => Boolean(entry && entry.id)) : [];
+}
+
+function createRuntimePlayerProgressDefaults(levels = getRuntimeFrontFlowLevels()) {
+  const runtimeLevels = Array.isArray(levels) ? levels.filter((entry) => Boolean(entry && entry.id)) : [];
+  const firstLevelId = runtimeLevels.length ? String(runtimeLevels[0].id || "") : "";
+  const unlockedLevelIds = firstLevelId ? [firstLevelId] : [];
+  return {
+    currentLevelId: firstLevelId,
+    completedLevelIds: [],
+    unlockedLevelIds,
+    answerSheetByLevelId: {},
+  };
+}
+
+function getRuntimeProgressStorageKey() {
+  if (!IS_RUNTIME_MODE) {
+    return "";
+  }
+  const path = window && window.location && typeof window.location.pathname === "string" ? window.location.pathname : "";
+  return path ? `${RUNTIME_PROGRESS_STORAGE_KEY}:${path}` : RUNTIME_PROGRESS_STORAGE_KEY;
+}
+
+function normalizeRuntimeLevelIdArray(value, levelIdSet) {
+  const allowedLevelIdSet = levelIdSet instanceof Set ? levelIdSet : new Set();
+  const seenLevelIds = new Set();
+  const normalized = [];
+  if (!Array.isArray(value)) {
+    return normalized;
+  }
+  value.forEach((entry) => {
+    const levelId = String(entry || "");
+    if (!levelId || seenLevelIds.has(levelId) || (allowedLevelIdSet.size && !allowedLevelIdSet.has(levelId))) {
+      return;
+    }
+    seenLevelIds.add(levelId);
+    normalized.push(levelId);
+  });
+  return normalized;
+}
+
+function normalizeRuntimeSavedAnswerSheetTestState(level, rawEntry) {
+  if (!level || !rawEntry || typeof rawEntry !== "object") {
+    return null;
+  }
+  const answerSheet = getAnswerSheetForLevel(level);
+  if (!answerSheet) {
+    return null;
+  }
+  const slots = Array.isArray(answerSheet.slots) ? answerSheet.slots : [];
+  const tokens = Array.isArray(answerSheet.tokens) ? answerSheet.tokens : [];
+  const checkboxes = Array.isArray(answerSheet.checkboxes) ? answerSheet.checkboxes : [];
+  const validTokenIdSet = new Set(tokens.map((token) => String(token && token.id ? token.id : "")));
+  const reusableTokenIdSet = getAnswerSheetReusableTokenIdSet(answerSheet);
+  const rawSlotToToken = rawEntry.slotToToken && typeof rawEntry.slotToToken === "object" ? rawEntry.slotToToken : {};
+  const rawCheckedCheckboxIdSet = new Set(
+    normalizeInterfaceImageIdArray(rawEntry.checkedCheckboxIds).map((checkboxId) => String(checkboxId || ""))
+  );
+  const claimedSingleUseTokenIds = new Set();
+  const nextSlotToToken = {};
+  slots.forEach((slot) => {
+    const slotId = String(slot && slot.id ? slot.id : "");
+    if (!slotId) {
+      return;
+    }
+    const tokenId = String(rawSlotToToken[slotId] || "");
+    if (!tokenId || !validTokenIdSet.has(tokenId)) {
+      return;
+    }
+    const tokenReusable = isAnswerSheetTokenReusable(answerSheet, tokenId, reusableTokenIdSet);
+    if (!tokenReusable && claimedSingleUseTokenIds.has(tokenId)) {
+      return;
+    }
+    nextSlotToToken[slotId] = tokenId;
+    if (!tokenReusable) {
+      claimedSingleUseTokenIds.add(tokenId);
+    }
+  });
+
+  const nextTokenToSlot = {};
+  Object.entries(nextSlotToToken).forEach(([slotId, tokenId]) => {
+    if (isAnswerSheetTokenReusable(answerSheet, tokenId, reusableTokenIdSet)) {
+      return;
+    }
+    if (!nextTokenToSlot[tokenId]) {
+      nextTokenToSlot[tokenId] = slotId;
+    }
+  });
+
+  const checkedCheckboxIds = checkboxes
+    .map((checkbox) => String(checkbox && checkbox.id ? checkbox.id : ""))
+    .filter((checkboxId) => Boolean(checkboxId) && rawCheckedCheckboxIdSet.has(checkboxId));
+
+  return {
+    slotToToken: nextSlotToToken,
+    tokenToSlot: nextTokenToSlot,
+    checkedCheckboxIds,
+  };
+}
+
+function normalizeRuntimePlayerProgress(rawProgress, levels = getRuntimeFrontFlowLevels()) {
+  const runtimeLevels = Array.isArray(levels) ? levels.filter((entry) => Boolean(entry && entry.id)) : [];
+  const defaults = createRuntimePlayerProgressDefaults(runtimeLevels);
+  if (!runtimeLevels.length) {
+    return defaults;
+  }
+  const levelOrder = runtimeLevels.map((level) => String(level.id || "")).filter(Boolean);
+  const levelIdSet = new Set(levelOrder);
+  const raw = rawProgress && typeof rawProgress === "object" ? rawProgress : {};
+  const completedLevelIdSet = new Set(normalizeRuntimeLevelIdArray(raw.completedLevelIds, levelIdSet));
+  const unlockedLevelIdSet = new Set(normalizeRuntimeLevelIdArray(raw.unlockedLevelIds, levelIdSet));
+  if (defaults.unlockedLevelIds[0]) {
+    unlockedLevelIdSet.add(defaults.unlockedLevelIds[0]);
+  }
+
+  completedLevelIdSet.forEach((completedLevelId) => {
+    unlockedLevelIdSet.add(completedLevelId);
+    const completedIndex = levelOrder.indexOf(completedLevelId);
+    if (completedIndex >= 0 && completedIndex + 1 < levelOrder.length) {
+      unlockedLevelIdSet.add(levelOrder[completedIndex + 1]);
+    }
+  });
+
+  const unlockedLevelIds = levelOrder.filter((levelId) => unlockedLevelIdSet.has(levelId));
+  const completedLevelIds = levelOrder.filter((levelId) => completedLevelIdSet.has(levelId));
+  const preferredCurrentLevelId = String(raw.currentLevelId || "");
+  const currentLevelId = unlockedLevelIdSet.has(preferredCurrentLevelId)
+    ? preferredCurrentLevelId
+    : unlockedLevelIds[0] || defaults.currentLevelId;
+  const answerSheetByLevelId = {};
+  const rawAnswerSheetByLevelId =
+    raw.answerSheetByLevelId && typeof raw.answerSheetByLevelId === "object" ? raw.answerSheetByLevelId : {};
+  runtimeLevels.forEach((level) => {
+    const levelId = String(level.id || "");
+    const normalizedEntry = normalizeRuntimeSavedAnswerSheetTestState(level, rawAnswerSheetByLevelId[levelId]);
+    if (normalizedEntry) {
+      answerSheetByLevelId[levelId] = normalizedEntry;
+    }
+  });
+
+  return {
+    currentLevelId,
+    completedLevelIds,
+    unlockedLevelIds,
+    answerSheetByLevelId,
+  };
+}
+
+function loadRuntimePlayerProgress() {
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  const defaults = createRuntimePlayerProgressDefaults(runtimeLevels);
+  if (!IS_RUNTIME_MODE) {
+    runtimePlayerProgress = defaults;
+    return runtimePlayerProgress;
+  }
+  let parsed = null;
+  const storageKey = getRuntimeProgressStorageKey();
+  if (storageKey) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      console.warn("Could not load runtime progress:", error);
+    }
+  }
+  runtimePlayerProgress = normalizeRuntimePlayerProgress(parsed, runtimeLevels);
+  return runtimePlayerProgress;
+}
+
+function saveRuntimePlayerProgress() {
+  if (!IS_RUNTIME_MODE) {
+    return;
+  }
+  if (isRuntimeLevelSelectCheatActive()) {
+    return;
+  }
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  runtimePlayerProgress = normalizeRuntimePlayerProgress(runtimePlayerProgress, runtimeLevels);
+  const storageKey = getRuntimeProgressStorageKey();
+  if (!storageKey) {
+    return;
+  }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(runtimePlayerProgress));
+  } catch (error) {
+    console.warn("Could not save runtime progress:", error);
+  }
+}
+
+function isRuntimeLevelUnlocked(levelId) {
+  if (!IS_RUNTIME_MODE) {
+    return true;
+  }
+  const normalizedLevelId = String(levelId || "");
+  if (!normalizedLevelId) {
+    return false;
+  }
+  if (isRuntimeLevelSelectCheatActive()) {
+    return getRuntimeFrontFlowLevels().some((level) => String(level && level.id ? level.id : "") === normalizedLevelId);
+  }
+  const unlockedLevelIdSet = new Set(normalizeInterfaceImageIdArray(runtimePlayerProgress.unlockedLevelIds));
+  return unlockedLevelIdSet.has(normalizedLevelId);
+}
+
+function setRuntimeCurrentLevel(levelId, options = {}) {
+  if (!IS_RUNTIME_MODE) {
+    return false;
+  }
+  const normalizedLevelId = String(levelId || "");
+  if (!normalizedLevelId || !isRuntimeLevelUnlocked(normalizedLevelId)) {
+    return false;
+  }
+  if (runtimePlayerProgress.currentLevelId === normalizedLevelId) {
+    return false;
+  }
+  runtimePlayerProgress.currentLevelId = normalizedLevelId;
+  if (!options || options.save !== false) {
+    saveRuntimePlayerProgress();
+  }
+  return true;
+}
+
+function markRuntimeLevelCompleted(levelId) {
+  if (!IS_RUNTIME_MODE) {
+    return false;
+  }
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  if (!runtimeLevels.length) {
+    return false;
+  }
+  runtimePlayerProgress = normalizeRuntimePlayerProgress(runtimePlayerProgress, runtimeLevels);
+  const normalizedLevelId = String(levelId || "");
+  if (!normalizedLevelId) {
+    return false;
+  }
+  const levelOrder = runtimeLevels.map((level) => String(level.id || "")).filter(Boolean);
+  const levelIndex = levelOrder.indexOf(normalizedLevelId);
+  if (levelIndex < 0) {
+    return false;
+  }
+  const completedLevelIdSet = new Set(runtimePlayerProgress.completedLevelIds);
+  const unlockedLevelIdSet = new Set(runtimePlayerProgress.unlockedLevelIds);
+  const previousCompletedSize = completedLevelIdSet.size;
+  const previousUnlockedSize = unlockedLevelIdSet.size;
+  completedLevelIdSet.add(normalizedLevelId);
+  unlockedLevelIdSet.add(levelOrder[0]);
+  if (levelIndex + 1 < levelOrder.length) {
+    unlockedLevelIdSet.add(levelOrder[levelIndex + 1]);
+  }
+  runtimePlayerProgress.completedLevelIds = levelOrder.filter((entryLevelId) => completedLevelIdSet.has(entryLevelId));
+  runtimePlayerProgress.unlockedLevelIds = levelOrder.filter((entryLevelId) => unlockedLevelIdSet.has(entryLevelId));
+  if (!isRuntimeLevelUnlocked(runtimePlayerProgress.currentLevelId)) {
+    runtimePlayerProgress.currentLevelId = runtimePlayerProgress.unlockedLevelIds[0] || levelOrder[0] || "";
+  }
+  const changed =
+    completedLevelIdSet.size !== previousCompletedSize || unlockedLevelIdSet.size !== previousUnlockedSize;
+  if (changed) {
+    saveRuntimePlayerProgress();
+  }
+  return changed;
+}
+
+function persistRuntimeAnswerSheetProgressForLevel(levelId, answerSheet, testState = answerSheetEditor.testState) {
+  if (!IS_RUNTIME_MODE || !answerSheet || !testState || typeof testState !== "object") {
+    return false;
+  }
+  const normalizedLevelId = String(levelId || "");
+  if (!normalizedLevelId) {
+    return false;
+  }
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  const level = runtimeLevels.find((entry) => String(entry && entry.id ? entry.id : "") === normalizedLevelId);
+  if (!level) {
+    return false;
+  }
+  const normalizedEntry = normalizeRuntimeSavedAnswerSheetTestState(level, {
+    slotToToken: testState.slotToToken,
+    tokenToSlot: testState.tokenToSlot,
+    checkedCheckboxIds: testState.checkedCheckboxIds,
+  });
+  if (!normalizedEntry) {
+    return false;
+  }
+  runtimePlayerProgress = normalizeRuntimePlayerProgress(runtimePlayerProgress, runtimeLevels);
+  if (!runtimePlayerProgress.answerSheetByLevelId || typeof runtimePlayerProgress.answerSheetByLevelId !== "object") {
+    runtimePlayerProgress.answerSheetByLevelId = {};
+  }
+  const previousEntry = runtimePlayerProgress.answerSheetByLevelId[normalizedLevelId];
+  const changed = JSON.stringify(previousEntry || null) !== JSON.stringify(normalizedEntry);
+  if (!changed) {
+    return false;
+  }
+  runtimePlayerProgress.answerSheetByLevelId[normalizedLevelId] = normalizedEntry;
+  saveRuntimePlayerProgress();
+  return true;
+}
+
+function clearRuntimeAnswerSheetProgressForLevel(levelId, options = {}) {
+  if (!IS_RUNTIME_MODE) {
+    return false;
+  }
+  const normalizedLevelId = String(levelId || "");
+  if (!normalizedLevelId) {
+    return false;
+  }
+  if (!runtimePlayerProgress.answerSheetByLevelId || typeof runtimePlayerProgress.answerSheetByLevelId !== "object") {
+    runtimePlayerProgress.answerSheetByLevelId = {};
+    return false;
+  }
+  if (!Object.prototype.hasOwnProperty.call(runtimePlayerProgress.answerSheetByLevelId, normalizedLevelId)) {
+    return false;
+  }
+  delete runtimePlayerProgress.answerSheetByLevelId[normalizedLevelId];
+  if (!options || options.save !== false) {
+    saveRuntimePlayerProgress();
+  }
+  return true;
+}
+
+function getRuntimeSavedAnswerSheetTestStateForLevel(level) {
+  if (!IS_RUNTIME_MODE || !level) {
+    return null;
+  }
+  const levelId = String(level.id || "");
+  if (!levelId || !runtimePlayerProgress.answerSheetByLevelId || typeof runtimePlayerProgress.answerSheetByLevelId !== "object") {
+    return null;
+  }
+  const normalizedEntry = normalizeRuntimeSavedAnswerSheetTestState(level, runtimePlayerProgress.answerSheetByLevelId[levelId]);
+  if (!normalizedEntry) {
+    return null;
+  }
+  const restoredTestState = createAnswerSheetEditorTestState();
+  restoredTestState.slotToToken = { ...normalizedEntry.slotToToken };
+  restoredTestState.tokenToSlot = { ...normalizedEntry.tokenToSlot };
+  restoredTestState.checkedCheckboxIds = [...normalizedEntry.checkedCheckboxIds];
+  return restoredTestState;
+}
+
+function isRuntimeLevelSelectCheatActive() {
+  return IS_RUNTIME_MODE && Boolean(runtimeFrontFlowState.levelSelectCheatUnlockAllLevels);
+}
+
+function resetRuntimeLevelSelectCheatBuffer() {
+  runtimeFrontFlowState.levelSelectCheatBuffer = "";
+}
+
+function isRuntimeLevelSelectCheatInputAllowed() {
+  return Boolean(
+    IS_RUNTIME_MODE &&
+      runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT &&
+      elements.levelPreviewModal &&
+      !elements.levelPreviewModal.classList.contains("hidden") &&
+      !levelPreviewState.quitWindowOpen &&
+      !isRuntimeMedalsOverlayVisible()
+  );
+}
+
+function activateRuntimeLevelSelectCheat() {
+  const wasActive = isRuntimeLevelSelectCheatActive();
+  runtimeFrontFlowState.levelSelectCheatUnlockAllLevels = true;
+  runtimeFrontFlowState.hoveredLevelId = "";
+  renderLevelPreviewModal();
+  queueLevelPreviewStageCanvasRedraw();
+  return !wasActive;
+}
+
+function tryHandleRuntimeLevelSelectCheatKeyDown(event) {
+  if (!IS_RUNTIME_MODE || !event) {
+    return false;
+  }
+  if (!isRuntimeLevelSelectCheatInputAllowed()) {
+    resetRuntimeLevelSelectCheatBuffer();
+    return false;
+  }
+  if (event.repeat) {
+    return false;
+  }
+  const key = typeof event.key === "string" ? event.key : "";
+  if (!/^[0-9]$/.test(key)) {
+    resetRuntimeLevelSelectCheatBuffer();
+    return false;
+  }
+
+  const cheatCode = RUNTIME_LEVEL_SELECT_UNLOCK_CHEAT_CODE;
+  runtimeFrontFlowState.levelSelectCheatBuffer = `${runtimeFrontFlowState.levelSelectCheatBuffer || ""}${key}`.slice(
+    -cheatCode.length
+  );
+  if (runtimeFrontFlowState.levelSelectCheatBuffer !== cheatCode) {
+    return false;
+  }
+
+  resetRuntimeLevelSelectCheatBuffer();
+  activateRuntimeLevelSelectCheat();
+  if (typeof event.preventDefault === "function") {
+    event.preventDefault();
+  }
+  if (typeof event.stopImmediatePropagation === "function") {
+    event.stopImmediatePropagation();
+  }
+  if (typeof event.stopPropagation === "function") {
+    event.stopPropagation();
+  }
+  return true;
+}
+
+function getRuntimeLevelSelectionCarouselMaxIndex(levels = getRuntimeFrontFlowLevels()) {
+  return Math.max(0, Array.isArray(levels) ? levels.length - 1 : 0);
+}
+
+function clampRuntimeLevelSelectionCarouselIndex(index, levels = getRuntimeFrontFlowLevels()) {
+  const numericIndex = Number(index);
+  const safeIndex = Number.isFinite(numericIndex) ? numericIndex : 0;
+  return clamp(safeIndex, 0, getRuntimeLevelSelectionCarouselMaxIndex(levels));
+}
+
+function syncRuntimeLevelSelectionCarouselState(levels = getRuntimeFrontFlowLevels()) {
+  const maxIndex = getRuntimeLevelSelectionCarouselMaxIndex(levels);
+  const currentIndex = clampRuntimeLevelSelectionCarouselIndex(
+    runtimeFrontFlowState.levelSelectCarouselIndex,
+    levels
+  );
+  const targetIndex = clampRuntimeLevelSelectionCarouselIndex(
+    runtimeFrontFlowState.levelSelectCarouselTargetIndex,
+    levels
+  );
+  runtimeFrontFlowState.levelSelectCarouselIndex = currentIndex;
+  runtimeFrontFlowState.levelSelectCarouselTargetIndex = targetIndex;
+  if (maxIndex <= 0) {
+    runtimeFrontFlowState.levelSelectCarouselIndex = 0;
+    runtimeFrontFlowState.levelSelectCarouselTargetIndex = 0;
+  }
+  return {
+    currentIndex: runtimeFrontFlowState.levelSelectCarouselIndex,
+    targetIndex: runtimeFrontFlowState.levelSelectCarouselTargetIndex,
+    maxIndex,
+  };
+}
+
+function setRuntimeLevelSelectionCarouselTargetIndex(nextIndex, options = {}) {
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  if (!runtimeLevels.length) {
+    syncRuntimeLevelSelectionCarouselState(runtimeLevels);
+    return false;
+  }
+  const clampedIndex = clampRuntimeLevelSelectionCarouselIndex(nextIndex, runtimeLevels);
+  const immediate = Boolean(options && options.immediate);
+  const previousIndex = Number(runtimeFrontFlowState.levelSelectCarouselIndex) || 0;
+  const previousTargetIndex = Number(runtimeFrontFlowState.levelSelectCarouselTargetIndex) || 0;
+  runtimeFrontFlowState.levelSelectCarouselTargetIndex = clampedIndex;
+  if (immediate) {
+    runtimeFrontFlowState.levelSelectCarouselIndex = clampedIndex;
+  }
+  syncRuntimeLevelSelectionCarouselState(runtimeLevels);
+  const changed =
+    Math.abs(previousIndex - runtimeFrontFlowState.levelSelectCarouselIndex) > 0.001 ||
+    Math.abs(previousTargetIndex - runtimeFrontFlowState.levelSelectCarouselTargetIndex) > 0.001;
+  if (changed && (!options || options.render !== false)) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
+  return changed;
+}
+
+function focusRuntimeLevelSelectionCarouselOnLevel(levelId, options = {}) {
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  if (!runtimeLevels.length) {
+    return false;
+  }
+  const normalizedLevelId = String(levelId || "");
+  const targetIndex = normalizedLevelId
+    ? runtimeLevels.findIndex((level) => String(level && level.id ? level.id : "") === normalizedLevelId)
+    : -1;
+  return setRuntimeLevelSelectionCarouselTargetIndex(targetIndex >= 0 ? targetIndex : 0, options);
+}
+
+function getRuntimeLevelSelectionCarouselDisplayIndex(levels = getRuntimeFrontFlowLevels()) {
+  const carousel = syncRuntimeLevelSelectionCarouselState(levels);
+  const delta = carousel.targetIndex - carousel.currentIndex;
+  if (Math.abs(delta) <= 0.001) {
+    runtimeFrontFlowState.levelSelectCarouselIndex = carousel.targetIndex;
+    return runtimeFrontFlowState.levelSelectCarouselIndex;
+  }
+  runtimeFrontFlowState.levelSelectCarouselIndex =
+    carousel.currentIndex + delta * RUNTIME_LEVEL_SELECT_CAROUSEL_ANIMATION_LERP;
+  queueLevelPreviewStageCanvasRedraw();
+  return runtimeFrontFlowState.levelSelectCarouselIndex;
+}
+
+function getRuntimeLevelSelectionCarouselFocusedIndex(levels = getRuntimeFrontFlowLevels()) {
+  const carousel = syncRuntimeLevelSelectionCarouselState(levels);
+  return Math.round(clampRuntimeLevelSelectionCarouselIndex(carousel.targetIndex, levels));
+}
+
+function getRuntimeLevelSelectionUnlockedIndices(levels = getRuntimeFrontFlowLevels()) {
+  const runtimeLevels = Array.isArray(levels) ? levels : [];
+  const unlockedIndices = [];
+  runtimeLevels.forEach((level, index) => {
+    const levelId = String(level && level.id ? level.id : "");
+    if (levelId && isRuntimeLevelUnlocked(levelId)) {
+      unlockedIndices.push(index);
+    }
+  });
+  return unlockedIndices;
+}
+
+function getNearestRuntimeLevelSelectionUnlockedIndex(index, levels = getRuntimeFrontFlowLevels()) {
+  const unlockedIndices = getRuntimeLevelSelectionUnlockedIndices(levels);
+  if (!unlockedIndices.length) {
+    return clampRuntimeLevelSelectionCarouselIndex(index, levels);
+  }
+  const targetIndex = Number(index);
+  const safeTargetIndex = Number.isFinite(targetIndex) ? targetIndex : 0;
+  return unlockedIndices.reduce((bestIndex, candidateIndex) => {
+    const bestDistance = Math.abs(bestIndex - safeTargetIndex);
+    const candidateDistance = Math.abs(candidateIndex - safeTargetIndex);
+    return candidateDistance < bestDistance ? candidateIndex : bestIndex;
+  }, unlockedIndices[0]);
+}
+
+function getRuntimeLevelSelectionUnlockedNavigationIndex(currentIndex, direction, levels = getRuntimeFrontFlowLevels()) {
+  const unlockedIndices = getRuntimeLevelSelectionUnlockedIndices(levels);
+  if (!unlockedIndices.length) {
+    return clampRuntimeLevelSelectionCarouselIndex(currentIndex, levels);
+  }
+  const numericCurrentIndex = Number(currentIndex);
+  const safeCurrentIndex = Number.isFinite(numericCurrentIndex) ? numericCurrentIndex : 0;
+  const normalizedDirection = Math.sign(Number(direction) || 0);
+  if (normalizedDirection > 0) {
+    return (
+      unlockedIndices.find((index) => index > safeCurrentIndex + 0.001) ??
+      getNearestRuntimeLevelSelectionUnlockedIndex(safeCurrentIndex, levels)
+    );
+  }
+  if (normalizedDirection < 0) {
+    for (let index = unlockedIndices.length - 1; index >= 0; index -= 1) {
+      if (unlockedIndices[index] < safeCurrentIndex - 0.001) {
+        return unlockedIndices[index];
+      }
+    }
+    return getNearestRuntimeLevelSelectionUnlockedIndex(safeCurrentIndex, levels);
+  }
+  return getNearestRuntimeLevelSelectionUnlockedIndex(safeCurrentIndex, levels);
+}
+
+function isRuntimeLevelSelectCarouselInputAllowed() {
+  return Boolean(
+    IS_RUNTIME_MODE &&
+      runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT &&
+      elements.levelPreviewModal &&
+      !elements.levelPreviewModal.classList.contains("hidden") &&
+      !levelPreviewState.quitWindowOpen &&
+      !isRuntimeMedalsOverlayVisible()
+  );
+}
+
+function tryHandleRuntimeLevelSelectCarouselWheel(event) {
+  if (!isRuntimeLevelSelectCarouselInputAllowed() || !event) {
+    return false;
+  }
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  if (runtimeLevels.length < 2) {
+    return false;
+  }
+  const deltaX = Number(event.deltaX) || 0;
+  const deltaY = Number(event.deltaY) || 0;
+  const dominantDelta = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
+  if (Math.abs(dominantDelta) < 2) {
+    return false;
+  }
+  const now = performance.now();
+  if (now - Number(runtimeFrontFlowState.levelSelectCarouselWheelLastAtMs || 0) >= RUNTIME_LEVEL_SELECT_CAROUSEL_WHEEL_THROTTLE_MS) {
+    const focusedIndex = getRuntimeLevelSelectionCarouselFocusedIndex(runtimeLevels);
+    const targetIndex = getRuntimeLevelSelectionUnlockedNavigationIndex(
+      focusedIndex,
+      dominantDelta > 0 ? 1 : -1,
+      runtimeLevels
+    );
+    setRuntimeLevelSelectionCarouselTargetIndex(targetIndex);
+    runtimeFrontFlowState.levelSelectCarouselWheelLastAtMs = now;
+  }
+  if (typeof event.preventDefault === "function") {
+    event.preventDefault();
+  }
+  return true;
+}
+
+function tryHandleRuntimeLevelSelectCarouselKeyDown(event) {
+  if (!isRuntimeLevelSelectCarouselInputAllowed() || !event || event.repeat) {
+    return false;
+  }
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  if (!runtimeLevels.length) {
+    return false;
+  }
+  const focusedIndex = getRuntimeLevelSelectionCarouselFocusedIndex(runtimeLevels);
+  let handled = false;
+  if (event.key === "ArrowLeft") {
+    setRuntimeLevelSelectionCarouselTargetIndex(
+      getRuntimeLevelSelectionUnlockedNavigationIndex(focusedIndex, -1, runtimeLevels)
+    );
+    handled = true;
+  } else if (event.key === "ArrowRight") {
+    setRuntimeLevelSelectionCarouselTargetIndex(
+      getRuntimeLevelSelectionUnlockedNavigationIndex(focusedIndex, 1, runtimeLevels)
+    );
+    handled = true;
+  } else if (event.key === "Home") {
+    const unlockedIndices = getRuntimeLevelSelectionUnlockedIndices(runtimeLevels);
+    setRuntimeLevelSelectionCarouselTargetIndex(unlockedIndices.length ? unlockedIndices[0] : 0);
+    handled = true;
+  } else if (event.key === "End") {
+    const unlockedIndices = getRuntimeLevelSelectionUnlockedIndices(runtimeLevels);
+    setRuntimeLevelSelectionCarouselTargetIndex(
+      unlockedIndices.length ? unlockedIndices[unlockedIndices.length - 1] : runtimeLevels.length - 1
+    );
+    handled = true;
+  } else if (event.key === "Enter" || event.key === " ") {
+    const focusedLevel = runtimeLevels[focusedIndex] || null;
+    const focusedLevelId = String(focusedLevel && focusedLevel.id ? focusedLevel.id : "");
+    if (focusedLevelId && isRuntimeLevelUnlocked(focusedLevelId)) {
+      startRuntimeGameplayFromLevel(focusedLevelId);
+      handled = true;
+    }
+  }
+  if (!handled) {
+    return false;
+  }
+  if (typeof event.preventDefault === "function") {
+    event.preventDefault();
+  }
+  if (typeof event.stopImmediatePropagation === "function") {
+    event.stopImmediatePropagation();
+  }
+  if (typeof event.stopPropagation === "function") {
+    event.stopPropagation();
+  }
+  return true;
+}
+
+function selectRuntimeLevelForPreview(levelId) {
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  if (!runtimeLevels.length) {
+    return null;
+  }
+  const wantedLevelId = String(levelId || "");
+  const targetLevel = (wantedLevelId ? runtimeLevels.find((entry) => entry.id === wantedLevelId) : null) || runtimeLevels[0];
+  if (!targetLevel) {
+    return null;
+  }
+  state.selectedLevelId = targetLevel.id;
+  ensureSelections();
+  const selectedLevel = getSelectedLevel();
+  if (!selectedLevel) {
+    return null;
+  }
+  const evidenceEntries = Array.isArray(selectedLevel.evidence) ? selectedLevel.evidence.filter((entry) => Boolean(entry)) : [];
+  state.selectedEvidenceId = getRuntimeStartEvidenceId(selectedLevel) || (evidenceEntries.length ? evidenceEntries[0].id : null);
+  state.selectedHotspotId = null;
+  return selectedLevel;
+}
+
+function setRuntimeFrontFlowPhase(nextPhase) {
+  const normalizedPhase =
+    nextPhase === RUNTIME_FRONT_FLOW_PHASE_TITLE || nextPhase === RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT
+      ? nextPhase
+      : RUNTIME_FRONT_FLOW_PHASE_GAME;
+  const changed = runtimeFrontFlowState.phase !== normalizedPhase;
+  runtimeFrontFlowState.phase = normalizedPhase;
+  runtimeFrontFlowState.hoveredLevelId = "";
+  runtimeFrontFlowState.hoveredViewMedalsButton = false;
+  resetRuntimeLevelSelectCheatBuffer();
+  if (normalizedPhase === RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT) {
+    focusRuntimeLevelSelectionCarouselOnLevel(runtimePlayerProgress.currentLevelId || state.selectedLevelId, {
+      immediate: true,
+      render: false,
+    });
+  }
+  runtimeFrontFlowState.medalsOverlayOpen = false;
+  runtimeFrontFlowState.medalsOverlayClosing = false;
+  runtimeFrontFlowState.medalsOverlayOpenedAtMs = 0;
+  return changed;
+}
+
+function isRuntimeMedalsOverlayVisible() {
+  return Boolean(runtimeFrontFlowState.medalsOverlayOpen || runtimeFrontFlowState.medalsOverlayClosing);
+}
+
+function openRuntimeMedalsOverlay(options = {}) {
+  const render = !options || options.render !== false;
+  const restartAnimation = Boolean(options && options.restartAnimation);
+  const wasOpen = isRuntimeMedalsOverlayVisible();
+  const shouldPlayOpenSound = !wasOpen || restartAnimation;
+  runtimeFrontFlowState.medalsOverlayOpen = true;
+  runtimeFrontFlowState.medalsOverlayClosing = false;
+  if (!wasOpen || restartAnimation || !(runtimeFrontFlowState.medalsOverlayOpenedAtMs > 0)) {
+    runtimeFrontFlowState.medalsOverlayOpenedAtMs = performance.now();
+  }
+  if (shouldPlayOpenSound) {
+    playLevelPreviewSoundEffect("medalsCaseOpen");
+  }
+  if (render) {
+    renderLevelPreviewModal();
+  }
+  return !wasOpen;
+}
+
+function closeRuntimeMedalsOverlay(options = {}) {
+  const render = !options || options.render !== false;
+  const immediate = Boolean(options && options.immediate);
+  const wasOpen = isRuntimeMedalsOverlayVisible() || runtimeFrontFlowState.medalsOverlayOpenedAtMs > 0;
+  if (!wasOpen) {
+    return false;
+  }
+  if (!immediate && runtimeFrontFlowState.medalsOverlayClosing && !runtimeFrontFlowState.medalsOverlayOpen) {
+    return true;
+  }
+  if (immediate) {
+    runtimeFrontFlowState.medalsOverlayOpen = false;
+    runtimeFrontFlowState.medalsOverlayClosing = false;
+    runtimeFrontFlowState.medalsOverlayOpenedAtMs = 0;
+    if (render) {
+      renderLevelPreviewModal();
+    }
+    return true;
+  }
+  runtimeFrontFlowState.medalsOverlayOpen = false;
+  runtimeFrontFlowState.medalsOverlayClosing = true;
+  runtimeFrontFlowState.medalsOverlayOpenedAtMs = performance.now();
+  playLevelPreviewSoundEffect("medalsCaseClose");
+  if (render && wasOpen) {
+    renderLevelPreviewModal();
+  }
+  return wasOpen;
+}
+
+function isRuntimeFrontFlowActive() {
+  return IS_RUNTIME_MODE && runtimeFrontFlowState.phase !== RUNTIME_FRONT_FLOW_PHASE_GAME;
+}
+
+function getRuntimeLevelSelectionPreviewSource(level) {
+  if (!level) {
+    return "";
+  }
+  const selectionImage = getLevelSelectionImage(level);
+  if (selectionImage && selectionImage.image) {
+    return selectionImage.image;
+  }
+  if (!Array.isArray(level.evidence)) {
+    return "";
+  }
+  const fallbackEvidence = level.evidence.find((entry) => entry && entry.sourceImage);
+  return fallbackEvidence ? String(fallbackEvidence.sourceImage || "") : "";
+}
+
+function preloadRuntimeFrontFlowAssets() {
+  if (!IS_RUNTIME_MODE) {
+    return;
+  }
+  const titleBackgroundEntry = getGuiBackgroundImageBySection(GUI_TITLE_SCREEN_SECTION_ID);
+  if (titleBackgroundEntry && titleBackgroundEntry.image) {
+    getOrLoadAnswerSheetImageSource(titleBackgroundEntry.image, queueLevelPreviewStageCanvasRedraw);
+  }
+  const viewMedalsButtonEntry = getSettingsGuiAssetImageBySlot(GUI_VIEW_MEDALS_BUTTON_SLOT_KEY);
+  if (viewMedalsButtonEntry && viewMedalsButtonEntry.image) {
+    getOrLoadAnswerSheetImageSource(viewMedalsButtonEntry.image, queueLevelPreviewStageCanvasRedraw);
+  }
+  const medalCabinetEntry = getSettingsGuiAssetImageBySlot(GUI_MEDAL_CABINET_SLOT_KEY);
+  getGuiImageFrameSources(medalCabinetEntry).forEach((frameSource) => {
+    if (!frameSource) {
+      return;
+    }
+    getOrLoadAnswerSheetImageSource(frameSource, queueLevelPreviewStageCanvasRedraw);
+  });
+  getRuntimeFrontFlowLevels().forEach((level) => {
+    const selectionSource = getRuntimeLevelSelectionPreviewSource(level);
+    if (!selectionSource) {
+      return;
+    }
+    getOrLoadAnswerSheetImageSource(selectionSource, queueLevelPreviewStageCanvasRedraw);
+  });
+}
+
+function startRuntimeGameplayFromLevel(levelId) {
+  if (!IS_RUNTIME_MODE) {
+    return false;
+  }
+  if (!isRuntimeLevelUnlocked(levelId)) {
+    return false;
+  }
+  const selectedLevel = selectRuntimeLevelForPreview(levelId);
+  if (!selectedLevel) {
+    return false;
+  }
+  setRuntimeCurrentLevel(selectedLevel.id);
+  setRuntimeFrontFlowPhase(RUNTIME_FRONT_FLOW_PHASE_GAME);
+  openLevelPreviewModal();
+  return true;
+}
+
+function returnToRuntimeLevelSelectScreen(options = {}) {
+  if (!IS_RUNTIME_MODE) {
+    return false;
+  }
+  const suppressClickDurationMs = Math.max(0, Number(options && options.suppressClickDurationMs) || 0);
+  const shouldOpenMedalsOverlay = Boolean(options && options.openMedalsOverlay);
+  if (suppressClickDurationMs > 0) {
+    const existingSuppressUntil = Number(levelPreviewSettingsSliderState.suppressClickUntil) || 0;
+    levelPreviewSettingsSliderState.suppressClickUntil = Math.max(
+      existingSuppressUntil,
+      Date.now() + suppressClickDurationMs
+    );
+  }
+  const changed = setRuntimeFrontFlowPhase(RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT);
+  if (shouldOpenMedalsOverlay) {
+    openRuntimeMedalsOverlay({ render: false, restartAnimation: true });
+  } else {
+    closeRuntimeMedalsOverlay({ render: false, immediate: true });
+  }
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return changed;
+  }
+  renderLevelPreviewModal();
+  queueLevelPreviewStageCanvasRedraw();
+  return true;
 }
 
 function triggerImportJsonPicker() {
@@ -13664,6 +17000,15 @@ async function importLevelsJson(event) {
     }
     const normalizedState = normalizeLoadedState(
       {
+        gameTitle: importedPayload.gameTitle || importedPayload.gameName || "",
+        gameIconFileName:
+          importedPayload.gameIconFileName ||
+          (importedPayload.gameIcon && importedPayload.gameIcon.fileName) ||
+          "",
+        gameIconDataUrl:
+          importedPayload.gameIconDataUrl ||
+          (importedPayload.gameIcon && importedPayload.gameIcon.dataUrl) ||
+          "",
         levels: importedPayload.levels,
         inventoryImageLibrary: Array.isArray(importedPayload.inventoryImageLibrary)
           ? importedPayload.inventoryImageLibrary
@@ -13761,6 +17106,8 @@ function renderAll() {
   renderSidebarTabs();
   renderLevelList();
   renderLevelAnswerSheetPanel();
+  renderLevelHintsPanel();
+  renderLevelSelectionImagePanel();
   renderEvidenceList();
   renderInventoryImageLibraryPanel();
   renderGuiImageLibraryPanel();
@@ -13783,10 +17130,11 @@ function renderLevelList() {
   elements.levelList.innerHTML = state.levels
     .map((level, index) => {
       const isActive = level.id === state.selectedLevelId ? "active" : "";
+      const demoLabel = isLevelIncludedInDemo(level) ? " | Demo" : "";
       return (
         `<button type="button" class="${isActive}" data-level-id="${escapeHtml(level.id)}" draggable="true">` +
         `${escapeHtml(level.name || `Level ${index + 1}`)}` +
-        `<span class="meta-line">${level.evidence.length} evidence photo(s)</span>` +
+        `<span class="meta-line">${level.evidence.length} evidence photo(s)${escapeHtml(demoLabel)}</span>` +
         "</button>"
       );
     })
@@ -13838,17 +17186,46 @@ function renderInventoryImageLibraryPanel() {
 function renderGuiImageLibraryPanel() {
   elements.guiLibraryList.innerHTML = GUI_IMAGE_SLOT_DEFINITIONS.map((definition) => {
     const assignedImage = getGuiSlotAssignedImage(definition.key);
-    const fileLabel = assignedImage ? assignedImage.fileName || "Assigned image" : "No image set";
+    const canEditTriggerRect = isGuiBackgroundTriggerRectEditableDefinition(definition);
+    const assignedFrameCount = assignedImage ? getGuiImageFrameCount(assignedImage) : 0;
+    const assignedName = assignedImage ? assignedImage.fileName || "Assigned image" : "";
+    const fileLabel = assignedImage
+      ? assignedFrameCount > 1
+        ? `${assignedName} (${assignedFrameCount} frames)`
+        : assignedName
+      : "No image set";
+    const triggerRect =
+      assignedImage && canEditTriggerRect ? normalizeInterfaceTriggerRect(assignedImage.triggerRect) : null;
+    const triggerSummary =
+      canEditTriggerRect
+        ? triggerRect
+          ? `Click rect x:${Math.round(triggerRect.x)} y:${Math.round(triggerRect.y)} w:${Math.round(
+              triggerRect.width
+            )} h:${Math.round(triggerRect.height)}`
+          : "No click rectangle set yet."
+        : "";
     const replaceDisabled = assignedImage ? "" : ' disabled="disabled"';
+    const editRectButtonMarkup =
+      canEditTriggerRect
+        ? `<button type="button" class="btn" data-edit-gui-slot-rect-key="${escapeHtml(definition.key)}"${replaceDisabled}>${
+            triggerRect ? "Edit Rectangle" : "Set Rectangle"
+          }</button>`
+        : "";
     return (
       '<div class="gui-element-slot-row">' +
       '<div class="gui-element-slot-meta">' +
       `<span class="gui-element-slot-name">${escapeHtml(definition.label)}</span>` +
       `<span class="gui-element-slot-file">${escapeHtml(fileLabel)}</span>` +
+      `${
+        canEditTriggerRect
+          ? `<span class="gui-element-slot-file">${escapeHtml(triggerSummary)}</span>`
+          : ""
+      }` +
       "</div>" +
       '<div class="gui-element-slot-actions">' +
       `<button type="button" class="btn" data-set-gui-slot-key="${escapeHtml(definition.key)}">Set</button>` +
       `<button type="button" class="btn" data-replace-gui-slot-key="${escapeHtml(definition.key)}"${replaceDisabled}>Replace</button>` +
+      editRectButtonMarkup +
       "</div>" +
       "</div>"
     );
@@ -13941,6 +17318,21 @@ function renderSoundEffectLibraryPanel() {
 }
 
 function renderToolbar() {
+  if (elements.gameTitleInput) {
+    elements.gameTitleInput.value = cleanName(state.gameTitle, DEFAULT_GAME_TITLE);
+    elements.gameTitleInput.title = "Used for the published EXE filename and installed Start Menu entry.";
+  }
+  if (elements.gameIconName) {
+    const hasCustomIcon = Boolean(state.gameIconDataUrl);
+    const iconFileName = hasCustomIcon ? normalizeGameIconFileName(state.gameIconFileName) : "Default icon";
+    elements.gameIconName.textContent = iconFileName;
+    elements.gameIconName.title = hasCustomIcon
+      ? `Published EXE icon: ${iconFileName}`
+      : "Published EXE will use the default Electron icon.";
+  }
+  if (elements.gameIconClearBtn) {
+    elements.gameIconClearBtn.disabled = !state.gameIconDataUrl;
+  }
   elements.previewToggleBtn.classList.toggle("active", state.previewMode);
   elements.previewToggleBtn.textContent = state.previewMode ? "Preview On" : "Preview Clicks";
   elements.canvas.classList.toggle("preview-mode", state.previewMode);
@@ -14079,9 +17471,11 @@ function renderInventoryItemList(hotspot) {
       const label = item.fileName || `Item ${index + 1}`;
       const itemId = escapeHtml(item.id);
       const isComputerInterface = Boolean(item.isComputerInterface);
+      const allowLargeView = Boolean(item.allowLargeView);
       const interfaceImageIds = Array.isArray(item.computerInterfaceImageIds) ? item.computerInterfaceImageIds : [];
       const interfaceImages = getAssignedInterfaceImagesByIds(interfaceImageIds);
       const checkedAttribute = isComputerInterface ? " checked" : "";
+      const largeViewCheckedAttribute = allowLargeView ? " checked" : "";
       const interfacePanelDisplay = isComputerInterface ? "" : ' style="display: none"';
       const assignableInterfaceImages = getAssignableInterfaceLibraryEntries(interfaceImageIds);
       const assignButtonDisabled = assignableInterfaceImages.length ? "" : " disabled";
@@ -14090,10 +17484,16 @@ function renderInventoryItemList(hotspot) {
         `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(label)}">` +
         '<div class="inventory-item-main">' +
         `<span class="inventory-item-name">${escapeHtml(label)}</span>` +
+        '<div class="inventory-item-toggle-group">' +
         '<label class="inventory-item-toggle">' +
         `<input type="checkbox" data-toggle-interface-item-id="${itemId}"${checkedAttribute}>` +
         "<span>Computer interface item</span>" +
         "</label>" +
+        '<label class="inventory-item-toggle">' +
+        `<input type="checkbox" data-toggle-large-view-item-id="${itemId}"${largeViewCheckedAttribute}>` +
+        "<span>Allow larger view</span>" +
+        "</label>" +
+        "</div>" +
         `<p class="inventory-item-meta">${interfaceImages.length} interface image(s)</p>` +
         `<div class="inventory-interface-panel"${interfacePanelDisplay}>` +
         '<div class="inventory-interface-assign-row">' +
@@ -14243,6 +17643,10 @@ function renderMetaInputs() {
   elements.levelNameInput.value = level ? level.name : "";
   elements.evidenceNameInput.value = evidence ? evidence.name : "";
   elements.levelNameInput.disabled = !level;
+  if (elements.levelDemoIncludeInput) {
+    elements.levelDemoIncludeInput.checked = Boolean(level && isLevelIncludedInDemo(level));
+    elements.levelDemoIncludeInput.disabled = !level;
+  }
   elements.evidenceNameInput.disabled = !evidence;
   elements.removeEvidenceBtn.disabled = !evidence;
   elements.replaceEvidenceBtn.disabled = !evidence;
@@ -14315,7 +17719,16 @@ function drawCanvas() {
     imageHeight: image.naturalHeight,
   };
 
-  ctx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  drawLevelPreviewImageAtRect(
+    ctx,
+    image,
+    { x: drawX, y: drawY, width: drawWidth, height: drawHeight },
+    {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+    }
+  );
   drawOverlayGrid(drawX, drawY, drawWidth, drawHeight);
   drawHotspots(evidence.hotspots);
 }
@@ -14459,6 +17872,16 @@ function drawResizeHandle(hotspot) {
 
 function getCanvasPoint(event, canvasElement = elements.canvas) {
   const rect = canvasElement.getBoundingClientRect();
+  if (IS_RUNTIME_MODE && canvasElement === elements.levelPreviewStageCanvas) {
+    const safeRectWidth = Math.max(1, Number(rect.width) || 1);
+    const safeRectHeight = Math.max(1, Number(rect.height) || 1);
+    const scaleX = (Number(canvasElement.width) || LEVEL_PREVIEW_GAME_NATIVE_WIDTH) / safeRectWidth;
+    const scaleY = (Number(canvasElement.height) || LEVEL_PREVIEW_GAME_NATIVE_HEIGHT) / safeRectHeight;
+    return {
+      x: (event.clientX - rect.left) * scaleX,
+      y: (event.clientY - rect.top) * scaleY,
+    };
+  }
   return {
     x: event.clientX - rect.left,
     y: event.clientY - rect.top,
@@ -14594,6 +18017,172 @@ function getLevelPreviewEvidence(level = getLevelPreviewLevel()) {
     return null;
   }
   return level.evidence.find((entry) => entry && entry.id === levelPreviewState.evidenceId) || null;
+}
+
+function getLevelPreviewHintImages(level = getLevelPreviewLevel()) {
+  if (!level) {
+    return [];
+  }
+  return getLevelHintImages(level).filter((entry) => Boolean(entry && entry.image));
+}
+
+function getLevelPreviewHintImageIndex(hintImages = getLevelPreviewHintImages()) {
+  const maxIndex = Math.max(0, hintImages.length - 1);
+  if (!hintImages.length) {
+    return -1;
+  }
+  const rawIndex = Math.floor(Number(levelPreviewState.hintImageIndex));
+  if (!Number.isFinite(rawIndex)) {
+    return -1;
+  }
+  return clamp(rawIndex, -1, maxIndex);
+}
+
+function getLevelPreviewActiveHintImage(level = getLevelPreviewLevel()) {
+  const hintImages = getLevelPreviewHintImages(level);
+  if (!hintImages.length) {
+    return null;
+  }
+  const hintImageIndex = getLevelPreviewHintImageIndex(hintImages);
+  if (hintImageIndex < 0) {
+    return null;
+  }
+  return hintImages[hintImageIndex] || null;
+}
+
+function openLevelPreviewHintOverlay(level = getLevelPreviewLevel()) {
+  const hintImages = getLevelPreviewHintImages(level);
+  if (!hintImages.length) {
+    return false;
+  }
+  levelPreviewState.hintImageIndex = getLevelPreviewHintImageIndex(hintImages);
+  levelPreviewState.hintOverlayOpen = true;
+  levelPreviewState.hintNextButtonPressed = false;
+  levelPreviewState.hintNextHoldActive = false;
+  levelPreviewState.hintNextHoldStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseActive = false;
+  levelPreviewState.hintNextReleaseReverseStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseStartProgress = 0;
+  levelPreviewState.suppressHintOverlayClick = false;
+  return true;
+}
+
+function closeLevelPreviewHintOverlay(options = {}) {
+  const resetIndex = options && options.resetIndex === true;
+  const didChange =
+    Boolean(levelPreviewState.hintOverlayOpen) ||
+    Boolean(levelPreviewState.hintNextButtonPressed) ||
+    Boolean(levelPreviewState.hintNextHoldActive) ||
+    Number(levelPreviewState.hintNextHoldStartedAtMs) > 0 ||
+    Boolean(levelPreviewState.hintNextReleaseReverseActive) ||
+    Number(levelPreviewState.hintNextReleaseReverseStartedAtMs) > 0 ||
+    Number(levelPreviewState.hintNextReleaseReverseStartProgress) > 0 ||
+    Boolean(levelPreviewState.suppressHintOverlayClick) ||
+    (resetIndex && Number(levelPreviewState.hintImageIndex) !== -1);
+  levelPreviewState.hintOverlayOpen = false;
+  levelPreviewState.hintNextButtonPressed = false;
+  levelPreviewState.hintNextHoldActive = false;
+  levelPreviewState.hintNextHoldStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseActive = false;
+  levelPreviewState.hintNextReleaseReverseStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseStartProgress = 0;
+  levelPreviewState.suppressHintOverlayClick = false;
+  if (resetIndex) {
+    levelPreviewState.hintImageIndex = -1;
+  }
+  return didChange;
+}
+
+function showNextLevelPreviewHintImage(level = getLevelPreviewLevel()) {
+  const hintImages = getLevelPreviewHintImages(level);
+  if (!hintImages.length) {
+    return false;
+  }
+  const currentIndex = getLevelPreviewHintImageIndex(hintImages);
+  const nextIndex = clamp(currentIndex + 1, 0, hintImages.length - 1);
+  levelPreviewState.hintImageIndex = nextIndex;
+  const didAdvance = nextIndex !== currentIndex;
+  if (didAdvance) {
+    playLevelPreviewSoundEffect("newHintReveal");
+  }
+  return didAdvance;
+}
+
+function getLevelPreviewHintNextButtonHoldProgress(nowMs = performance.now()) {
+  if (!levelPreviewState.hintNextHoldActive) {
+    return 0;
+  }
+  const startedAtMs = Number(levelPreviewState.hintNextHoldStartedAtMs);
+  if (!Number.isFinite(startedAtMs) || startedAtMs <= 0) {
+    return 0;
+  }
+  const elapsedMs = Math.max(0, Number(nowMs) - startedAtMs);
+  return clamp(elapsedMs / LEVEL_PREVIEW_HINT_NEXT_BUTTON_HOLD_DURATION_MS, 0, 1);
+}
+
+function getLevelPreviewHintNextButtonReleaseReverseProgress(nowMs = performance.now()) {
+  if (!levelPreviewState.hintNextReleaseReverseActive) {
+    return 0;
+  }
+  const startedAtMs = Number(levelPreviewState.hintNextReleaseReverseStartedAtMs);
+  const startProgress = clamp(Number(levelPreviewState.hintNextReleaseReverseStartProgress), 0, 1);
+  if (!Number.isFinite(startedAtMs) || startedAtMs <= 0 || startProgress <= 0) {
+    return 0;
+  }
+  const elapsedMs = Math.max(0, Number(nowMs) - startedAtMs);
+  return clamp(startProgress - elapsedMs / LEVEL_PREVIEW_HINT_NEXT_BUTTON_HOLD_DURATION_MS, 0, 1);
+}
+
+function stopLevelPreviewHintNextButtonReleaseReverse() {
+  const changed =
+    Boolean(levelPreviewState.hintNextReleaseReverseActive) ||
+    Number(levelPreviewState.hintNextReleaseReverseStartedAtMs) > 0 ||
+    Number(levelPreviewState.hintNextReleaseReverseStartProgress) > 0;
+  levelPreviewState.hintNextReleaseReverseActive = false;
+  levelPreviewState.hintNextReleaseReverseStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseStartProgress = 0;
+  return changed;
+}
+
+function getLevelPreviewHintNextButtonVisualProgress(nowMs = performance.now()) {
+  if (levelPreviewState.hintNextHoldActive) {
+    return getLevelPreviewHintNextButtonHoldProgress(nowMs);
+  }
+  const reverseProgress = getLevelPreviewHintNextButtonReleaseReverseProgress(nowMs);
+  if (levelPreviewState.hintNextReleaseReverseActive && reverseProgress <= 0) {
+    stopLevelPreviewHintNextButtonReleaseReverse();
+  }
+  return reverseProgress;
+}
+
+function startLevelPreviewHintNextButtonHold() {
+  const nowMs = performance.now();
+  const visualProgress = getLevelPreviewHintNextButtonVisualProgress(nowMs);
+  stopLevelPreviewHintNextButtonReleaseReverse();
+  levelPreviewState.hintNextHoldActive = true;
+  levelPreviewState.hintNextHoldStartedAtMs =
+    nowMs - clamp(visualProgress, 0, 1) * LEVEL_PREVIEW_HINT_NEXT_BUTTON_HOLD_DURATION_MS;
+}
+
+function stopLevelPreviewHintNextButtonHold() {
+  const changed = Boolean(levelPreviewState.hintNextHoldActive) || Number(levelPreviewState.hintNextHoldStartedAtMs) > 0;
+  levelPreviewState.hintNextHoldActive = false;
+  levelPreviewState.hintNextHoldStartedAtMs = 0;
+  return changed;
+}
+
+function startLevelPreviewHintNextButtonReleaseReverse(
+  startProgress = getLevelPreviewHintNextButtonVisualProgress()
+) {
+  const normalizedStartProgress = clamp(Number(startProgress), 0, 1);
+  stopLevelPreviewHintNextButtonHold();
+  if (normalizedStartProgress <= 0) {
+    return stopLevelPreviewHintNextButtonReleaseReverse();
+  }
+  levelPreviewState.hintNextReleaseReverseActive = true;
+  levelPreviewState.hintNextReleaseReverseStartedAtMs = performance.now();
+  levelPreviewState.hintNextReleaseReverseStartProgress = normalizedStartProgress;
+  return true;
 }
 
 function resetLevelPreviewDialogInventorySelection() {
@@ -14839,6 +18428,36 @@ function syncLevelPreviewStageCanvasResolution() {
   if (!elements.levelPreviewStageCanvas || !levelPreviewStageCtx) {
     return null;
   }
+  if (IS_RUNTIME_MODE) {
+    const fixedWidth = LEVEL_PREVIEW_GAME_NATIVE_WIDTH;
+    const fixedHeight = LEVEL_PREVIEW_GAME_NATIVE_HEIGHT;
+    const stageContainer = elements.levelPreviewStageCanvas.parentElement;
+    if (stageContainer) {
+      const stageRect = stageContainer.getBoundingClientRect();
+      const availableWidth = Math.max(1, Number(stageRect.width) || fixedWidth);
+      const availableHeight = Math.max(1, Number(stageRect.height) || fixedHeight);
+      const scale = Math.min(availableWidth / fixedWidth, availableHeight / fixedHeight);
+      // Snap presentation dimensions to whole pixels to avoid fractional CSS scaling blur.
+      const cssWidth = Math.max(1, Math.floor(Math.min(availableWidth, fixedWidth * scale)));
+      const cssHeight = Math.max(1, Math.floor(Math.min(availableHeight, fixedHeight * scale)));
+      const nextCssWidth = `${cssWidth}px`;
+      const nextCssHeight = `${cssHeight}px`;
+      if (elements.levelPreviewStageCanvas.style.width !== nextCssWidth) {
+        elements.levelPreviewStageCanvas.style.width = nextCssWidth;
+      }
+      if (elements.levelPreviewStageCanvas.style.height !== nextCssHeight) {
+        elements.levelPreviewStageCanvas.style.height = nextCssHeight;
+      }
+    }
+    if (elements.levelPreviewStageCanvas.width !== fixedWidth || elements.levelPreviewStageCanvas.height !== fixedHeight) {
+      elements.levelPreviewStageCanvas.width = fixedWidth;
+      elements.levelPreviewStageCanvas.height = fixedHeight;
+    }
+    levelPreviewStageCtx.setTransform(1, 0, 0, 1, 0, 0);
+    levelPreviewStageCtx.imageSmoothingEnabled = true;
+    levelPreviewStageCtx.imageSmoothingQuality = "high";
+    return { width: fixedWidth, height: fixedHeight };
+  }
   const rect = elements.levelPreviewStageCanvas.getBoundingClientRect();
   const cssWidth = Math.max(1, Math.round(rect.width || elements.levelPreviewStageCanvas.clientWidth || 960));
   const cssHeight = Math.max(1, Math.round(rect.height || elements.levelPreviewStageCanvas.clientHeight || 540));
@@ -15044,6 +18663,30 @@ function getLevelPreviewGlowTextBitmap(text, widthPx, heightPx, fontSizePx, opti
   return bitmapCanvas;
 }
 
+function getLevelPreviewEvidenceViewerLayerContext(widthPx, heightPx) {
+  const safeWidth = Math.max(1, Math.round(Number(widthPx) || 1));
+  const safeHeight = Math.max(1, Math.round(Number(heightPx) || 1));
+  const needsResize =
+    !levelPreviewEvidenceViewerLayerCanvas ||
+    !levelPreviewEvidenceViewerLayerCtx ||
+    levelPreviewEvidenceViewerLayerCanvas.width !== safeWidth ||
+    levelPreviewEvidenceViewerLayerCanvas.height !== safeHeight;
+  if (needsResize) {
+    const canvas = document.createElement("canvas");
+    canvas.width = safeWidth;
+    canvas.height = safeHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      levelPreviewEvidenceViewerLayerCanvas = null;
+      levelPreviewEvidenceViewerLayerCtx = null;
+      return null;
+    }
+    levelPreviewEvidenceViewerLayerCanvas = canvas;
+    levelPreviewEvidenceViewerLayerCtx = context;
+  }
+  return levelPreviewEvidenceViewerLayerCtx;
+}
+
 function drawLevelPreviewCanvasMessage(stageCtx, width, height, message) {
   const size = clamp(Math.round(Math.min(width, height) * 0.055), 16, 42);
   drawLevelPreviewCanvasGlowText(stageCtx, message, width / 2, height / 2, size, { align: "center", baseline: "middle" });
@@ -15067,6 +18710,9 @@ function drawLevelPreviewCanvasMessageInRect(stageCtx, rect, message) {
 function getLevelPreviewFittedGameRect(canvasWidth, canvasHeight) {
   const safeCanvasWidth = Math.max(1, Number(canvasWidth) || 1);
   const safeCanvasHeight = Math.max(1, Number(canvasHeight) || 1);
+  if (IS_RUNTIME_MODE) {
+    return { x: 0, y: 0, width: safeCanvasWidth, height: safeCanvasHeight };
+  }
   const scale = Math.min(
     safeCanvasWidth / LEVEL_PREVIEW_GAME_NATIVE_WIDTH,
     safeCanvasHeight / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT
@@ -15081,6 +18727,20 @@ function getLevelPreviewFittedGameRect(canvasWidth, canvasHeight) {
 function getLevelPreviewAnswerSheetFrameRect(gameRect, contentRect = null, fallbackRect = null) {
   if (!gameRect) {
     return fallbackRect;
+  }
+  const canonicalFrameRect = {
+    x:
+      EVIDENCE_PREVIEW_MEDIA_CANONICAL_X +
+      (EVIDENCE_PREVIEW_MEDIA_CANONICAL_WIDTH - ANSWER_SHEET_CANONICAL_BITMAP_MAX_WIDTH) / 2,
+    y:
+      EVIDENCE_PREVIEW_MEDIA_CANONICAL_Y +
+      (EVIDENCE_PREVIEW_MEDIA_CANONICAL_HEIGHT - ANSWER_SHEET_CANONICAL_BITMAP_MAX_HEIGHT) / 2,
+    width: ANSWER_SHEET_CANONICAL_BITMAP_MAX_WIDTH,
+    height: ANSWER_SHEET_CANONICAL_BITMAP_MAX_HEIGHT,
+  };
+  const mappedCanonicalFrameRect = mapLevelPreviewCanonicalRectToCanvasRect(canonicalFrameRect, gameRect);
+  if (mappedCanonicalFrameRect) {
+    return mappedCanonicalFrameRect;
   }
   const safeGameWidth = Math.max(1, Number(gameRect.width) || 1);
   const safeGameHeight = Math.max(1, Number(gameRect.height) || 1);
@@ -15312,6 +18972,34 @@ function inferLevelPreviewSectionFromBackgroundEntry(entry) {
   return null;
 }
 
+function getLevelPreviewSectionIdForBackgroundImageId(imageId) {
+  const normalizedId = String(imageId || "");
+  if (!normalizedId) {
+    return "";
+  }
+  const entry = getGuiImageById(normalizedId);
+  const inferredSectionId = inferLevelPreviewSectionFromBackgroundEntry(entry);
+  return LEVEL_PREVIEW_STAGE_SECTION_ORDER.includes(inferredSectionId) ? inferredSectionId : "";
+}
+
+function getLevelPreviewInteractiveSectionIdsFromBackgroundTargetRects(targetRects) {
+  const sectionIds = new Set();
+  if (!Array.isArray(targetRects) || !targetRects.length) {
+    return sectionIds;
+  }
+  for (const target of targetRects) {
+    if (!target || !target.data || !target.data.imageId) {
+      continue;
+    }
+    const sectionId = getLevelPreviewSectionIdForBackgroundImageId(target.data.imageId);
+    if (!sectionId) {
+      continue;
+    }
+    sectionIds.add(sectionId);
+  }
+  return sectionIds;
+}
+
 function chooseLevelPreviewDefaultBackgroundIdForSection(sectionId, entries) {
   if (!Array.isArray(entries) || !entries.length) {
     return "";
@@ -15352,42 +19040,38 @@ function buildLevelPreviewBackgroundTargetHitRects(selectedEntry, entries, drawn
   }
   const safeImageWidth = Number(imageWidth) > 0 ? Number(imageWidth) : 1;
   const safeImageHeight = Number(imageHeight) > 0 ? Number(imageHeight) : 1;
-  const scaleX = drawnImageRect.width / safeImageWidth;
-  const scaleY = drawnImageRect.height / safeImageHeight;
   const targetRects = [];
-  const selectedTriggerRect = clampInterfaceTriggerRectToImageBounds(
-    selectedEntry.triggerRect,
-    safeImageWidth,
-    safeImageHeight
-  );
-  if (selectedTriggerRect) {
+
+  const pushTargetRect = (rawTriggerRect, sourceWidth, sourceHeight, imageId) => {
+    if (!imageId) {
+      return;
+    }
+    const safeSourceWidth = Number(sourceWidth) > 0 ? Number(sourceWidth) : safeImageWidth;
+    const safeSourceHeight = Number(sourceHeight) > 0 ? Number(sourceHeight) : safeImageHeight;
+    const triggerRect = clampInterfaceTriggerRectToImageBounds(rawTriggerRect, safeSourceWidth, safeSourceHeight);
+    if (!triggerRect) {
+      return;
+    }
     targetRects.push({
       rect: {
-        x: drawnImageRect.x + selectedTriggerRect.x * scaleX,
-        y: drawnImageRect.y + selectedTriggerRect.y * scaleY,
-        width: selectedTriggerRect.width * scaleX,
-        height: selectedTriggerRect.height * scaleY,
+        x: drawnImageRect.x + (triggerRect.x / safeSourceWidth) * drawnImageRect.width,
+        y: drawnImageRect.y + (triggerRect.y / safeSourceHeight) * drawnImageRect.height,
+        width: (triggerRect.width / safeSourceWidth) * drawnImageRect.width,
+        height: (triggerRect.height / safeSourceHeight) * drawnImageRect.height,
       },
-      data: { imageId: selectedEntry.id },
+      data: { imageId },
     });
-  }
+  };
+
+  pushTargetRect(selectedEntry.triggerRect, safeImageWidth, safeImageHeight, selectedEntry.id);
   for (const targetEntry of entries) {
     if (!targetEntry || !targetEntry.id || targetEntry.id === selectedEntry.id) {
       continue;
     }
-    const triggerRect = clampInterfaceTriggerRectToImageBounds(targetEntry.triggerRect, safeImageWidth, safeImageHeight);
-    if (!triggerRect) {
-      continue;
-    }
-    targetRects.push({
-      rect: {
-        x: drawnImageRect.x + triggerRect.x * scaleX,
-        y: drawnImageRect.y + triggerRect.y * scaleY,
-        width: triggerRect.width * scaleX,
-        height: triggerRect.height * scaleY,
-      },
-      data: { imageId: targetEntry.id },
-    });
+    const targetImage = getLevelPreviewStageImage(targetEntry.image);
+    const targetImageWidth = targetImage ? targetImage.naturalWidth || targetImage.width || safeImageWidth : safeImageWidth;
+    const targetImageHeight = targetImage ? targetImage.naturalHeight || targetImage.height || safeImageHeight : safeImageHeight;
+    pushTargetRect(targetEntry.triggerRect, targetImageWidth, targetImageHeight, targetEntry.id);
   }
   return targetRects;
 }
@@ -15448,8 +19132,600 @@ function mapLevelPreviewCanonicalRectToCanvasRect(canonicalRect, referenceRect) 
   };
 }
 
+function mapLevelPreviewCanvasRectToCanonicalRect(canvasRect, referenceRect) {
+  if (!canvasRect || !referenceRect) {
+    return null;
+  }
+  const scaleX = Math.max(0.0001, (Number(referenceRect.width) || 0) / LEVEL_PREVIEW_GAME_NATIVE_WIDTH);
+  const scaleY = Math.max(0.0001, (Number(referenceRect.height) || 0) / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT);
+  return {
+    x: ((Number(canvasRect.x) || 0) - Number(referenceRect.x || 0)) / scaleX,
+    y: ((Number(canvasRect.y) || 0) - Number(referenceRect.y || 0)) / scaleY,
+    width: Math.max(0, (Number(canvasRect.width) || 0) / scaleX),
+    height: Math.max(0, (Number(canvasRect.height) || 0) / scaleY),
+  };
+}
+
+function mapLevelPreviewCanvasPointToCanonicalPoint(point, referenceRect) {
+  if (!point || !referenceRect) {
+    return null;
+  }
+  const scaleX = Math.max(0.0001, (Number(referenceRect.width) || 0) / LEVEL_PREVIEW_GAME_NATIVE_WIDTH);
+  const scaleY = Math.max(0.0001, (Number(referenceRect.height) || 0) / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT);
+  return {
+    x: ((Number(point.x) || 0) - Number(referenceRect.x || 0)) / scaleX,
+    y: ((Number(point.y) || 0) - Number(referenceRect.y || 0)) / scaleY,
+  };
+}
+
 function mapSettingsPreviewCanonicalRectToCanvasRect(canonicalRect, drawnBackgroundRect) {
   return mapLevelPreviewCanonicalRectToCanvasRect(canonicalRect, drawnBackgroundRect);
+}
+
+function drawRuntimeFrontFlowTitleScreen(stageCtx, gameRect) {
+  const titleEntry = getGuiBackgroundImageBySection(GUI_TITLE_SCREEN_SECTION_ID);
+  const titleImage = titleEntry && titleEntry.image ? getLevelPreviewStageImage(titleEntry.image) : null;
+  if (titleImage) {
+    drawLevelPreviewContainedImage(stageCtx, titleImage, gameRect, {
+      matteColor: LEVEL_PREVIEW_BOXING_COLOR,
+      pixelAlign: true,
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+    });
+  } else {
+    stageCtx.save();
+    stageCtx.fillStyle = "#000";
+    stageCtx.fillRect(gameRect.x, gameRect.y, gameRect.width, gameRect.height);
+    stageCtx.restore();
+    const hasAssignedTitleImage = Boolean(titleEntry && titleEntry.image);
+    const message = hasAssignedTitleImage ? "Loading title screen..." : "No title screen image assigned.";
+    drawLevelPreviewCanvasMessageInRect(stageCtx, gameRect, message);
+  }
+}
+
+function getRuntimeLevelSelectionBaseCardLayout(levels, gameRect, options = {}) {
+  if (!Array.isArray(levels) || !levels.length || !gameRect) {
+    return {
+      cardHeight: 0,
+      gap: 0,
+      widths: [],
+      centers: [],
+      trackWidth: 0,
+      averageStep: 0,
+    };
+  }
+  const aspectRatioByLevelId =
+    options && options.aspectRatioByLevelId && typeof options.aspectRatioByLevelId === "object"
+      ? options.aspectRatioByLevelId
+      : {};
+  const gameScale = Math.max(
+    0.0001,
+    Math.min(gameRect.width / LEVEL_PREVIEW_GAME_NATIVE_WIDTH, gameRect.height / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT)
+  );
+  const gap = Math.max(0, RUNTIME_LEVEL_SELECT_CAROUSEL_GAP_CANONICAL * gameScale);
+  const cardHeight = Math.max(1, gameRect.height * RUNTIME_LEVEL_SELECT_CARD_HEIGHT_SCALE);
+  const widths = levels.map((level) => {
+    const levelId = String(level && level.id ? level.id : "");
+    const aspectRatio = Math.max(0.05, Number(aspectRatioByLevelId[levelId]) || 1);
+    return cardHeight * aspectRatio;
+  });
+  const centers = [];
+  let cursorX = 0;
+  widths.forEach((width) => {
+    centers.push(cursorX + width / 2);
+    cursorX += width + gap;
+  });
+  const trackWidth = Math.max(0, cursorX - gap);
+  const steps = [];
+  for (let index = 1; index < centers.length; index += 1) {
+    steps.push(Math.max(1, centers[index] - centers[index - 1]));
+  }
+  const averageStep = steps.length
+    ? steps.reduce((sum, step) => sum + step, 0) / steps.length
+    : Math.max(1, gameRect.width * 0.42);
+  return {
+    cardHeight,
+    gap,
+    widths,
+    centers,
+    trackWidth,
+    averageStep,
+  };
+}
+
+function interpolateRuntimeLevelSelectionTrackCenter(centers, carouselIndex) {
+  if (!Array.isArray(centers) || !centers.length) {
+    return 0;
+  }
+  const maxIndex = centers.length - 1;
+  const clampedIndex = clamp(Number(carouselIndex) || 0, 0, maxIndex);
+  const lowerIndex = Math.floor(clampedIndex);
+  const upperIndex = Math.min(maxIndex, lowerIndex + 1);
+  const mix = clampedIndex - lowerIndex;
+  return centers[lowerIndex] + (centers[upperIndex] - centers[lowerIndex]) * mix;
+}
+
+function getRuntimeLevelSelectionCardScale(distance) {
+  const safeDistance = Math.max(0, Number(distance) || 0);
+  if (safeDistance <= 1) {
+    return RUNTIME_LEVEL_SELECT_CAROUSEL_SIDE_SCALE +
+      (1 - RUNTIME_LEVEL_SELECT_CAROUSEL_SIDE_SCALE) * (1 - safeDistance);
+  }
+  const fade = clamp(1 - (safeDistance - 1) / 1.75, 0, 1);
+  return RUNTIME_LEVEL_SELECT_CAROUSEL_MIN_SCALE +
+    (RUNTIME_LEVEL_SELECT_CAROUSEL_SIDE_SCALE - RUNTIME_LEVEL_SELECT_CAROUSEL_MIN_SCALE) * fade;
+}
+
+function isRuntimeLevelSelectionCarouselSettled(displayIndex) {
+  const currentIndex = Number(displayIndex);
+  const targetIndex = Number(runtimeFrontFlowState.levelSelectCarouselTargetIndex);
+  if (!Number.isFinite(currentIndex) || !Number.isFinite(targetIndex)) {
+    return false;
+  }
+  return Math.abs(currentIndex - targetIndex) <= RUNTIME_LEVEL_SELECT_CAROUSEL_SETTLE_EPSILON;
+}
+
+function isRuntimeLevelSelectionCardAtQualityEndpoint(entry) {
+  const scale = Number(entry && entry.scale);
+  if (!Number.isFinite(scale)) {
+    return false;
+  }
+  return (
+    Math.abs(scale - 1) <= RUNTIME_LEVEL_SELECT_CAROUSEL_QUALITY_ENDPOINT_EPSILON ||
+    Math.abs(scale - RUNTIME_LEVEL_SELECT_CAROUSEL_MIN_SCALE) <= RUNTIME_LEVEL_SELECT_CAROUSEL_QUALITY_ENDPOINT_EPSILON
+  );
+}
+
+function shouldUseRuntimeLevelSelectionCrispCardImage(entry, carouselSettled) {
+  return Boolean(carouselSettled && isRuntimeLevelSelectionCardAtQualityEndpoint(entry));
+}
+
+function getRuntimeLevelSelectionCardLayout(levels, gameRect, options = {}) {
+  if (!Array.isArray(levels) || !levels.length || !gameRect) {
+    return [];
+  }
+  const baseLayout = getRuntimeLevelSelectionBaseCardLayout(levels, gameRect, options);
+  const carouselIndex = clampRuntimeLevelSelectionCarouselIndex(
+    options && Object.prototype.hasOwnProperty.call(options, "carouselIndex")
+      ? options.carouselIndex
+      : runtimeFrontFlowState.levelSelectCarouselIndex,
+    levels
+  );
+  const focusTrackCenter = interpolateRuntimeLevelSelectionTrackCenter(baseLayout.centers, carouselIndex);
+  const viewportCenterX = gameRect.x + gameRect.width / 2;
+  const cardY = gameRect.y + (gameRect.height - baseLayout.cardHeight) / 2;
+  runtimeFrontFlowState.levelSelectCarouselStepPx = Math.max(80, Number(baseLayout.averageStep) || 540);
+
+  return levels.map((level, index) => {
+    const cardWidth = Math.max(1, Number(baseLayout.widths[index]) || baseLayout.cardHeight || 1);
+    const distance = Math.abs(index - carouselIndex);
+    const scale = getRuntimeLevelSelectionCardScale(distance);
+    const scaledWidth = Math.max(1, cardWidth * scale);
+    const scaledHeight = Math.max(1, baseLayout.cardHeight * scale);
+    const centerX = viewportCenterX + (Number(baseLayout.centers[index]) || 0) - focusTrackCenter;
+    const centerY = cardY + baseLayout.cardHeight / 2;
+    const rect = {
+      x: centerX - scaledWidth / 2,
+      y: centerY - scaledHeight / 2,
+      width: scaledWidth,
+      height: scaledHeight,
+    };
+    return {
+      level,
+      rect,
+      index,
+      distance,
+      scale,
+    };
+  });
+}
+
+function getRuntimeViewMedalsButtonCanvasRect(gameRect) {
+  if (!gameRect) {
+    return null;
+  }
+  const buttonEntry = getSettingsGuiAssetImageBySlot(GUI_VIEW_MEDALS_BUTTON_SLOT_KEY);
+  const buttonImage = buttonEntry && buttonEntry.image ? getLevelPreviewStageImage(buttonEntry.image) : null;
+  const imageWidth = buttonImage ? Math.max(1, Number(buttonImage.naturalWidth || buttonImage.width || 1)) : 0;
+  const imageHeight = buttonImage ? Math.max(1, Number(buttonImage.naturalHeight || buttonImage.height || 1)) : 0;
+  const rawWidth = imageWidth > 0 ? imageWidth : RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_FALLBACK_CANONICAL_WIDTH;
+  const rawHeight = imageHeight > 0 ? imageHeight : RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_FALLBACK_CANONICAL_HEIGHT;
+  const maxWidth = Math.max(1, LEVEL_PREVIEW_GAME_NATIVE_WIDTH - RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_CANONICAL_X * 2);
+  const maxHeight = Math.max(1, LEVEL_PREVIEW_GAME_NATIVE_HEIGHT - RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_CANONICAL_Y * 2);
+  const canonicalRect = {
+    x: RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_CANONICAL_X,
+    y: RUNTIME_LEVEL_SELECT_VIEW_MEDALS_BUTTON_CANONICAL_Y,
+    width: clamp(rawWidth, 1, maxWidth),
+    height: clamp(rawHeight, 1, maxHeight),
+  };
+  const canvasRect = mapLevelPreviewCanonicalRectToCanvasRect(canonicalRect, gameRect);
+  if (!canvasRect || canvasRect.width <= 0 || canvasRect.height <= 0) {
+    return null;
+  }
+  return {
+    image: imageWidth > 0 && imageHeight > 0 ? buttonImage : null,
+    canvasRect,
+  };
+}
+
+function getRuntimeFrontFlowGameRectFromStageCanvas() {
+  if (!elements.levelPreviewStageCanvas) {
+    return null;
+  }
+  const stageCanvas = elements.levelPreviewStageCanvas;
+  const canvasWidth = IS_RUNTIME_MODE
+    ? Number(stageCanvas.width) || Number(stageCanvas.clientWidth) || 0
+    : Number(stageCanvas.clientWidth) || 0;
+  const canvasHeight = IS_RUNTIME_MODE
+    ? Number(stageCanvas.height) || Number(stageCanvas.clientHeight) || 0
+    : Number(stageCanvas.clientHeight) || 0;
+  if (canvasWidth <= 0 || canvasHeight <= 0) {
+    return null;
+  }
+  return getLevelPreviewFittedGameRect(canvasWidth, canvasHeight);
+}
+
+function isPointOverRuntimeViewMedalsButton(point) {
+  if (!point) {
+    return false;
+  }
+  const gameRect = getRuntimeFrontFlowGameRectFromStageCanvas();
+  if (!gameRect) {
+    return false;
+  }
+  const buttonMetrics = getRuntimeViewMedalsButtonCanvasRect(gameRect);
+  if (!buttonMetrics || !buttonMetrics.canvasRect) {
+    return false;
+  }
+  return isPointInsideCanvasRect(point, buttonMetrics.canvasRect);
+}
+
+function getRuntimeMedalCabinetImage() {
+  const medalCabinetEntry = getSettingsGuiAssetImageBySlot(GUI_MEDAL_CABINET_SLOT_KEY);
+  const frameSources = getGuiImageFrameSources(medalCabinetEntry);
+  if (!frameSources.length) {
+    return null;
+  }
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  const completedLevelIds = new Set(normalizeInterfaceImageIdArray(runtimePlayerProgress.completedLevelIds));
+  let completedCount = 0;
+  runtimeLevels.forEach((level) => {
+    const levelId = String(level && level.id ? level.id : "");
+    if (levelId && completedLevelIds.has(levelId)) {
+      completedCount += 1;
+    }
+  });
+  const frameIndex = clamp(completedCount, 0, frameSources.length - 1);
+  const selectedFrameSource = String(frameSources[frameIndex] || "").trim();
+  if (!selectedFrameSource) {
+    return null;
+  }
+  return getLevelPreviewStageImage(selectedFrameSource);
+}
+
+function drawRuntimeFrontFlowMedalsOverlay(stageCtx, gameRect) {
+  if (!stageCtx || !gameRect || !isRuntimeMedalsOverlayVisible()) {
+    return;
+  }
+
+  const isClosing = Boolean(runtimeFrontFlowState.medalsOverlayClosing) && !runtimeFrontFlowState.medalsOverlayOpen;
+  const animationDurationMs = Math.max(1, Number(RUNTIME_MEDALS_OVERLAY_SLIDE_IN_DURATION_MS) || 1);
+  const startedAtMs = Number(runtimeFrontFlowState.medalsOverlayOpenedAtMs) || 0;
+  const elapsedMs = startedAtMs > 0 ? Math.max(0, performance.now() - startedAtMs) : animationDurationMs;
+  const rawProgress = clamp(elapsedMs / animationDurationMs, 0, 1);
+  if (isClosing && rawProgress >= 1) {
+    runtimeFrontFlowState.medalsOverlayClosing = false;
+    runtimeFrontFlowState.medalsOverlayOpenedAtMs = 0;
+    queueLevelPreviewStageCanvasRedraw();
+    return;
+  }
+
+  const backdropRect = {
+    x: Number(gameRect.x) || 0,
+    y: Number(gameRect.y) || 0,
+    width: Math.max(1, Number(gameRect.width) || 1),
+    height: Math.max(1, Number(gameRect.height) || 1),
+  };
+  stageCtx.save();
+  stageCtx.fillStyle = `rgba(0, 0, 0, ${RUNTIME_MEDALS_OVERLAY_BACKDROP_ALPHA})`;
+  stageCtx.fillRect(backdropRect.x, backdropRect.y, backdropRect.width, backdropRect.height);
+  stageCtx.restore();
+  addLevelPreviewStageRectHitRegion("runtime-medals-backdrop", backdropRect);
+
+  const medalCabinetImage = getRuntimeMedalCabinetImage();
+  if (!medalCabinetImage || !(medalCabinetImage.naturalWidth > 0) || !(medalCabinetImage.naturalHeight > 0)) {
+    return;
+  }
+
+  const overlayRect = mapLevelPreviewCanonicalRectToCanvasRect(RUNTIME_MEDALS_OVERLAY_CANONICAL_RECT, gameRect);
+  if (!overlayRect || overlayRect.width <= 0 || overlayRect.height <= 0) {
+    return;
+  }
+  const progress = isClosing ? 1 - rawProgress : rawProgress;
+  const slideEase = easeOutBack(progress, RUNTIME_MEDALS_OVERLAY_SLIDE_IN_OVERSHOOT);
+  const slideInset = Math.max(24, Math.round((Number(gameRect.width) || 0) * 0.04));
+  const startX = Number(gameRect.x || 0) - Number(overlayRect.width || 0) - slideInset;
+  const targetX = Number(overlayRect.x || 0);
+  const animatedOverlayRect = {
+    x: startX + (targetX - startX) * slideEase,
+    y: Number(overlayRect.y || 0),
+    width: Number(overlayRect.width || 0),
+    height: Number(overlayRect.height || 0),
+  };
+  const drawnImageRect = drawLevelPreviewContainedImage(stageCtx, medalCabinetImage, animatedOverlayRect, { fitMode: "contain" });
+  if (!drawnImageRect || drawnImageRect.width <= 0 || drawnImageRect.height <= 0) {
+    return;
+  }
+  if (isClosing || rawProgress < 1) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
+  addLevelPreviewStageRectHitRegion("runtime-medals-image", drawnImageRect);
+  const closeRect = getLevelPreviewCloseButtonRect(drawnImageRect, {
+    fallbackWidthPx: clamp(Math.round(Math.min(drawnImageRect.width, drawnImageRect.height) * 0.06), 24, 54),
+    fallbackHeightPx: clamp(Math.round(Math.min(drawnImageRect.width, drawnImageRect.height) * 0.06), 24, 54),
+  });
+  if (closeRect && closeRect.width > 0 && closeRect.height > 0) {
+    drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
+    addLevelPreviewStageRectHitRegion("runtime-medals-close", closeRect);
+  }
+}
+
+function drawRuntimeFrontFlowLevelSelectScreen(stageCtx, gameRect) {
+  stageCtx.save();
+  stageCtx.fillStyle = "#000";
+  stageCtx.fillRect(gameRect.x, gameRect.y, gameRect.width, gameRect.height);
+  stageCtx.restore();
+
+  const runtimeLevels = getRuntimeFrontFlowLevels();
+  if (!runtimeLevels.length) {
+    drawLevelPreviewCanvasMessageInRect(stageCtx, gameRect, "No levels available in this build.");
+    return;
+  }
+
+  const imageByLevelId = {};
+  const aspectRatioByLevelId = {};
+  runtimeLevels.forEach((level) => {
+    const levelId = String(level && level.id ? level.id : "");
+    if (!levelId) {
+      return;
+    }
+    const imageSource = getRuntimeLevelSelectionPreviewSource(level);
+    const cardImage = imageSource ? getLevelPreviewStageImage(imageSource) : null;
+    imageByLevelId[levelId] = cardImage || null;
+    if (cardImage && cardImage.naturalWidth > 0 && cardImage.naturalHeight > 0) {
+      aspectRatioByLevelId[levelId] = cardImage.naturalWidth / cardImage.naturalHeight;
+    }
+  });
+  const carouselIndex = getRuntimeLevelSelectionCarouselDisplayIndex(runtimeLevels);
+  const carouselSettled = isRuntimeLevelSelectionCarouselSettled(carouselIndex);
+  const focusedIndex = getRuntimeLevelSelectionCarouselFocusedIndex(runtimeLevels);
+  const layoutCards = getRuntimeLevelSelectionCardLayout(runtimeLevels, gameRect, {
+    aspectRatioByLevelId,
+    carouselIndex,
+  });
+  const completedLevelIdSet = new Set(normalizeInterfaceImageIdArray(runtimePlayerProgress.completedLevelIds));
+  const orderedCards = layoutCards.slice().sort((left, right) => {
+    const leftDistance = Number(left && left.distance) || 0;
+    const rightDistance = Number(right && right.distance) || 0;
+    return rightDistance - leftDistance;
+  });
+  stageCtx.save();
+  stageCtx.beginPath();
+  stageCtx.rect(gameRect.x, gameRect.y, gameRect.width, gameRect.height);
+  stageCtx.clip();
+  orderedCards.forEach((entry) => {
+    if (!entry || !entry.level || !entry.rect) {
+      return;
+    }
+    const levelId = String(entry.level.id || "");
+    const isUnlocked = isRuntimeLevelUnlocked(levelId);
+    const isHovered = isUnlocked && levelId && runtimeFrontFlowState.hoveredLevelId === levelId;
+    const isCompleted = completedLevelIdSet.has(levelId);
+    const isFocused = Number(entry.index) === focusedIndex;
+    const focusAmount = clamp(1 - Math.abs(Number(entry.distance) || 0) / 2.4, 0, 1);
+    const cardAlpha = isUnlocked ? 0.58 + 0.42 * focusAmount : 0.34 + 0.14 * focusAmount;
+    const rect = getPixelAlignedCanvasRect(entry.rect) || entry.rect;
+    if (
+      rect.x + rect.width < gameRect.x ||
+      rect.x > gameRect.x + gameRect.width ||
+      rect.y + rect.height < gameRect.y ||
+      rect.y > gameRect.y + gameRect.height
+    ) {
+      return;
+    }
+    const cardImage = imageByLevelId[levelId] || null;
+    const useCrispCardImage = shouldUseRuntimeLevelSelectionCrispCardImage(entry, carouselSettled);
+
+    stageCtx.save();
+    stageCtx.globalAlpha = cardAlpha;
+    stageCtx.fillStyle = "#000";
+    stageCtx.fillRect(rect.x, rect.y, rect.width, rect.height);
+    if (cardImage) {
+      if (isUnlocked) {
+        // Draw uncropped and full-height for level selection cards.
+        drawLevelPreviewImageAtRect(stageCtx, cardImage, rect, {
+          highQualityResample: useCrispCardImage,
+          colorTune: false,
+          sharpen: useCrispCardImage,
+        });
+      } else {
+        stageCtx.save();
+        stageCtx.filter = "grayscale(1) saturate(0) brightness(0.52)";
+        drawLevelPreviewImageAtRect(stageCtx, cardImage, rect, {
+          highQualityResample: useCrispCardImage,
+          colorTune: false,
+          sharpen: useCrispCardImage,
+        });
+        stageCtx.restore();
+      }
+    } else {
+      stageCtx.fillStyle = "rgba(18, 27, 34, 0.9)";
+      stageCtx.fillRect(rect.x, rect.y, rect.width, rect.height);
+    }
+    if (!isUnlocked) {
+      stageCtx.fillStyle = "rgba(8, 12, 16, 0.58)";
+      stageCtx.fillRect(rect.x, rect.y, rect.width, rect.height);
+    }
+    stageCtx.strokeStyle = !isUnlocked
+      ? "rgba(173, 184, 193, 0.38)"
+      : isHovered
+        ? "rgba(133, 255, 221, 0.98)"
+        : isFocused
+          ? "rgba(239, 248, 255, 0.9)"
+          : isCompleted
+          ? "rgba(255, 223, 138, 0.9)"
+          : "rgba(239, 248, 255, 0.55)";
+    stageCtx.lineWidth = isHovered ? 4 : isFocused ? 3 : 2;
+    stageCtx.strokeRect(
+      rect.x + stageCtx.lineWidth / 2,
+      rect.y + stageCtx.lineWidth / 2,
+      Math.max(1, rect.width - stageCtx.lineWidth),
+      Math.max(1, rect.height - stageCtx.lineWidth)
+    );
+    stageCtx.restore();
+
+    if (isUnlocked) {
+      addLevelPreviewStageRectHitRegion("runtime-level-select-card", rect, { levelId, index: entry.index });
+    }
+  });
+  stageCtx.restore();
+
+  const viewMedalsButton = getRuntimeViewMedalsButtonCanvasRect(gameRect);
+  if (viewMedalsButton && viewMedalsButton.canvasRect) {
+    const rect = viewMedalsButton.canvasRect;
+    stageCtx.save();
+    if (viewMedalsButton.image) {
+      drawLevelPreviewImageAtRect(stageCtx, viewMedalsButton.image, rect, {
+        highQualityResample: true,
+        colorTune: false,
+        sharpen: true,
+      });
+    } else {
+      stageCtx.fillStyle = "rgba(8, 12, 16, 0.58)";
+      stageCtx.fillRect(rect.x, rect.y, rect.width, rect.height);
+    }
+    stageCtx.restore();
+    addLevelPreviewStageRectHitRegion("runtime-level-select-view-medals-button", rect);
+  }
+
+  drawRuntimeFrontFlowMedalsOverlay(stageCtx, gameRect);
+}
+
+function renderRuntimeFrontFlowScreen() {
+  if (!elements.levelPreviewStageCanvas || !levelPreviewStageCtx) {
+    return;
+  }
+  elements.levelPreviewStageCanvas.classList.remove("hidden");
+  const resolution = syncLevelPreviewStageCanvasResolution();
+  if (!resolution) {
+    return;
+  }
+  const { width, height } = resolution;
+  clearLevelPreviewStageHitRegions();
+  levelPreviewStageCtx.filter = "none";
+  levelPreviewStageCtx.globalAlpha = 1;
+  levelPreviewStageCtx.globalCompositeOperation = "source-over";
+  levelPreviewStageCtx.shadowColor = "rgba(0, 0, 0, 0)";
+  levelPreviewStageCtx.shadowBlur = 0;
+  levelPreviewStageCtx.clearRect(0, 0, width, height);
+  const gameRect = getLevelPreviewFittedGameRect(width, height);
+  levelPreviewStageCtx.fillStyle = LEVEL_PREVIEW_BOXING_COLOR;
+  levelPreviewStageCtx.fillRect(0, 0, width, height);
+  if (runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_TITLE) {
+    drawRuntimeFrontFlowTitleScreen(levelPreviewStageCtx, gameRect);
+  } else {
+    drawRuntimeFrontFlowLevelSelectScreen(levelPreviewStageCtx, gameRect);
+  }
+  drawLevelPreviewQuitWindowOverlay(levelPreviewStageCtx, gameRect);
+  drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
+}
+
+function handleRuntimeFrontFlowClick(point) {
+  if (!isRuntimeFrontFlowActive()) {
+    return false;
+  }
+  const hit = findLevelPreviewStageHitRegion(point);
+  if (runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_TITLE) {
+    return true;
+  }
+  if (runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT) {
+    if (isRuntimeMedalsOverlayVisible()) {
+      if (!runtimeFrontFlowState.medalsOverlayClosing && isPointOverRuntimeViewMedalsButton(point)) {
+        closeRuntimeMedalsOverlay();
+        return true;
+      }
+      if (
+        !runtimeFrontFlowState.medalsOverlayClosing &&
+        (!hit || hit.type === "runtime-medals-backdrop" || hit.type === "runtime-medals-close")
+      ) {
+        closeRuntimeMedalsOverlay();
+      }
+      return true;
+    }
+    if (hit && hit.type === "runtime-level-select-view-medals-button") {
+      openRuntimeMedalsOverlay({ restartAnimation: true });
+      return true;
+    }
+    if (hit && hit.type === "runtime-level-select-card" && hit.data && hit.data.levelId) {
+      const selectedLevelId = String(hit.data.levelId || "");
+      if (isRuntimeLevelUnlocked(selectedLevelId)) {
+        const runtimeLevels = getRuntimeFrontFlowLevels();
+        const clickedIndexRaw = Number(hit.data.index);
+        const clickedIndex = Number.isFinite(clickedIndexRaw)
+          ? Math.round(clampRuntimeLevelSelectionCarouselIndex(clickedIndexRaw, runtimeLevels))
+          : runtimeLevels.findIndex((level) => String(level && level.id ? level.id : "") === selectedLevelId);
+        const focusedIndex = getRuntimeLevelSelectionCarouselFocusedIndex(runtimeLevels);
+        const carouselSettled = isRuntimeLevelSelectionCarouselSettled(
+          Number(runtimeFrontFlowState.levelSelectCarouselIndex) || 0
+        );
+        if (clickedIndex !== focusedIndex || !carouselSettled) {
+          setRuntimeLevelSelectionCarouselTargetIndex(clickedIndex);
+        } else {
+          startRuntimeGameplayFromLevel(selectedLevelId);
+        }
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function handleRuntimeFrontFlowPointerMove(point, cursorOverlayMoved) {
+  if (!isRuntimeFrontFlowActive()) {
+    return false;
+  }
+  const hit = findLevelPreviewStageHitRegion(point);
+  let hoveredLevelId = "";
+  let hoveredViewMedalsButton = false;
+  let hoveredMedalsOverlayDismiss = false;
+  if (runtimeFrontFlowState.phase === RUNTIME_FRONT_FLOW_PHASE_LEVEL_SELECT) {
+    hoveredViewMedalsButton =
+      !runtimeFrontFlowState.medalsOverlayClosing && isPointOverRuntimeViewMedalsButton(point);
+    if (isRuntimeMedalsOverlayVisible() && !runtimeFrontFlowState.medalsOverlayClosing) {
+      hoveredMedalsOverlayDismiss = Boolean(hit && hit.type === "runtime-medals-close");
+    } else {
+      hoveredLevelId =
+        hit && hit.type === "runtime-level-select-card" && hit.data && hit.data.levelId
+          ? String(hit.data.levelId || "")
+          : "";
+    }
+  }
+
+  const hoverChanged =
+    runtimeFrontFlowState.hoveredLevelId !== hoveredLevelId ||
+    runtimeFrontFlowState.hoveredViewMedalsButton !== hoveredViewMedalsButton;
+  runtimeFrontFlowState.hoveredLevelId = hoveredLevelId;
+  runtimeFrontFlowState.hoveredViewMedalsButton = hoveredViewMedalsButton;
+  setLevelPreviewStageCursor(
+    Boolean(hoveredLevelId) || hoveredViewMedalsButton || hoveredMedalsOverlayDismiss
+      ? "pointer"
+      : "default"
+  );
+  if (hoverChanged || (cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay())) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
+  return true;
 }
 
 function getLevelPreviewSettingsSliderValue() {
@@ -15542,7 +19818,9 @@ function resetLevelPreviewSettingsSliderState() {
   levelPreviewSettingsSliderState.suppressClickUntil = 0;
   levelPreviewSettingsSliderState.lastSoundPreviewAt = 0;
   levelPreviewSettingsSliderState.renderMetrics = null;
-  levelPreviewSettingsCheckboxState.checked = true;
+  if (!IS_RUNTIME_MODE) {
+    levelPreviewSettingsCheckboxState.checked = true;
+  }
   levelPreviewSettingsCheckboxState.renderRect = null;
 }
 
@@ -15556,55 +19834,77 @@ function drawLevelPreviewSettingsGuiAssets(stageCtx, backgroundRender) {
   const fillImage = fillEntry && fillEntry.image ? getLevelPreviewStageImage(fillEntry.image) : null;
   const fillNaturalWidth = fillImage ? Math.max(1, fillImage.naturalWidth || fillImage.width || 1) : 0;
   const fillNaturalHeight = fillImage ? Math.max(1, fillImage.naturalHeight || fillImage.height || 1) : 0;
+  const trackCanonicalWidth = Math.max(
+    1,
+    fillNaturalWidth > 0 ? fillNaturalWidth : SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_WIDTH
+  );
+  const trackCanonicalHeight = Math.max(
+    1,
+    fillNaturalHeight > 0 ? fillNaturalHeight : SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_HEIGHT
+  );
   const fullTrackCanonicalRect = {
     x: SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_X,
     y: SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_Y,
-    width: fillNaturalWidth,
-    height: fillNaturalHeight,
+    width: trackCanonicalWidth,
+    height: trackCanonicalHeight,
   };
   const sliderValue = getLevelPreviewSettingsSliderValue();
   const visibleTrackCanonicalRect = {
     x: fullTrackCanonicalRect.x,
     y: fullTrackCanonicalRect.y,
-    width: fillNaturalWidth * sliderValue,
-    height: fillNaturalHeight,
+    width: trackCanonicalWidth * sliderValue,
+    height: trackCanonicalHeight,
   };
+  const trackCanvasRect = mapSettingsPreviewCanonicalRectToCanvasRect(fullTrackCanonicalRect, backgroundRender.drawnImageRect);
   if (fillImage && fillNaturalWidth > 0 && fillNaturalHeight > 0) {
     const fillCanvasRect = mapSettingsPreviewCanonicalRectToCanvasRect(
       visibleTrackCanonicalRect,
       backgroundRender.drawnImageRect
     );
-    if (fillCanvasRect && fillCanvasRect.width > 0 && fillCanvasRect.height > 0 && sliderValue > 0) {
-      stageCtx.drawImage(
-        fillImage,
-        0,
-        0,
-        fillNaturalWidth * sliderValue,
-        fillNaturalHeight,
-        fillCanvasRect.x,
-        fillCanvasRect.y,
-        fillCanvasRect.width,
-        fillCanvasRect.height
-      );
+    if (
+      fillCanvasRect &&
+      fillCanvasRect.width > 0 &&
+      fillCanvasRect.height > 0 &&
+      trackCanvasRect &&
+      trackCanvasRect.width > 0 &&
+      trackCanvasRect.height > 0 &&
+      sliderValue > 0
+    ) {
+      stageCtx.save();
+      stageCtx.beginPath();
+      stageCtx.rect(fillCanvasRect.x, fillCanvasRect.y, fillCanvasRect.width, fillCanvasRect.height);
+      stageCtx.clip();
+      drawLevelPreviewImageAtRect(stageCtx, fillImage, trackCanvasRect, {
+        highQualityResample: true,
+        colorTune: false,
+        sharpen: true,
+        pixelAlign: true,
+      });
+      stageCtx.restore();
     }
   }
 
   const handleEntry = getSettingsGuiAssetImageBySlot("sliderHandle");
   const handleImage = handleEntry && handleEntry.image ? getLevelPreviewStageImage(handleEntry.image) : null;
-  if (!handleImage) {
-    levelPreviewSettingsSliderState.renderMetrics = null;
-    return;
-  }
-  const handleNaturalWidth = Math.max(1, handleImage.naturalWidth || handleImage.width || 1);
-  const handleNaturalHeight = Math.max(1, handleImage.naturalHeight || handleImage.height || 1);
-  const handleCenterCanonicalX = SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_X + fillNaturalWidth * sliderValue;
+  const handleNaturalWidth = Math.max(
+    1,
+    handleImage
+      ? Math.max(1, handleImage.naturalWidth || handleImage.width || 1)
+      : SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_WIDTH
+  );
+  const handleNaturalHeight = Math.max(
+    1,
+    handleImage
+      ? Math.max(1, handleImage.naturalHeight || handleImage.height || 1)
+      : SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_HEIGHT
+  );
+  const handleCenterCanonicalX = SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_X + trackCanonicalWidth * sliderValue;
   const handleCanonicalRect = {
     x: handleCenterCanonicalX - handleNaturalWidth / 2,
-    y: SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_Y + (fillNaturalHeight - handleNaturalHeight) / 2,
+    y: SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_Y + (trackCanonicalHeight - handleNaturalHeight) / 2,
     width: handleNaturalWidth,
     height: handleNaturalHeight,
   };
-  const trackCanvasRect = mapSettingsPreviewCanonicalRectToCanvasRect(fullTrackCanonicalRect, backgroundRender.drawnImageRect);
   const handleCanvasRect = mapSettingsPreviewCanonicalRectToCanvasRect(handleCanonicalRect, backgroundRender.drawnImageRect);
   if (
     !trackCanvasRect ||
@@ -15631,25 +19931,64 @@ function drawLevelPreviewSettingsGuiAssets(stageCtx, backgroundRender) {
   };
   addLevelPreviewStageRectHitRegion("settings-slider-track", sliderHitRect);
   addLevelPreviewStageRectHitRegion("settings-slider-handle", handleCanvasRect);
-  stageCtx.drawImage(
-    handleImage,
-    handleCanvasRect.x,
-    handleCanvasRect.y,
-    handleCanvasRect.width,
-    handleCanvasRect.height
+  if (handleImage) {
+    drawLevelPreviewImageAtRect(stageCtx, handleImage, handleCanvasRect, {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+      pixelAlign: true,
+    });
+  } else {
+    stageCtx.save();
+    stageCtx.fillStyle = "rgba(239, 245, 252, 0.95)";
+    stageCtx.strokeStyle = "rgba(22, 32, 41, 0.8)";
+    stageCtx.lineWidth = Math.max(1, Math.min(handleCanvasRect.width, handleCanvasRect.height) * 0.08);
+    stageCtx.beginPath();
+    stageCtx.ellipse(
+      handleCanvasRect.x + handleCanvasRect.width / 2,
+      handleCanvasRect.y + handleCanvasRect.height / 2,
+      handleCanvasRect.width / 2,
+      handleCanvasRect.height / 2,
+      0,
+      0,
+      Math.PI * 2
+    );
+    stageCtx.fill();
+    stageCtx.stroke();
+    stageCtx.restore();
+  }
+
+  const exitToDesktopCanonicalRect = {
+    x: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_X,
+    y: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_Y,
+    width: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_WIDTH,
+    height: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_HEIGHT,
+  };
+  const exitToDesktopCanvasRect = mapSettingsPreviewCanonicalRectToCanvasRect(
+    exitToDesktopCanonicalRect,
+    backgroundRender.drawnImageRect
   );
+  if (exitToDesktopCanvasRect && exitToDesktopCanvasRect.width > 0 && exitToDesktopCanvasRect.height > 0) {
+    addLevelPreviewStageRectHitRegion("settings-exit-to-desktop", exitToDesktopCanvasRect);
+  }
 
   const checkmarkEntry = getSettingsGuiAssetImageBySlot("checkmark");
   const checkmarkImage = checkmarkEntry && checkmarkEntry.image ? getLevelPreviewStageImage(checkmarkEntry.image) : null;
-  if (!checkmarkImage) {
-    levelPreviewSettingsCheckboxState.renderRect = null;
-    return;
-  }
   const checkmarkCanonicalRect = {
     x: SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_CANONICAL_X,
     y: SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_CANONICAL_Y,
-    width: Math.max(1, checkmarkImage.naturalWidth || checkmarkImage.width || 1),
-    height: Math.max(1, checkmarkImage.naturalHeight || checkmarkImage.height || 1),
+    width: Math.max(
+      1,
+      checkmarkImage
+        ? Math.max(1, checkmarkImage.naturalWidth || checkmarkImage.width || 1)
+        : SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_FALLBACK_CANONICAL_WIDTH
+    ),
+    height: Math.max(
+      1,
+      checkmarkImage
+        ? Math.max(1, checkmarkImage.naturalHeight || checkmarkImage.height || 1)
+        : SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_FALLBACK_CANONICAL_HEIGHT
+    ),
   };
   const checkmarkCanvasRect = mapSettingsPreviewCanonicalRectToCanvasRect(
     checkmarkCanonicalRect,
@@ -15662,13 +20001,35 @@ function drawLevelPreviewSettingsGuiAssets(stageCtx, backgroundRender) {
   levelPreviewSettingsCheckboxState.renderRect = checkmarkCanvasRect;
   addLevelPreviewStageRectHitRegion("settings-fullscreen-checkbox", checkmarkCanvasRect);
   if (levelPreviewSettingsCheckboxState.checked) {
-    stageCtx.drawImage(
-      checkmarkImage,
-      checkmarkCanvasRect.x,
-      checkmarkCanvasRect.y,
-      checkmarkCanvasRect.width,
-      checkmarkCanvasRect.height
-    );
+    if (checkmarkImage) {
+      drawLevelPreviewImageAtRect(stageCtx, checkmarkImage, checkmarkCanvasRect, {
+        highQualityResample: true,
+        colorTune: false,
+        sharpen: true,
+        pixelAlign: true,
+      });
+    } else {
+      stageCtx.save();
+      stageCtx.strokeStyle = "#f5fbff";
+      stageCtx.lineWidth = Math.max(1.5, Math.min(checkmarkCanvasRect.width, checkmarkCanvasRect.height) * 0.16);
+      stageCtx.lineCap = "round";
+      stageCtx.lineJoin = "round";
+      stageCtx.beginPath();
+      stageCtx.moveTo(
+        checkmarkCanvasRect.x + checkmarkCanvasRect.width * 0.2,
+        checkmarkCanvasRect.y + checkmarkCanvasRect.height * 0.56
+      );
+      stageCtx.lineTo(
+        checkmarkCanvasRect.x + checkmarkCanvasRect.width * 0.42,
+        checkmarkCanvasRect.y + checkmarkCanvasRect.height * 0.78
+      );
+      stageCtx.lineTo(
+        checkmarkCanvasRect.x + checkmarkCanvasRect.width * 0.8,
+        checkmarkCanvasRect.y + checkmarkCanvasRect.height * 0.24
+      );
+      stageCtx.stroke();
+      stageCtx.restore();
+    }
   }
 }
 
@@ -15680,6 +20041,727 @@ function drawLevelPreviewStageSections(stageCtx, layout, options = {}) {
   if (!interactive) {
     return;
   }
+  const activeSection =
+    typeof options.activeSection === "string" && options.activeSection.trim()
+      ? options.activeSection.trim()
+      : String(levelPreviewState.activeSection || "");
+  const sectionsWithCustomTargetRects = getLevelPreviewInteractiveSectionIdsFromBackgroundTargetRects(
+    options.backgroundTargetRects
+  );
+  const sections = Array.isArray(layout.sections) ? layout.sections : [];
+  sections.forEach((section) => {
+    if (!section || !section.rect) {
+      return;
+    }
+    const sectionId = String(section.sectionId || "");
+    if (!sectionId || sectionId === activeSection) {
+      return;
+    }
+    if (sectionsWithCustomTargetRects.has(sectionId)) {
+      return;
+    }
+    addLevelPreviewStageRectHitRegion("section-tab", section.rect, { sectionId });
+  });
+}
+
+function getLevelPreviewHintsButtonFrameEntries() {
+  return {
+    idleEntry: getSettingsGuiAssetImageBySlot("hintsButtonIdle"),
+    pressedEntry: getSettingsGuiAssetImageBySlot("hintsButtonPressed"),
+  };
+}
+
+function getLevelPreviewHintsButtonRect(layout, options = {}) {
+  if (!layout) {
+    return null;
+  }
+  const canonicalWidthOverride = Number(options && options.canonicalWidth);
+  const canonicalHeightOverride = Number(options && options.canonicalHeight);
+  const canonicalWidth = Math.max(
+    1,
+    Number.isFinite(canonicalWidthOverride) ? canonicalWidthOverride : LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_WIDTH
+  );
+  const canonicalHeight = Math.max(
+    1,
+    Number.isFinite(canonicalHeightOverride) ? canonicalHeightOverride : LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_HEIGHT
+  );
+  const railRect = layout.railRect && typeof layout.railRect === "object" ? layout.railRect : null;
+  const gameRect = {
+    x: Number(railRect && railRect.x ? railRect.x : 0),
+    y: Number(railRect && railRect.y ? railRect.y : 0),
+    width: Math.max(1, Number(layout.width || (railRect && railRect.width) || 1)),
+    height: Math.max(1, Number(layout.height || (railRect && railRect.height) || 1)),
+  };
+  const canonicalRect = {
+    x: LEVEL_PREVIEW_GAME_NATIVE_WIDTH - canonicalWidth - LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_INSET_X,
+    y: LEVEL_PREVIEW_GAME_NATIVE_HEIGHT - canonicalHeight - LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_INSET_Y,
+    width: canonicalWidth,
+    height: canonicalHeight,
+  };
+  const mappedRect = mapLevelPreviewCanonicalRectToCanvasRect(canonicalRect, gameRect);
+  if (mappedRect && mappedRect.width > 0 && mappedRect.height > 0) {
+    return mappedRect;
+  }
+  const scale = Math.max(
+    0.0001,
+    Math.min(gameRect.width / LEVEL_PREVIEW_GAME_NATIVE_WIDTH, gameRect.height / LEVEL_PREVIEW_GAME_NATIVE_HEIGHT)
+  );
+  const width = Math.max(1, Math.round(canonicalWidth * scale));
+  const height = Math.max(1, Math.round(canonicalHeight * scale));
+  const insetX = Math.max(1, Math.round(LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_INSET_X * scale));
+  const insetY = Math.max(1, Math.round(LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_INSET_Y * scale));
+  return {
+    x: clamp(gameRect.x + gameRect.width - width - insetX, gameRect.x, gameRect.x + gameRect.width - width),
+    y: clamp(gameRect.y + gameRect.height - height - insetY, gameRect.y, gameRect.y + gameRect.height - height),
+    width,
+    height,
+  };
+}
+
+function getLevelPreviewHintsButtonBitmapImage(options = {}) {
+  const { idleEntry, pressedEntry } = getLevelPreviewHintsButtonFrameEntries();
+  const preferPressed = Boolean(options && options.preferPressed);
+  const preferredEntry = preferPressed ? pressedEntry : idleEntry;
+  const fallbackEntry = preferPressed ? idleEntry : pressedEntry;
+  const candidateSources = [
+    ...getGuiImageFrameSourcesByProgressPreference(preferredEntry, 0),
+    ...getGuiImageFrameSourcesByProgressPreference(fallbackEntry, 0),
+  ];
+  const seenSources = new Set();
+  for (const source of candidateSources) {
+    const normalizedSource = String(source || "").trim();
+    if (!normalizedSource || seenSources.has(normalizedSource)) {
+      continue;
+    }
+    seenSources.add(normalizedSource);
+    const bitmapImage = getOrLoadAnswerSheetImageSource(normalizedSource);
+    if (!bitmapImage) {
+      getOrLoadAnswerSheetImageSource(normalizedSource, queueLevelPreviewStageCanvasRedraw);
+    }
+    if (bitmapImage && bitmapImage.naturalWidth > 0 && bitmapImage.naturalHeight > 0) {
+      return bitmapImage;
+    }
+  }
+  return null;
+}
+
+function drawLevelPreviewHintsButton(stageCtx, layout, options = {}) {
+  if (!stageCtx || !layout) {
+    return;
+  }
+  const level = options && Object.prototype.hasOwnProperty.call(options, "level")
+    ? options.level
+    : getLevelPreviewLevel();
+  const hintImages = getLevelPreviewHintImages(level);
+  if (!hintImages.length) {
+    levelPreviewState.hintsButtonPressed = false;
+    return;
+  }
+  const activeSection =
+    typeof options.activeSection === "string" && options.activeSection.trim()
+      ? options.activeSection.trim()
+      : String(levelPreviewState.activeSection || "");
+  if (activeSection !== "evidence" && activeSection !== "answers") {
+    return;
+  }
+  const hintsBitmap = getLevelPreviewHintsButtonBitmapImage({
+    preferPressed: Boolean(levelPreviewState.hintOverlayOpen || levelPreviewState.hintsButtonPressed),
+  });
+  const hintsRect = getLevelPreviewHintsButtonRect(layout, {
+    canonicalWidth: hintsBitmap ? hintsBitmap.naturalWidth : LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_WIDTH,
+    canonicalHeight: hintsBitmap ? hintsBitmap.naturalHeight : LEVEL_PREVIEW_HINTS_BUTTON_CANONICAL_HEIGHT,
+  });
+  if (!hintsRect || hintsRect.width <= 0 || hintsRect.height <= 0) {
+    return;
+  }
+  addLevelPreviewStageRectHitRegion("hints-button", hintsRect);
+  if (hintsBitmap) {
+    drawLevelPreviewImageAtRect(stageCtx, hintsBitmap, hintsRect, {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+      pixelAlign: true,
+    });
+    return;
+  }
+  stageCtx.save();
+  stageCtx.fillStyle = "rgba(12, 16, 20, 0.9)";
+  stageCtx.strokeStyle = "rgba(223, 232, 238, 0.94)";
+  stageCtx.lineWidth = 1.6;
+  stageCtx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  stageCtx.shadowBlur = 6;
+  stageCtx.shadowOffsetX = 0;
+  stageCtx.shadowOffsetY = 1;
+  stageCtx.fillRect(hintsRect.x, hintsRect.y, hintsRect.width, hintsRect.height);
+  stageCtx.strokeRect(hintsRect.x, hintsRect.y, hintsRect.width, hintsRect.height);
+  stageCtx.shadowColor = "rgba(0, 0, 0, 0)";
+  stageCtx.shadowBlur = 0;
+  stageCtx.shadowOffsetX = 0;
+  stageCtx.shadowOffsetY = 0;
+  stageCtx.font = `${Math.max(14, Math.round(hintsRect.height * 0.18))}px VT323`;
+  stageCtx.textAlign = "center";
+  stageCtx.textBaseline = "middle";
+  stageCtx.fillStyle = "#f4fbff";
+  stageCtx.fillText("Hints", hintsRect.x + hintsRect.width / 2, hintsRect.y + hintsRect.height / 2 + 0.5);
+  stageCtx.restore();
+}
+
+function getLevelPreviewNewHintButtonBitmapImage(options = {}) {
+  const idleEntry = getSettingsGuiAssetImageBySlot("checkAnswersFillIdleFrames");
+  const pressedEntry = getSettingsGuiAssetImageBySlot("checkAnswersFillPressedFrames");
+  const preferPressed = Boolean(options && options.preferPressed);
+  const progress = clamp(Number(options && options.progress) || 0, 0, 1);
+  const preferredEntry = preferPressed ? pressedEntry : idleEntry;
+  const fallbackEntry = preferPressed ? idleEntry : pressedEntry;
+  const preferredProgressSource = getGuiImageFrameSourceAtProgress(preferredEntry, progress);
+  const fallbackProgressSource = getGuiImageFrameSourceAtProgress(fallbackEntry, progress);
+  const candidateSources = [
+    preferredProgressSource,
+    ...getGuiImageFrameSourcesByProgressPreference(preferredEntry, progress),
+    fallbackProgressSource,
+    ...getGuiImageFrameSourcesByProgressPreference(fallbackEntry, progress),
+  ];
+  const seenSources = new Set();
+  for (const source of candidateSources) {
+    const normalizedSource = String(source || "").trim();
+    if (!normalizedSource || seenSources.has(normalizedSource)) {
+      continue;
+    }
+    seenSources.add(normalizedSource);
+    const bitmapImage = getOrLoadAnswerSheetImageSource(normalizedSource);
+    if (!bitmapImage) {
+      getOrLoadAnswerSheetImageSource(normalizedSource, queueLevelPreviewStageCanvasRedraw);
+    }
+    if (bitmapImage && bitmapImage.naturalWidth > 0 && bitmapImage.naturalHeight > 0) {
+      return bitmapImage;
+    }
+  }
+  return null;
+}
+
+function drawLevelPreviewHintOverlay(stageCtx, layout, level = getLevelPreviewLevel()) {
+  if (!stageCtx || !layout || !levelPreviewState.hintOverlayOpen) {
+    return;
+  }
+  let hintImages = getLevelPreviewHintImages(level);
+  if (!hintImages.length) {
+    closeLevelPreviewHintOverlay({ resetIndex: true });
+    return;
+  }
+  let hintImageIndex = getLevelPreviewHintImageIndex(hintImages);
+  levelPreviewState.hintImageIndex = hintImageIndex;
+  let hasUnlockedHint = hintImageIndex >= 0;
+  let activeHintImage = hasUnlockedHint ? hintImages[hintImageIndex] || null : null;
+  if (hasUnlockedHint && (!activeHintImage || !activeHintImage.image)) {
+    closeLevelPreviewHintOverlay({ resetIndex: true });
+    return;
+  }
+
+  const railRect = layout.railRect && typeof layout.railRect === "object" ? layout.railRect : null;
+  const gameRect = {
+    x: Number(railRect && railRect.x ? railRect.x : 0),
+    y: Number(railRect && railRect.y ? railRect.y : 0),
+    width: Math.max(1, Number(layout.width || (railRect && railRect.width) || 1)),
+    height: Math.max(1, Number(layout.height || (railRect && railRect.height) || 1)),
+  };
+  drawLevelPreviewQuitWindowBackdrop(stageCtx, gameRect);
+  addLevelPreviewStageRectHitRegion("hint-overlay-backdrop", gameRect);
+
+  let canAdvanceHint = hasUnlockedHint ? hintImageIndex < hintImages.length - 1 : hintImages.length > 0;
+  let buttonProgress = canAdvanceHint ? getLevelPreviewHintNextButtonVisualProgress() : 0;
+  if (!canAdvanceHint) {
+    stopLevelPreviewHintNextButtonHold();
+    stopLevelPreviewHintNextButtonReleaseReverse();
+    levelPreviewState.hintNextButtonPressed = false;
+    buttonProgress = 0;
+  }
+  if (levelPreviewState.hintNextHoldActive && buttonProgress >= 1) {
+    if (canAdvanceHint) {
+      const advanced = showNextLevelPreviewHintImage(level);
+      stopLevelPreviewHintNextButtonHold();
+      stopLevelPreviewHintNextButtonReleaseReverse();
+      levelPreviewState.hintNextButtonPressed = false;
+      buttonProgress = 0;
+      if (advanced) {
+        hintImages = getLevelPreviewHintImages(level);
+        hintImageIndex = getLevelPreviewHintImageIndex(hintImages);
+        levelPreviewState.hintImageIndex = hintImageIndex;
+        hasUnlockedHint = hintImageIndex >= 0;
+        activeHintImage = hasUnlockedHint ? hintImages[hintImageIndex] || null : null;
+        if (hasUnlockedHint && (!activeHintImage || !activeHintImage.image)) {
+          closeLevelPreviewHintOverlay({ resetIndex: true });
+          return;
+        }
+        canAdvanceHint = hasUnlockedHint ? hintImageIndex < hintImages.length - 1 : hintImages.length > 0;
+        if (!canAdvanceHint) {
+          stopLevelPreviewHintNextButtonHold();
+          stopLevelPreviewHintNextButtonReleaseReverse();
+        }
+        queueLevelPreviewStageCanvasRedraw();
+      }
+    } else {
+      stopLevelPreviewHintNextButtonHold();
+      stopLevelPreviewHintNextButtonReleaseReverse();
+      levelPreviewState.hintNextButtonPressed = false;
+      buttonProgress = 0;
+    }
+  }
+
+  let hintCanonicalRect = null;
+  stageCtx.save();
+  if (activeHintImage && activeHintImage.image) {
+    const hintBitmap = getOrLoadAnswerSheetImageSource(activeHintImage.image, queueLevelPreviewStageCanvasRedraw);
+    if (!hintBitmap || hintBitmap.naturalWidth <= 0 || hintBitmap.naturalHeight <= 0) {
+      stageCtx.restore();
+      return;
+    }
+    const hintCanonicalWidth = Math.max(1, Number(hintBitmap.naturalWidth || hintBitmap.width || 1));
+    const hintCanonicalHeight = Math.max(1, Number(hintBitmap.naturalHeight || hintBitmap.height || 1));
+    hintCanonicalRect = {
+      x: clamp(
+        (LEVEL_PREVIEW_GAME_NATIVE_WIDTH - hintCanonicalWidth) / 2,
+        0,
+        Math.max(0, LEVEL_PREVIEW_GAME_NATIVE_WIDTH - hintCanonicalWidth)
+      ),
+      y: clamp(
+        (LEVEL_PREVIEW_GAME_NATIVE_HEIGHT - hintCanonicalHeight) / 2,
+        0,
+        Math.max(0, LEVEL_PREVIEW_GAME_NATIVE_HEIGHT - hintCanonicalHeight)
+      ),
+      width: hintCanonicalWidth,
+      height: hintCanonicalHeight,
+    };
+    const drawnHintRect = mapLevelPreviewCanonicalRectToCanvasRect(hintCanonicalRect, gameRect);
+    if (!drawnHintRect || drawnHintRect.width <= 0 || drawnHintRect.height <= 0) {
+      stageCtx.restore();
+      return;
+    }
+
+    drawLevelPreviewImageAtRect(stageCtx, hintBitmap, drawnHintRect, {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+      pixelAlign: true,
+    });
+    addLevelPreviewStageRectHitRegion("hint-overlay-image", drawnHintRect);
+
+    const closeButtonCanonicalDimensions = getLevelPreviewCloseButtonCanonicalDimensions();
+    const closeButtonFallbackSize = clamp(
+      Math.round(Math.min(drawnHintRect.width, drawnHintRect.height) * 0.06),
+      24,
+      54
+    );
+    const closeRect = getLevelPreviewCloseButtonRect(drawnHintRect, {
+      canonicalAnchorRect: hintCanonicalRect,
+      gameRect,
+      canonicalWidth: closeButtonCanonicalDimensions.width,
+      canonicalHeight: closeButtonCanonicalDimensions.height,
+      fallbackWidthPx: closeButtonFallbackSize,
+      fallbackHeightPx: closeButtonFallbackSize,
+    });
+    if (closeRect && closeRect.width > 0 && closeRect.height > 0) {
+      stageCtx.save();
+      drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
+      stageCtx.restore();
+      addLevelPreviewStageRectHitRegion("hint-overlay-close", closeRect);
+    }
+  }
+
+  if (canAdvanceHint) {
+    const nextHintBitmap = getLevelPreviewNewHintButtonBitmapImage({
+      preferPressed: Boolean(levelPreviewState.hintNextButtonPressed),
+      progress: buttonProgress,
+    });
+    const nextButtonCanonicalWidth = Math.max(
+      1,
+      nextHintBitmap && nextHintBitmap.naturalWidth > 0
+        ? Number(nextHintBitmap.naturalWidth || nextHintBitmap.width || 1)
+        : ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_WIDTH
+    );
+    const nextButtonCanonicalHeight = Math.max(
+      1,
+      nextHintBitmap && nextHintBitmap.naturalHeight > 0
+        ? Number(nextHintBitmap.naturalHeight || nextHintBitmap.height || 1)
+        : ANSWER_SHEET_RESULTS_BUTTON_CANONICAL_HEIGHT
+    );
+    const nextButtonCanonicalRect =
+      hintCanonicalRect && activeHintImage
+        ? {
+            x: hintCanonicalRect.x + hintCanonicalRect.width - nextButtonCanonicalWidth * 0.5,
+            y: hintCanonicalRect.y + hintCanonicalRect.height - nextButtonCanonicalHeight * 0.5,
+            width: nextButtonCanonicalWidth,
+            height: nextButtonCanonicalHeight,
+          }
+        : {
+            x: (LEVEL_PREVIEW_GAME_NATIVE_WIDTH - nextButtonCanonicalWidth) / 2,
+            y: (LEVEL_PREVIEW_GAME_NATIVE_HEIGHT - nextButtonCanonicalHeight) / 2,
+            width: nextButtonCanonicalWidth,
+            height: nextButtonCanonicalHeight,
+          };
+    const nextButtonRect = mapLevelPreviewCanonicalRectToCanvasRect(nextButtonCanonicalRect, gameRect);
+    if (nextButtonRect && nextButtonRect.width > 0 && nextButtonRect.height > 0) {
+      addLevelPreviewStageRectHitRegion("hint-next-button", nextButtonRect, {
+        canAdvanceHint: true,
+      });
+
+      stageCtx.save();
+      if (nextHintBitmap && nextHintBitmap.naturalWidth > 0 && nextHintBitmap.naturalHeight > 0) {
+        drawLevelPreviewImageAtRect(stageCtx, nextHintBitmap, nextButtonRect, {
+          highQualityResample: true,
+          colorTune: false,
+          sharpen: true,
+          pixelAlign: true,
+        });
+      } else {
+        stageCtx.fillStyle = "rgba(12, 16, 20, 0.82)";
+        stageCtx.fillRect(nextButtonRect.x, nextButtonRect.y, nextButtonRect.width, nextButtonRect.height);
+        if (buttonProgress > 0) {
+          stageCtx.fillStyle = "rgba(105, 255, 215, 0.42)";
+          stageCtx.fillRect(
+            nextButtonRect.x,
+            nextButtonRect.y,
+            nextButtonRect.width * clamp(buttonProgress, 0, 1),
+            nextButtonRect.height
+          );
+        }
+        stageCtx.font = `${Math.max(14, Math.round(nextButtonRect.height * 0.19))}px VT323`;
+        stageCtx.textAlign = "center";
+        stageCtx.textBaseline = "middle";
+        stageCtx.fillStyle = "#f4fbff";
+        stageCtx.fillText(
+          hasUnlockedHint ? "New Hint" : "Get Hint",
+          nextButtonRect.x + nextButtonRect.width / 2,
+          nextButtonRect.y + nextButtonRect.height / 2 + 0.5
+        );
+      }
+      stageCtx.restore();
+    }
+  }
+  stageCtx.restore();
+  if (
+    canAdvanceHint &&
+    (levelPreviewState.hintNextHoldActive || levelPreviewState.hintNextReleaseReverseActive)
+  ) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
+}
+
+function getPixelAlignedCanvasRect(rect) {
+  if (!rect) {
+    return null;
+  }
+  return {
+    x: Math.round(Number(rect.x) || 0),
+    y: Math.round(Number(rect.y) || 0),
+    width: Math.max(1, Math.round(Number(rect.width) || 1)),
+    height: Math.max(1, Math.round(Number(rect.height) || 1)),
+  };
+}
+
+function getLevelPreviewFrontFlowImageId(image) {
+  if (!image || typeof image !== "object") {
+    return 0;
+  }
+  const existingId = levelPreviewFrontFlowImageIds.get(image);
+  if (existingId) {
+    return existingId;
+  }
+  const nextId = levelPreviewFrontFlowNextImageId;
+  levelPreviewFrontFlowNextImageId += 1;
+  levelPreviewFrontFlowImageIds.set(image, nextId);
+  return nextId;
+}
+
+function isLevelPreviewMutableBitmapSource(source) {
+  if (!source || typeof source !== "object") {
+    return false;
+  }
+  if (typeof HTMLCanvasElement !== "undefined" && source instanceof HTMLCanvasElement) {
+    return true;
+  }
+  if (typeof OffscreenCanvas !== "undefined" && source instanceof OffscreenCanvas) {
+    return true;
+  }
+  if (typeof HTMLVideoElement !== "undefined" && source instanceof HTMLVideoElement) {
+    return true;
+  }
+  return false;
+}
+
+function applyLevelPreviewFrontFlowColorGrade(canvas) {
+  if (!LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_ENABLED) {
+    return;
+  }
+  if (!canvas || !Number.isFinite(Number(canvas.width)) || !Number.isFinite(Number(canvas.height))) {
+    return;
+  }
+  const width = Math.max(1, Math.round(Number(canvas.width) || 1));
+  const height = Math.max(1, Math.round(Number(canvas.height) || 1));
+  const gradeCtx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!gradeCtx) {
+    return;
+  }
+  let imageData = null;
+  try {
+    imageData = gradeCtx.getImageData(0, 0, width, height);
+  } catch (_error) {
+    return;
+  }
+  if (!imageData || !imageData.data) {
+    return;
+  }
+  const data = imageData.data;
+  const blackPoint = clamp(Number(LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_BLACK_POINT) || 0, 0, 0.2);
+  const gamma = Math.max(0.5, Number(LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_GAMMA) || 1);
+  const saturation = Math.max(0, Number(LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_SATURATION) || 1);
+  const contrast = Math.max(0, Number(LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_CONTRAST) || 1);
+  const gain = Math.max(0, Number(LEVEL_PREVIEW_FRONT_FLOW_COLOR_GRADE_GAIN) || 1);
+  const rangeDenominator = Math.max(0.0001, 1 - blackPoint);
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3];
+    if (!alpha) {
+      continue;
+    }
+    let r = data[i] / 255;
+    let g = data[i + 1] / 255;
+    let b = data[i + 2] / 255;
+
+    // Recover washed-out blacks before other grading operations.
+    r = clamp((r - blackPoint) / rangeDenominator, 0, 1);
+    g = clamp((g - blackPoint) / rangeDenominator, 0, 1);
+    b = clamp((b - blackPoint) / rangeDenominator, 0, 1);
+
+    r = Math.pow(r, gamma);
+    g = Math.pow(g, gamma);
+    b = Math.pow(b, gamma);
+
+    const luma = r * 0.2126 + g * 0.7152 + b * 0.0722;
+    r = luma + (r - luma) * saturation;
+    g = luma + (g - luma) * saturation;
+    b = luma + (b - luma) * saturation;
+
+    r = (r - 0.5) * contrast + 0.5;
+    g = (g - 0.5) * contrast + 0.5;
+    b = (b - 0.5) * contrast + 0.5;
+
+    r = clamp(r * gain, 0, 1);
+    g = clamp(g * gain, 0, 1);
+    b = clamp(b * gain, 0, 1);
+
+    data[i] = Math.round(r * 255);
+    data[i + 1] = Math.round(g * 255);
+    data[i + 2] = Math.round(b * 255);
+  }
+  gradeCtx.putImageData(imageData, 0, 0);
+}
+
+function applyLevelPreviewFrontFlowSharpen(canvas, amount = LEVEL_PREVIEW_FRONT_FLOW_SHARPEN_AMOUNT) {
+  if (!canvas || !Number.isFinite(Number(canvas.width)) || !Number.isFinite(Number(canvas.height))) {
+    return;
+  }
+  const width = Math.max(1, Math.round(Number(canvas.width) || 1));
+  const height = Math.max(1, Math.round(Number(canvas.height) || 1));
+  if (width < 3 || height < 3) {
+    return;
+  }
+  const sharpenAmount = clamp(Number(amount) || 0, 0, 1.5);
+  if (sharpenAmount <= 0) {
+    return;
+  }
+  const sharpenCtx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!sharpenCtx) {
+    return;
+  }
+  let imageData = null;
+  try {
+    imageData = sharpenCtx.getImageData(0, 0, width, height);
+  } catch (_error) {
+    return;
+  }
+  if (!imageData || !imageData.data) {
+    return;
+  }
+  const source = imageData.data;
+  const output = new Uint8ClampedArray(source);
+  const rowStride = width * 4;
+  for (let y = 1; y < height - 1; y += 1) {
+    const rowOffset = y * rowStride;
+    const rowAboveOffset = rowOffset - rowStride;
+    const rowBelowOffset = rowOffset + rowStride;
+    for (let x = 1; x < width - 1; x += 1) {
+      const pixelOffset = rowOffset + x * 4;
+      const pixelOffsetWest = pixelOffset - 4;
+      const pixelOffsetEast = pixelOffset + 4;
+      const pixelOffsetNorth = rowAboveOffset + x * 4;
+      const pixelOffsetSouth = rowBelowOffset + x * 4;
+      for (let channel = 0; channel < 3; channel += 1) {
+        const center = source[pixelOffset + channel];
+        const north = source[pixelOffsetNorth + channel];
+        const south = source[pixelOffsetSouth + channel];
+        const west = source[pixelOffsetWest + channel];
+        const east = source[pixelOffsetEast + channel];
+        const blurred = (north + south + west + east) * 0.25;
+        output[pixelOffset + channel] = clamp(
+          Math.round(center + (center - blurred) * sharpenAmount),
+          0,
+          255
+        );
+      }
+      output[pixelOffset + 3] = source[pixelOffset + 3];
+    }
+  }
+  imageData.data.set(output);
+  sharpenCtx.putImageData(imageData, 0, 0);
+}
+
+function getLevelPreviewFrontFlowBitmap(image, targetWidthPx, targetHeightPx, options = {}) {
+  if (!image) {
+    return null;
+  }
+  const sourceWidthRaw = Number(image.naturalWidth || image.videoWidth || image.width || 0);
+  const sourceHeightRaw = Number(image.naturalHeight || image.videoHeight || image.height || 0);
+  if (!Number.isFinite(sourceWidthRaw) || !Number.isFinite(sourceHeightRaw) || sourceWidthRaw <= 0 || sourceHeightRaw <= 0) {
+    return null;
+  }
+  const sourceWidth = Math.max(1, Math.round(sourceWidthRaw));
+  const sourceHeight = Math.max(1, Math.round(sourceHeightRaw));
+  const mutableSource = isLevelPreviewMutableBitmapSource(image);
+  const targetWidth = Math.max(1, Math.round(Number(targetWidthPx) || 1));
+  const targetHeight = Math.max(1, Math.round(Number(targetHeightPx) || 1));
+  const applyColorTune =
+    LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_ENABLED &&
+    Boolean(options && options.colorTune !== false);
+  const applySharpen =
+    LEVEL_PREVIEW_FRONT_FLOW_SHARPEN_ENABLED &&
+    Boolean(options && options.sharpen !== false);
+  if (targetWidth === sourceWidth && targetHeight === sourceHeight && !applyColorTune && !applySharpen) {
+    return image;
+  }
+
+  let cacheKey = "";
+  if (!mutableSource) {
+    const imageId = getLevelPreviewFrontFlowImageId(image);
+    if (!imageId) {
+      return image;
+    }
+    cacheKey =
+      `${imageId}:${targetWidth}x${targetHeight}:` +
+      `${applyColorTune ? "tone" : "raw"}:${applySharpen ? "sharp" : "soft"}`;
+    if (levelPreviewFrontFlowBitmapCache.has(cacheKey)) {
+      const cachedCanvas = levelPreviewFrontFlowBitmapCache.get(cacheKey);
+      levelPreviewFrontFlowBitmapCache.delete(cacheKey);
+      levelPreviewFrontFlowBitmapCache.set(cacheKey, cachedCanvas);
+      return cachedCanvas;
+    }
+  }
+
+  let workingSource = image;
+  let workingWidth = sourceWidth;
+  let workingHeight = sourceHeight;
+
+  // Downscale in multiple passes to keep edges cleaner than one-shot minification.
+  if (targetWidth < sourceWidth || targetHeight < sourceHeight) {
+    while (workingWidth > targetWidth * 2 || workingHeight > targetHeight * 2) {
+      const nextWidth = Math.max(targetWidth, Math.round(workingWidth * 0.5));
+      const nextHeight = Math.max(targetHeight, Math.round(workingHeight * 0.5));
+      if (nextWidth === workingWidth && nextHeight === workingHeight) {
+        break;
+      }
+      const stepCanvas = document.createElement("canvas");
+      stepCanvas.width = nextWidth;
+      stepCanvas.height = nextHeight;
+      const stepCtx = stepCanvas.getContext("2d");
+      if (!stepCtx) {
+        break;
+      }
+      stepCtx.imageSmoothingEnabled = true;
+      stepCtx.imageSmoothingQuality = "high";
+      stepCtx.drawImage(workingSource, 0, 0, workingWidth, workingHeight, 0, 0, nextWidth, nextHeight);
+      workingSource = stepCanvas;
+      workingWidth = nextWidth;
+      workingHeight = nextHeight;
+    }
+  }
+
+  const finalCanvas = document.createElement("canvas");
+  finalCanvas.width = targetWidth;
+  finalCanvas.height = targetHeight;
+  const finalCtx = finalCanvas.getContext("2d");
+  if (!finalCtx) {
+    return image;
+  }
+  finalCtx.imageSmoothingEnabled = true;
+  finalCtx.imageSmoothingQuality = "high";
+  if (applyColorTune) {
+    finalCtx.filter = `contrast(${LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_CONTRAST}) ` +
+      `saturate(${LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_SATURATION}) ` +
+      `brightness(${LEVEL_PREVIEW_FRONT_FLOW_COLOR_TUNE_BRIGHTNESS})`;
+  }
+  finalCtx.drawImage(workingSource, 0, 0, workingWidth, workingHeight, 0, 0, targetWidth, targetHeight);
+  if (applyColorTune) {
+    finalCtx.filter = "none";
+  }
+  if (applyColorTune) {
+    applyLevelPreviewFrontFlowColorGrade(finalCanvas);
+  }
+  if (applySharpen) {
+    applyLevelPreviewFrontFlowSharpen(finalCanvas);
+  }
+
+  if (!mutableSource && cacheKey) {
+    levelPreviewFrontFlowBitmapCache.set(cacheKey, finalCanvas);
+    while (levelPreviewFrontFlowBitmapCache.size > LEVEL_PREVIEW_FRONT_FLOW_BITMAP_CACHE_MAX) {
+      const oldestKey = levelPreviewFrontFlowBitmapCache.keys().next().value;
+      if (!oldestKey) {
+        break;
+      }
+      levelPreviewFrontFlowBitmapCache.delete(oldestKey);
+    }
+  }
+  return finalCanvas;
+}
+
+function drawLevelPreviewImageAtRect(stageCtx, image, rect, options = {}) {
+  if (!stageCtx || !image || !rect) {
+    return null;
+  }
+  const hasOptionsObject = Boolean(options && typeof options === "object");
+  const useHighQualityResample = hasOptionsObject
+    ? options.highQualityResample !== false
+    : LEVEL_PREVIEW_IMAGE_RESAMPLE_DEFAULT;
+  const applyColorTune = hasOptionsObject
+    ? options.colorTune === true
+    : LEVEL_PREVIEW_IMAGE_RESAMPLE_COLOR_TUNE_DEFAULT;
+  const applySharpen = hasOptionsObject
+    ? options.sharpen !== false
+    : LEVEL_PREVIEW_IMAGE_RESAMPLE_SHARPEN_DEFAULT;
+  const normalizedRect = {
+    x: Number(rect.x) || 0,
+    y: Number(rect.y) || 0,
+    width: Math.max(1, Number(rect.width) || 1),
+    height: Math.max(1, Number(rect.height) || 1),
+  };
+  const drawRect = options && options.pixelAlign ? getPixelAlignedCanvasRect(normalizedRect) : normalizedRect;
+  let drawSource = image;
+  if (useHighQualityResample) {
+    const resampled = getLevelPreviewFrontFlowBitmap(image, drawRect.width, drawRect.height, {
+      colorTune: applyColorTune,
+      sharpen: applySharpen,
+    });
+    if (resampled) {
+      drawSource = resampled;
+    }
+  }
+  stageCtx.save();
+  if (useHighQualityResample && drawSource !== image) {
+    stageCtx.imageSmoothingEnabled = false;
+  } else {
+    stageCtx.imageSmoothingEnabled = true;
+    stageCtx.imageSmoothingQuality = "high";
+  }
+  stageCtx.drawImage(drawSource, drawRect.x, drawRect.y, drawRect.width, drawRect.height);
+  stageCtx.restore();
+  return drawRect;
 }
 
 function drawLevelPreviewContainedImage(stageCtx, image, rect, options = {}) {
@@ -15692,6 +20774,12 @@ function drawLevelPreviewContainedImage(stageCtx, image, rect, options = {}) {
     options && typeof options.fitMode === "string" ? options.fitMode.trim().toLowerCase() : "contain";
   const fitMode = fitModeRaw === "cover" ? "cover" : "contain";
   const clipToRect = Boolean(options && options.clipToRect);
+  const alignXRaw =
+    options && typeof options.alignX === "string" ? options.alignX.trim().toLowerCase() : "center";
+  const alignYRaw =
+    options && typeof options.alignY === "string" ? options.alignY.trim().toLowerCase() : "center";
+  const alignX = alignXRaw === "left" || alignXRaw === "right" ? alignXRaw : "center";
+  const alignY = alignYRaw === "top" || alignYRaw === "bottom" ? alignYRaw : "center";
   if (matteColor) {
     stageCtx.save();
     stageCtx.fillStyle = matteColor;
@@ -15704,19 +20792,278 @@ function drawLevelPreviewContainedImage(stageCtx, image, rect, options = {}) {
       : Math.min(rect.width / image.naturalWidth, rect.height / image.naturalHeight);
   const drawWidth = Math.max(1, image.naturalWidth * scale);
   const drawHeight = Math.max(1, image.naturalHeight * scale);
-  const drawX = rect.x + (rect.width - drawWidth) / 2;
-  const drawY = rect.y + (rect.height - drawHeight) / 2;
+  const drawX =
+    alignX === "left"
+      ? rect.x
+      : alignX === "right"
+        ? rect.x + rect.width - drawWidth
+        : rect.x + (rect.width - drawWidth) / 2;
+  const drawY =
+    alignY === "top"
+      ? rect.y
+      : alignY === "bottom"
+        ? rect.y + rect.height - drawHeight
+        : rect.y + (rect.height - drawHeight) / 2;
+  const drawRect =
+    options && options.pixelAlign
+      ? getPixelAlignedCanvasRect({ x: drawX, y: drawY, width: drawWidth, height: drawHeight })
+      : { x: drawX, y: drawY, width: drawWidth, height: drawHeight };
   if (clipToRect) {
     stageCtx.save();
     stageCtx.beginPath();
     stageCtx.rect(rect.x, rect.y, rect.width, rect.height);
     stageCtx.clip();
   }
-  stageCtx.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+  drawLevelPreviewImageAtRect(stageCtx, image, drawRect, {
+    highQualityResample: options ? options.highQualityResample !== false : LEVEL_PREVIEW_IMAGE_RESAMPLE_DEFAULT,
+    colorTune: options ? options.colorTune === true : LEVEL_PREVIEW_IMAGE_RESAMPLE_COLOR_TUNE_DEFAULT,
+    sharpen: options ? options.sharpen !== false : LEVEL_PREVIEW_IMAGE_RESAMPLE_SHARPEN_DEFAULT,
+  });
   if (clipToRect) {
     stageCtx.restore();
   }
-  return { x: drawX, y: drawY, width: drawWidth, height: drawHeight };
+  return drawRect;
+}
+
+function getLevelPreviewQuitWindowImageEntry(targetState = state) {
+  return getSettingsGuiAssetImageBySlot(GUI_QUIT_WINDOW_SLOT_KEY, targetState);
+}
+
+function isPointInsideCanvasRect(point, rect) {
+  if (
+    !point ||
+    !rect ||
+    !Number.isFinite(Number(point.x)) ||
+    !Number.isFinite(Number(point.y)) ||
+    !Number.isFinite(Number(rect.x)) ||
+    !Number.isFinite(Number(rect.y)) ||
+    !Number.isFinite(Number(rect.width)) ||
+    !Number.isFinite(Number(rect.height))
+  ) {
+    return false;
+  }
+  return (
+    Number(point.x) >= Number(rect.x) &&
+    Number(point.x) <= Number(rect.x) + Number(rect.width) &&
+    Number(point.y) >= Number(rect.y) &&
+    Number(point.y) <= Number(rect.y) + Number(rect.height)
+  );
+}
+
+function getLevelPreviewQuitWindowRenderMetrics(gameRect, targetState = state) {
+  if (!gameRect) {
+    return null;
+  }
+  const quitWindowEntry = getLevelPreviewQuitWindowImageEntry(targetState);
+  const quitWindowImage =
+    quitWindowEntry && quitWindowEntry.image ? getLevelPreviewStageImage(quitWindowEntry.image) : null;
+  if (!quitWindowImage || !(quitWindowImage.naturalWidth > 0) || !(quitWindowImage.naturalHeight > 0)) {
+    return null;
+  }
+
+  // Draw at native file resolution in canonical game coordinates.
+  const canonicalImageRect = {
+    x: (LEVEL_PREVIEW_GAME_NATIVE_WIDTH - quitWindowImage.naturalWidth) / 2,
+    y: (LEVEL_PREVIEW_GAME_NATIVE_HEIGHT - quitWindowImage.naturalHeight) / 2,
+    width: quitWindowImage.naturalWidth,
+    height: quitWindowImage.naturalHeight,
+  };
+  const imageRect = mapLevelPreviewCanonicalRectToCanvasRect(canonicalImageRect, gameRect);
+  if (!imageRect || imageRect.width <= 0 || imageRect.height <= 0) {
+    return null;
+  }
+
+  const mapLocalButtonRect = (buttonRect) =>
+    mapLevelPreviewCanonicalRectToCanvasRect(
+      {
+        x: canonicalImageRect.x + buttonRect.x,
+        y: canonicalImageRect.y + buttonRect.y,
+        width: buttonRect.width,
+        height: buttonRect.height,
+      },
+      gameRect
+    );
+
+  const yesRect = mapLocalButtonRect(LEVEL_PREVIEW_QUIT_WINDOW_YES_BUTTON_RECT);
+  const noRect = mapLocalButtonRect(LEVEL_PREVIEW_QUIT_WINDOW_NO_BUTTON_RECT);
+  return {
+    image: quitWindowImage,
+    imageRect,
+    yesRect,
+    noRect,
+  };
+}
+
+function getLevelPreviewQuitWindowActionAtCanvasPoint(point) {
+  if (!point || !elements.levelPreviewStageCanvas) {
+    return "";
+  }
+  const stageCanvas = elements.levelPreviewStageCanvas;
+  const canvasWidth = IS_RUNTIME_MODE
+    ? Number(stageCanvas.width) || Number(stageCanvas.clientWidth) || 0
+    : Number(stageCanvas.clientWidth) || 0;
+  const canvasHeight = IS_RUNTIME_MODE
+    ? Number(stageCanvas.height) || Number(stageCanvas.clientHeight) || 0
+    : Number(stageCanvas.clientHeight) || 0;
+  if (canvasWidth <= 0 || canvasHeight <= 0) {
+    return "";
+  }
+  const gameRect = getLevelPreviewFittedGameRect(canvasWidth, canvasHeight);
+  if (!gameRect) {
+    return "";
+  }
+  const metrics = getLevelPreviewQuitWindowRenderMetrics(gameRect);
+  if (!metrics) {
+    return "";
+  }
+  if (isPointInsideCanvasRect(point, metrics.yesRect)) {
+    return "yes";
+  }
+  if (isPointInsideCanvasRect(point, metrics.noRect)) {
+    return "no";
+  }
+  return "";
+}
+
+function syncLevelPreviewQuitWindowHoverCursorFromOverlayPosition() {
+  if (!levelPreviewState.quitWindowOpen) {
+    return false;
+  }
+  const cursorX = Number(levelPreviewStageCursorOverlayState.x);
+  const cursorY = Number(levelPreviewStageCursorOverlayState.y);
+  const hasCursorPoint =
+    Boolean(levelPreviewStageCursorOverlayState.visible) &&
+    Number.isFinite(cursorX) &&
+    Number.isFinite(cursorY);
+  const quitAction = hasCursorPoint
+    ? getLevelPreviewQuitWindowActionAtCanvasPoint({ x: cursorX, y: cursorY })
+    : "";
+  setLevelPreviewStageCursor(quitAction ? "pointer" : "default");
+  return Boolean(quitAction);
+}
+
+function getLevelPreviewQuitWindowBackdropBuffer(width, height) {
+  const safeWidth = Math.max(1, Math.round(Number(width) || 1));
+  const safeHeight = Math.max(1, Math.round(Number(height) || 1));
+  if (!levelPreviewQuitWindowBackdropCanvas) {
+    levelPreviewQuitWindowBackdropCanvas = document.createElement("canvas");
+  }
+  if (
+    levelPreviewQuitWindowBackdropCanvas.width !== safeWidth ||
+    levelPreviewQuitWindowBackdropCanvas.height !== safeHeight
+  ) {
+    levelPreviewQuitWindowBackdropCanvas.width = safeWidth;
+    levelPreviewQuitWindowBackdropCanvas.height = safeHeight;
+  }
+  if (!levelPreviewQuitWindowBackdropCtx) {
+    levelPreviewQuitWindowBackdropCtx = levelPreviewQuitWindowBackdropCanvas.getContext("2d");
+  }
+  if (!levelPreviewQuitWindowBackdropCtx) {
+    return null;
+  }
+  return {
+    canvas: levelPreviewQuitWindowBackdropCanvas,
+    ctx: levelPreviewQuitWindowBackdropCtx,
+    width: safeWidth,
+    height: safeHeight,
+  };
+}
+
+function drawLevelPreviewQuitWindowBackdrop(stageCtx, gameRect) {
+  if (!stageCtx || !gameRect) {
+    return;
+  }
+  const drawX = Number(gameRect.x) || 0;
+  const drawY = Number(gameRect.y) || 0;
+  const drawWidth = Math.max(1, Math.round(Number(gameRect.width) || 1));
+  const drawHeight = Math.max(1, Math.round(Number(gameRect.height) || 1));
+  let blurApplied = false;
+  const sourceCanvas = stageCtx.canvas;
+  if (sourceCanvas && typeof stageCtx.filter === "string") {
+    const transform = typeof stageCtx.getTransform === "function" ? stageCtx.getTransform() : null;
+    const transformScaleX =
+      transform && Number.isFinite(transform.a) && transform.a !== 0 ? Math.abs(transform.a) : 0;
+    const transformScaleY =
+      transform && Number.isFinite(transform.d) && transform.d !== 0 ? Math.abs(transform.d) : 0;
+    const fallbackScaleX =
+      sourceCanvas && sourceCanvas.clientWidth > 0 ? sourceCanvas.width / sourceCanvas.clientWidth : 1;
+    const fallbackScaleY =
+      sourceCanvas && sourceCanvas.clientHeight > 0 ? sourceCanvas.height / sourceCanvas.clientHeight : 1;
+    const sourceScaleX = transformScaleX > 0 ? transformScaleX : Math.max(0.0001, Number(fallbackScaleX) || 1);
+    const sourceScaleY = transformScaleY > 0 ? transformScaleY : Math.max(0.0001, Number(fallbackScaleY) || 1);
+    const sourceX = Math.round(drawX * sourceScaleX);
+    const sourceY = Math.round(drawY * sourceScaleY);
+    const sourceWidth = Math.max(1, Math.round(drawWidth * sourceScaleX));
+    const sourceHeight = Math.max(1, Math.round(drawHeight * sourceScaleY));
+    const buffer = getLevelPreviewQuitWindowBackdropBuffer(sourceWidth, sourceHeight);
+    if (buffer) {
+      try {
+        buffer.ctx.clearRect(0, 0, buffer.width, buffer.height);
+        buffer.ctx.drawImage(
+          sourceCanvas,
+          sourceX,
+          sourceY,
+          sourceWidth,
+          sourceHeight,
+          0,
+          0,
+          buffer.width,
+          buffer.height
+        );
+        stageCtx.save();
+        stageCtx.filter = `blur(${LEVEL_PREVIEW_QUIT_WINDOW_BACKDROP_BLUR_PX}px)`;
+        stageCtx.drawImage(
+          buffer.canvas,
+          0,
+          0,
+          buffer.width,
+          buffer.height,
+          drawX,
+          drawY,
+          drawWidth,
+          drawHeight
+        );
+        stageCtx.restore();
+        blurApplied = true;
+      } catch (error) {
+        blurApplied = false;
+      }
+    }
+  }
+  stageCtx.save();
+  stageCtx.fillStyle = blurApplied
+    ? `rgba(0, 0, 0, ${LEVEL_PREVIEW_QUIT_WINDOW_BACKDROP_DARKEN_ALPHA})`
+    : "rgba(0, 0, 0, 0.5)";
+  stageCtx.fillRect(drawX, drawY, drawWidth, drawHeight);
+  stageCtx.restore();
+}
+
+function drawLevelPreviewQuitWindowOverlay(stageCtx, gameRect) {
+  if (!stageCtx || !gameRect || !levelPreviewState.quitWindowOpen) {
+    return;
+  }
+  const metrics = getLevelPreviewQuitWindowRenderMetrics(gameRect);
+  if (!metrics) {
+    return;
+  }
+  drawLevelPreviewQuitWindowBackdrop(stageCtx, gameRect);
+  drawLevelPreviewImageAtRect(
+    stageCtx,
+    metrics.image,
+    {
+      x: Number(metrics.imageRect.x || 0),
+      y: Number(metrics.imageRect.y || 0),
+      width: Math.max(1, Number(metrics.imageRect.width || 1)),
+      height: Math.max(1, Number(metrics.imageRect.height || 1)),
+    },
+    {
+      highQualityResample: true,
+      colorTune: false,
+      sharpen: true,
+      pixelAlign: true,
+    }
+  );
+  syncLevelPreviewQuitWindowHoverCursorFromOverlayPosition();
 }
 
 function getLevelPreviewCloseButtonRect(anchorRect, options = {}) {
@@ -15871,11 +21218,15 @@ function drawLevelPreviewEvidenceGrid(stageCtx, contentRect, evidenceEntries, ga
   }
 
   const columns =
-    evidenceEntries.length >= 5
-      ? LEVEL_PREVIEW_EVIDENCE_COLUMNS
-      : evidenceEntries.length >= 2
-        ? 2
-        : 1;
+    evidenceEntries.length === 6
+      ? LEVEL_PREVIEW_SIX_EVIDENCE_COLUMNS
+      : evidenceEntries.length >= 5
+        ? LEVEL_PREVIEW_EVIDENCE_COLUMNS
+        : evidenceEntries.length === 2
+          ? 1
+          : evidenceEntries.length >= 3
+            ? 2
+            : 1;
   const useNinePhotoSpacing = columns === LEVEL_PREVIEW_EVIDENCE_COLUMNS && evidenceEntries.length <= 9;
   const rows = useNinePhotoSpacing ? 3 : Math.max(1, Math.ceil(evidenceEntries.length / columns));
   const gridPaddingX = useCanonicalLayout ? 0 : clamp(layoutPanelRect.width * 0.012, 4, 18);
@@ -15975,13 +21326,6 @@ function drawLevelPreviewEvidenceGrid(stageCtx, contentRect, evidenceEntries, ga
       } else {
         stageCtx.fillStyle = "rgba(8, 13, 14, 0.95)";
         stageCtx.fillRect(imageRect.x, imageRect.y, imageRect.width, imageRect.height);
-        drawLevelPreviewCanvasGlowText(
-          stageCtx,
-          "Loading...",
-          imageRect.x + imageRect.width / 2,
-          imageRect.y + imageRect.height / 2,
-          clamp(Math.round(nameSize * 0.85), 9, 24)
-        );
       }
     }
     if (labelRect && labelRect.width > 0 && labelRect.height > 0) {
@@ -16089,7 +21433,8 @@ function getLevelPreviewInventoryAnimatedSurfaceRect(finalRect, hotspot, originP
   if (!finalRect || !hotspot) {
     return finalRect;
   }
-  if (normalizeHotspotType(hotspot.type) !== HOTSPOT_TYPE_INVENTORY) {
+  const hotspotType = normalizeHotspotType(hotspot.type);
+  if (hotspotType !== HOTSPOT_TYPE_INVENTORY && hotspotType !== HOTSPOT_TYPE_CLOSEUP) {
     return finalRect;
   }
   const animation = levelPreviewInventoryOverlayAnimation;
@@ -16257,6 +21602,34 @@ function getLevelPreviewInventoryCanonicalSurfaceRect() {
   };
 }
 
+function getLevelPreviewInventoryLargeViewCanonicalRect(image) {
+  if (!image) {
+    return null;
+  }
+  const naturalWidth = Math.max(1, Number(image.naturalWidth) || Number(image.width) || 1);
+  const naturalHeight = Math.max(1, Number(image.naturalHeight) || Number(image.height) || 1);
+  const canonicalSurfaceRect = getLevelPreviewInventoryCanonicalSurfaceRect();
+  const surfaceWidth = Math.max(1, Number(canonicalSurfaceRect.width) || 1);
+  const surfaceHeight = Math.max(1, Number(canonicalSurfaceRect.height) || 1);
+  return {
+    x: Number(canonicalSurfaceRect.x || 0) + (surfaceWidth - naturalWidth) / 2,
+    y: Number(canonicalSurfaceRect.y || 0) + (surfaceHeight - naturalHeight) / 2,
+    width: naturalWidth,
+    height: naturalHeight,
+  };
+}
+
+function getLevelPreviewInventoryLargeViewTargetRect(image, gameRect = null, fallbackRect = null) {
+  const canonicalRect = getLevelPreviewInventoryLargeViewCanonicalRect(image);
+  if (canonicalRect && gameRect) {
+    const mappedRect = mapLevelPreviewCanonicalRectToCanvasRect(canonicalRect, gameRect);
+    if (mappedRect && mappedRect.width > 0 && mappedRect.height > 0) {
+      return mappedRect;
+    }
+  }
+  return fallbackRect;
+}
+
 function getLevelPreviewInventorySurfaceRect(paneRect, gameRect = null) {
   const canonicalSurfaceRect = getLevelPreviewInventoryCanonicalSurfaceRect();
   const mappedCanonicalRect = gameRect
@@ -16356,7 +21729,11 @@ function drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, ga
 
   stageCtx.save();
   if (inventoryBackgroundImage) {
-    drawnInventoryRect = drawLevelPreviewContainedImage(stageCtx, inventoryBackgroundImage, surfaceRect);
+    drawnInventoryRect = drawLevelPreviewContainedImage(stageCtx, inventoryBackgroundImage, surfaceRect, {
+      highQualityResample: false,
+      colorTune: false,
+      sharpen: false,
+    });
   } else {
     stageCtx.fillStyle = "rgba(7, 12, 14, 0.96)";
     stageCtx.fillRect(surfaceRect.x, surfaceRect.y, surfaceRect.width, surfaceRect.height);
@@ -16395,6 +21772,12 @@ function drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, ga
   const activeInventoryInterface =
     selectedInterfaceImages.find((entry) => entry && entry.id === activeInterfaceImageId) ||
     (selectedInterfaceImages.length ? selectedInterfaceImages[0] : null);
+  const showSelectedInventoryLargeView = Boolean(
+    selectedInventoryItem &&
+      selectedInventoryItem.image &&
+      selectedInventoryItem.allowLargeView &&
+      !activeInventoryInterface
+  );
   const interactiveHitRegions = [];
   const inventoryItemParticleTimeMs = performance.now();
   let hasInteractiveInventoryItemParticles = false;
@@ -16431,11 +21814,17 @@ function drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, ga
         activeInventoryInterface
       );
       const animatedInterfaceDisplayRect = interfaceOpenAnimation.rect || interfaceDisplayRect;
+      const useCrispInterfaceBlit = !interfaceOpenAnimation.isAnimating;
       const drawnInterfaceRect = drawLevelPreviewContainedImage(
         stageCtx,
         interfaceImage,
         animatedInterfaceDisplayRect,
-        { clipToRect: true }
+        {
+          clipToRect: true,
+          highQualityResample: useCrispInterfaceBlit,
+          colorTune: false,
+          sharpen: useCrispInterfaceBlit,
+        }
       );
       const effectiveInterfaceRect =
         drawnInterfaceRect && drawnInterfaceRect.width > 0 && drawnInterfaceRect.height > 0
@@ -16522,6 +21911,71 @@ function drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, ga
         { align: "center", baseline: "middle" }
       );
     }
+  } else if (showSelectedInventoryLargeView) {
+    const selectedItemImage = getLevelPreviewStageImage(selectedInventoryItem.image);
+    if (selectedItemImage) {
+      const interfaceRectLerp = clamp(
+        Number(LEVEL_PREVIEW_INVENTORY_INTERFACE_LERP_TO_SURFACE) || 0.36,
+        0,
+        1
+      );
+      const interfaceDisplayRect = {
+        x: slotAnchorRect.x + (surfaceRect.x - slotAnchorRect.x) * interfaceRectLerp,
+        y: slotAnchorRect.y + (surfaceRect.y - slotAnchorRect.y) * interfaceRectLerp,
+        width: Math.max(
+          1,
+          slotAnchorRect.width + (surfaceRect.width - slotAnchorRect.width) * interfaceRectLerp
+        ),
+        height: Math.max(
+          1,
+          slotAnchorRect.height + (surfaceRect.height - slotAnchorRect.height) * interfaceRectLerp
+        ),
+      };
+      const largeViewTargetRect = getLevelPreviewInventoryLargeViewTargetRect(
+        selectedItemImage,
+        gameRect,
+        interfaceDisplayRect
+      );
+      const largeViewAnimation = getLevelPreviewInventoryInterfaceAnimatedRect(
+        largeViewTargetRect,
+        hotspot,
+        selectedInventoryItem,
+        { id: LEVEL_PREVIEW_INVENTORY_LARGE_VIEW_ANIMATION_ID }
+      );
+      const effectiveLargeViewRect = largeViewAnimation.rect || largeViewTargetRect;
+      const useCrispLargeViewBlit = !largeViewAnimation.isAnimating;
+      drawLevelPreviewImageAtRect(
+        stageCtx,
+        selectedItemImage,
+        {
+          x: Number(effectiveLargeViewRect.x || 0),
+          y: Number(effectiveLargeViewRect.y || 0),
+          width: Math.max(1, Number(effectiveLargeViewRect.width || 1)),
+          height: Math.max(1, Number(effectiveLargeViewRect.height || 1)),
+        },
+        {
+          highQualityResample: useCrispLargeViewBlit,
+          colorTune: false,
+          sharpen: useCrispLargeViewBlit,
+          pixelAlign: true,
+        }
+      );
+      interfacePanelRect = {
+        x: effectiveLargeViewRect.x,
+        y: effectiveLargeViewRect.y,
+        width: effectiveLargeViewRect.width,
+        height: effectiveLargeViewRect.height,
+      };
+    } else {
+      drawLevelPreviewCanvasGlowText(
+        stageCtx,
+        "Loading inventory item...",
+        slotAnchorRect.x + slotAnchorRect.width / 2,
+        slotAnchorRect.y + slotAnchorRect.height / 2,
+        clamp(Math.round(Math.min(slotAnchorRect.width, slotAnchorRect.height) * 0.04), 12, 30),
+        { align: "center", baseline: "middle" }
+      );
+    }
   } else {
     const inventoryItemScale = 1.56;
     slotRects.forEach((slotRect, slotIndex) => {
@@ -16548,11 +22002,17 @@ function drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, ga
         width: scaledWidth,
         height: scaledHeight,
       };
-      drawLevelPreviewContainedImage(stageCtx, itemImage, itemRect, { clipToRect: true });
+      drawLevelPreviewContainedImage(stageCtx, itemImage, itemRect, {
+        clipToRect: true,
+        highQualityResample: false,
+        colorTune: false,
+        sharpen: false,
+      });
       const interfaceImages = item.isComputerInterface
         ? getAssignedInterfaceImagesByIds(item.computerInterfaceImageIds)
         : [];
-      if (!interfaceImages.length) {
+      const canOpenLargeView = Boolean(item.allowLargeView);
+      if (!interfaceImages.length && !canOpenLargeView) {
         return;
       }
       const particleCircle = {
@@ -16573,7 +22033,11 @@ function drawLevelPreviewInventoryHotspotOverlay(stageCtx, paneRect, hotspot, ga
       interactiveHitRegions.push({
         type: "inventory-item",
         rect: itemRect,
-        data: { itemId: item.id || "", isComputerInterface: true },
+        data: {
+          itemId: item.id || "",
+          isComputerInterface: Boolean(item.isComputerInterface),
+          allowLargeView: canOpenLargeView,
+        },
       });
     });
   }
@@ -16666,19 +22130,51 @@ function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameR
     width: paneRect.width,
     height: paneRect.height,
   };
-  const contentPadding = clamp(Math.round(Math.min(paneRect.width, paneRect.height) * 0.02), 10, 28);
+  const canonicalPaneRect =
+    gameRect && hotspotType === HOTSPOT_TYPE_CLOSEUP
+      ? {
+          x: EVIDENCE_PREVIEW_MEDIA_CANONICAL_X,
+          y: EVIDENCE_PREVIEW_MEDIA_CANONICAL_Y,
+          width: EVIDENCE_PREVIEW_MEDIA_CANONICAL_WIDTH,
+          height: EVIDENCE_PREVIEW_MEDIA_CANONICAL_HEIGHT,
+        }
+      : null;
+  const mappedCanonicalPaneRect =
+    canonicalPaneRect && gameRect ? mapLevelPreviewCanonicalRectToCanvasRect(canonicalPaneRect, gameRect) : null;
+  const useCanonicalLayout = Boolean(
+    canonicalPaneRect &&
+      gameRect &&
+      mappedCanonicalPaneRect &&
+      mappedCanonicalPaneRect.width > 1 &&
+      mappedCanonicalPaneRect.height > 1
+  );
+  const layoutPaneRect = useCanonicalLayout ? canonicalPaneRect : paneRect;
+  const mapLayoutRectToCanvas = (layoutRect) => {
+    if (!layoutRect) {
+      return null;
+    }
+    if (!useCanonicalLayout) {
+      return layoutRect;
+    }
+    return mapLevelPreviewCanonicalRectToCanvasRect(layoutRect, gameRect);
+  };
+  const contentPadding = clamp(Math.round(Math.min(layoutPaneRect.width, layoutPaneRect.height) * 0.02), 10, 28);
   const safePaneRect = {
-    x: paneRect.x + contentPadding,
-    y: paneRect.y + contentPadding,
-    width: Math.max(1, paneRect.width - contentPadding * 2),
-    height: Math.max(1, paneRect.height - contentPadding * 2),
+    x: layoutPaneRect.x + contentPadding,
+    y: layoutPaneRect.y + contentPadding,
+    width: Math.max(1, layoutPaneRect.width - contentPadding * 2),
+    height: Math.max(1, layoutPaneRect.height - contentPadding * 2),
   };
   const anchorRectInput =
     options && options.anchorRect && typeof options.anchorRect === "object" ? options.anchorRect : null;
-  const anchorX = Number(anchorRectInput ? anchorRectInput.x : NaN);
-  const anchorY = Number(anchorRectInput ? anchorRectInput.y : NaN);
-  const anchorWidth = Number(anchorRectInput ? anchorRectInput.width : NaN);
-  const anchorHeight = Number(anchorRectInput ? anchorRectInput.height : NaN);
+  const layoutAnchorRect =
+    useCanonicalLayout && anchorRectInput
+      ? mapLevelPreviewCanvasRectToCanonicalRect(anchorRectInput, gameRect)
+      : anchorRectInput;
+  const anchorX = Number(layoutAnchorRect ? layoutAnchorRect.x : NaN);
+  const anchorY = Number(layoutAnchorRect ? layoutAnchorRect.y : NaN);
+  const anchorWidth = Number(layoutAnchorRect ? layoutAnchorRect.width : NaN);
+  const anchorHeight = Number(layoutAnchorRect ? layoutAnchorRect.height : NaN);
   const fallbackAnchorHeight = safePaneRect.height * 0.58;
   const safeAnchorWidth = Number.isFinite(anchorWidth) && anchorWidth > 0 ? anchorWidth : safePaneRect.width;
   const safeAnchorHeight = Number.isFinite(anchorHeight) && anchorHeight > 0 ? anchorHeight : fallbackAnchorHeight;
@@ -16696,6 +22192,16 @@ function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameR
     width: dialogWidth,
     height: dialogHeight,
   };
+  const animationOriginPoint = options && options.originPoint ? options.originPoint : null;
+  const layoutAnimationOriginPoint =
+    useCanonicalLayout && animationOriginPoint
+      ? mapLevelPreviewCanvasPointToCanonicalPoint(animationOriginPoint, gameRect)
+      : animationOriginPoint;
+  const animatedDialogRect =
+    hotspotType === HOTSPOT_TYPE_CLOSEUP
+      ? getLevelPreviewInventoryAnimatedSurfaceRect(dialogRect, hotspot, layoutAnimationOriginPoint)
+      : dialogRect;
+  const mappedDialogRect = mapLayoutRectToCanvas(animatedDialogRect);
   const closeButtonCanonicalDimensions = getLevelPreviewCloseButtonCanonicalDimensions();
   const canonicalSizeRect = gameRect
     ? mapLevelPreviewCanonicalRectToCanvasRect(
@@ -16719,31 +22225,35 @@ function drawLevelPreviewHotspotDialogOverlay(stageCtx, paneRect, hotspot, gameR
         gameRect
       )
     : null;
-  const dialogImageRect = {
-    x: dialogRect.x,
-    y: dialogRect.y,
-    width: dialogRect.width,
-    height: dialogRect.height,
+  const dialogImageRect = mappedDialogRect || {
+    x: paneRect.x,
+    y: paneRect.y,
+    width: paneRect.width,
+    height: paneRect.height,
   };
 
   stageCtx.save();
   const image = getLevelPreviewStageImage(payload.image);
   let drawnDialogImageRect = null;
   if (image && dialogImageRect.width > 6 && dialogImageRect.height > 6) {
-    drawnDialogImageRect = drawLevelPreviewContainedImage(stageCtx, image, dialogImageRect);
+    drawnDialogImageRect = drawLevelPreviewContainedImage(stageCtx, image, dialogImageRect, {
+      highQualityResample: false,
+      colorTune: false,
+      sharpen: false,
+    });
   } else if (payload.image) {
     drawLevelPreviewCanvasGlowText(
       stageCtx,
       "Loading hotspot preview...",
-      dialogRect.x + dialogRect.width / 2,
-      dialogRect.y + dialogRect.height / 2,
-      clamp(Math.round(Math.min(dialogRect.width, dialogRect.height) * 0.12), 12, 30)
+      dialogImageRect.x + dialogImageRect.width / 2,
+      dialogImageRect.y + dialogImageRect.height / 2,
+      clamp(Math.round(Math.min(dialogImageRect.width, dialogImageRect.height) * 0.12), 12, 30)
     );
   }
   const closeAnchorRect =
     drawnDialogImageRect && drawnDialogImageRect.width > 0 && drawnDialogImageRect.height > 0
       ? drawnDialogImageRect
-      : dialogRect;
+      : dialogImageRect;
   const closeSize =
     canonicalSizeRect && canonicalSizeRect.width > 0
       ? canonicalSizeRect.width
@@ -16920,22 +22430,199 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
     fallbackHeightPx: closeSize,
   });
   const showCloseButton = options && options.showCloseButton !== false;
-
   const evidenceImage = getLevelPreviewStageImage(selectedEvidence ? selectedEvidence.sourceImage : "");
-  const imageRect = evidenceImage
-    ? drawLevelPreviewContainedImage(stageCtx, evidenceImage, activeMediaRect, {
-        fitMode: "cover",
+  const evidenceLabelRaw =
+    selectedEvidence && typeof selectedEvidence.name === "string" ? selectedEvidence.name.trim() : "";
+  const evidenceLabel = evidenceLabelRaw || "Evidence";
+  const evidenceSourceWidth =
+    Number(selectedEvidence && selectedEvidence.width) > 0
+      ? Number(selectedEvidence.width)
+      : evidenceImage && Number(evidenceImage.naturalWidth) > 0
+        ? Number(evidenceImage.naturalWidth)
+        : 1;
+  const evidenceSourceHeight =
+    Number(selectedEvidence && selectedEvidence.height) > 0
+      ? Number(selectedEvidence.height)
+      : evidenceImage && Number(evidenceImage.naturalHeight) > 0
+        ? Number(evidenceImage.naturalHeight)
+        : 1;
+  const evidenceAspect = evidenceSourceHeight > 0 ? evidenceSourceWidth / evidenceSourceHeight : 16 / 9;
+  const clampedAspect = clamp(evidenceAspect, 0.8, 2.4);
+  const canonicalViewerWidth = Math.max(1, Math.round(Number(canonicalMediaRect.width) || 1));
+  const canonicalViewerHeight = Math.max(1, Math.round(Number(canonicalMediaRect.height) || 1));
+  const canonicalBaseInset = 1;
+  const canonicalSideBorder = Math.max(1, canonicalViewerHeight * 0.018);
+  const canonicalTopBorder = canonicalSideBorder;
+  const canonicalNameHeight = Math.max(1, canonicalViewerHeight * 0.08);
+  const canonicalPreferredImageHeight = Math.max(
+    1,
+    canonicalViewerHeight - canonicalTopBorder - canonicalNameHeight - canonicalBaseInset
+  );
+  const canonicalMaxImageWidth = Math.max(1, canonicalViewerWidth - canonicalSideBorder * 2);
+  let canonicalImageWidth = canonicalPreferredImageHeight * clampedAspect;
+  let canonicalImageHeight = canonicalPreferredImageHeight;
+  if (canonicalImageWidth > canonicalMaxImageWidth) {
+    canonicalImageWidth = canonicalMaxImageWidth;
+    canonicalImageHeight = Math.max(1, canonicalImageWidth / clampedAspect);
+  }
+  const canonicalButtonWidth = Math.max(1, canonicalImageWidth + canonicalSideBorder * 2);
+  const canonicalButtonHeight = Math.max(
+    1,
+    canonicalImageHeight + canonicalTopBorder + canonicalNameHeight + canonicalBaseInset
+  );
+  const canonicalButtonRect = {
+    x: (canonicalViewerWidth - canonicalButtonWidth) / 2,
+    y: (canonicalViewerHeight - canonicalButtonHeight) / 2,
+    width: canonicalButtonWidth,
+    height: canonicalButtonHeight,
+  };
+  const canonicalImageDisplayRect = {
+    x: canonicalButtonRect.x + canonicalSideBorder,
+    y: canonicalButtonRect.y + canonicalTopBorder,
+    width: Math.max(1, canonicalImageWidth),
+    height: Math.max(1, canonicalImageHeight),
+  };
+  const canonicalCaptionRect = {
+    x: canonicalButtonRect.x,
+    y: canonicalButtonRect.y + canonicalButtonRect.height - canonicalNameHeight,
+    width: canonicalButtonRect.width,
+    height: canonicalNameHeight,
+  };
+  const viewerScaleX = activeMediaRect.width / canonicalViewerWidth;
+  const viewerScaleY = activeMediaRect.height / canonicalViewerHeight;
+  const mapCanonicalViewerRectToStage = (rect) => {
+    if (!rect) {
+      return null;
+    }
+    return {
+      x: activeMediaRect.x + Number(rect.x || 0) * viewerScaleX,
+      y: activeMediaRect.y + Number(rect.y || 0) * viewerScaleY,
+      width: Math.max(1, Number(rect.width || 1) * viewerScaleX),
+      height: Math.max(1, Number(rect.height || 1) * viewerScaleY),
+    };
+  };
+  const viewerBackingRect = mapCanonicalViewerRectToStage(canonicalButtonRect);
+  const viewerImageDisplayRect = mapCanonicalViewerRectToStage(canonicalImageDisplayRect);
+  const captionRect = mapCanonicalViewerRectToStage(canonicalCaptionRect);
+  const captionBitmapWidth = Math.max(1, canonicalCaptionRect.width);
+  const captionBitmapHeight = Math.max(1, canonicalCaptionRect.height);
+  const maxCaptionFontByHeight = Math.max(9, Math.round(captionBitmapHeight * 0.8));
+  const maxCaptionFontByWidth = Math.max(
+    9,
+    Math.floor((captionBitmapWidth * 0.92) / Math.max(1, evidenceLabel.length * 0.56))
+  );
+  const captionFontSize = Math.max(9, Math.min(maxCaptionFontByHeight, maxCaptionFontByWidth));
+  const drawEvidenceCaptionDirectly = () => {
+    if (!captionRect || captionRect.width <= 1 || captionRect.height <= 1) {
+      return;
+    }
+    const labelBitmap = getLevelPreviewGlowTextBitmap(
+      evidenceLabel,
+      captionBitmapWidth,
+      captionBitmapHeight,
+      captionFontSize
+    );
+    if (labelBitmap) {
+      stageCtx.drawImage(labelBitmap, captionRect.x, captionRect.y, captionRect.width, captionRect.height);
+    } else {
+      drawLevelPreviewCanvasGlowText(
+        stageCtx,
+        evidenceLabel,
+        captionRect.x + captionRect.width / 2,
+        captionRect.y + captionRect.height / 2,
+        captionFontSize
+      );
+    }
+  };
+  const viewerLayerCtx = getLevelPreviewEvidenceViewerLayerContext(canonicalViewerWidth, canonicalViewerHeight);
+  const viewerLayerCanvas = levelPreviewEvidenceViewerLayerCanvas;
+  const canUseViewerLayer = Boolean(viewerLayerCtx && viewerLayerCanvas);
+  let imageRectCanonical = null;
+  let imageRect = null;
+  if (canUseViewerLayer) {
+    viewerLayerCtx.clearRect(0, 0, canonicalViewerWidth, canonicalViewerHeight);
+    viewerLayerCtx.fillStyle = "#000000";
+    viewerLayerCtx.fillRect(
+      canonicalButtonRect.x,
+      canonicalButtonRect.y,
+      canonicalButtonRect.width,
+      canonicalButtonRect.height
+    );
+    if (evidenceImage) {
+      imageRectCanonical = drawLevelPreviewContainedImage(viewerLayerCtx, evidenceImage, canonicalImageDisplayRect, {
+        fitMode: "contain",
         clipToRect: true,
-      })
-    : null;
+      });
+    }
+    if (canonicalCaptionRect && canonicalCaptionRect.width > 1 && canonicalCaptionRect.height > 1) {
+      const labelBitmap = getLevelPreviewGlowTextBitmap(
+        evidenceLabel,
+        captionBitmapWidth,
+        captionBitmapHeight,
+        captionFontSize
+      );
+      if (labelBitmap) {
+        viewerLayerCtx.drawImage(
+          labelBitmap,
+          canonicalCaptionRect.x,
+          canonicalCaptionRect.y,
+          canonicalCaptionRect.width,
+          canonicalCaptionRect.height
+        );
+      } else {
+        drawLevelPreviewCanvasGlowText(
+          viewerLayerCtx,
+          evidenceLabel,
+          canonicalCaptionRect.x + canonicalCaptionRect.width / 2,
+          canonicalCaptionRect.y + canonicalCaptionRect.height / 2,
+          captionFontSize
+        );
+      }
+    }
+    stageCtx.save();
+    stageCtx.beginPath();
+    stageCtx.rect(activeMediaRect.x, activeMediaRect.y, activeMediaRect.width, activeMediaRect.height);
+    stageCtx.clip();
+    drawLevelPreviewImageAtRect(stageCtx, viewerLayerCanvas, activeMediaRect, {
+      highQualityResample: false,
+      colorTune: false,
+      sharpen: true,
+      pixelAlign: true,
+    });
+    stageCtx.restore();
+    if (imageRectCanonical) {
+      imageRect = mapCanonicalViewerRectToStage(imageRectCanonical);
+    }
+  } else {
+    if (viewerBackingRect) {
+      stageCtx.fillStyle = "#000000";
+      stageCtx.fillRect(
+        viewerBackingRect.x,
+        viewerBackingRect.y,
+        viewerBackingRect.width,
+        viewerBackingRect.height
+      );
+    }
+    imageRect = evidenceImage
+      ? drawLevelPreviewContainedImage(stageCtx, evidenceImage, viewerImageDisplayRect, {
+          fitMode: "contain",
+          clipToRect: true,
+        })
+      : null;
+    drawEvidenceCaptionDirectly();
+  }
+
   if (!evidenceImage || !imageRect) {
     drawLevelPreviewCanvasGlowText(
       stageCtx,
       "Loading evidence image...",
-      activeMediaRect.x + activeMediaRect.width / 2,
-      activeMediaRect.y + activeMediaRect.height / 2,
-      clamp(Math.round(Math.min(activeMediaRect.width, activeMediaRect.height) * 0.04), 12, 34)
+      viewerImageDisplayRect.x + viewerImageDisplayRect.width / 2,
+      viewerImageDisplayRect.y + viewerImageDisplayRect.height / 2,
+      clamp(Math.round(Math.min(viewerImageDisplayRect.width, viewerImageDisplayRect.height) * 0.04), 12, 34)
     );
+    if (!canUseViewerLayer) {
+      drawEvidenceCaptionDirectly();
+    }
     if (showCloseButton && !viewerOpenAnimation.isAnimating) {
       stageCtx.save();
       drawLevelPreviewCanvasCloseButton(stageCtx, closeRect);
@@ -16964,7 +22651,12 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
   const hotspotParticleTimeMs = performance.now();
   stageCtx.save();
   stageCtx.beginPath();
-  stageCtx.rect(activeMediaRect.x, activeMediaRect.y, activeMediaRect.width, activeMediaRect.height);
+  stageCtx.rect(
+    viewerImageDisplayRect.x,
+    viewerImageDisplayRect.y,
+    viewerImageDisplayRect.width,
+    viewerImageDisplayRect.height
+  );
   stageCtx.clip();
   if (!isHotspotOverlayOpen && !viewerOpenAnimation.isAnimating) {
     hotspots.forEach((hotspot) => {
@@ -16978,7 +22670,7 @@ function drawLevelPreviewEvidenceViewer(stageCtx, contentRect, selectedEvidence,
       const canvasCy = imageRect.y + cy * scaleY;
       const canvasRadius = Math.max(6, radius * hotspotScale);
       const circleRegion = { cx: canvasCx, cy: canvasCy, radius: canvasRadius };
-      if (!doesLevelPreviewStageCircleIntersectRect(circleRegion, activeMediaRect)) {
+      if (!doesLevelPreviewStageCircleIntersectRect(circleRegion, viewerImageDisplayRect)) {
         return;
       }
       const isHovered = levelPreviewStageHoveredHotspotId && hotspot.id === levelPreviewStageHoveredHotspotId;
@@ -17045,6 +22737,7 @@ function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidenc
   drawLevelPreviewStageSections(levelPreviewStageCtx, layout, {
     activeSection: levelPreviewState.activeSection,
     interactive: true,
+    backgroundTargetRects: backgroundRender.targetRects,
   });
   addLevelPreviewBackgroundTargetHitRegions(backgroundRender.targetRects);
 
@@ -17057,6 +22750,9 @@ function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidenc
     levelPreviewStageHoveredThumbEvidenceId = "";
     levelPreviewStageHoveredInventoryItemId = "";
     drawLevelPreviewCanvasMessageInRect(levelPreviewStageCtx, layout.contentRect, "No evidence photos in this level yet.");
+    drawLevelPreviewHintsButton(levelPreviewStageCtx, layout, { activeSection: levelPreviewState.activeSection });
+    drawLevelPreviewHintOverlay(levelPreviewStageCtx, layout, level);
+    drawLevelPreviewQuitWindowOverlay(levelPreviewStageCtx, gameRect);
     drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
     return;
   }
@@ -17086,6 +22782,9 @@ function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidenc
       evidenceEntries,
       gameRect
     );
+    drawLevelPreviewHintsButton(levelPreviewStageCtx, layout, { activeSection: levelPreviewState.activeSection });
+    drawLevelPreviewHintOverlay(levelPreviewStageCtx, layout, level);
+    drawLevelPreviewQuitWindowOverlay(levelPreviewStageCtx, gameRect);
     drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
     return;
   }
@@ -17097,6 +22796,9 @@ function renderLevelPreviewEvidenceStage(level, evidenceEntries, selectedEvidenc
     gameRect,
     { showCloseButton: !singleEvidenceOnly }
   );
+  drawLevelPreviewHintsButton(levelPreviewStageCtx, layout, { activeSection: levelPreviewState.activeSection });
+  drawLevelPreviewHintOverlay(levelPreviewStageCtx, layout, level);
+  drawLevelPreviewQuitWindowOverlay(levelPreviewStageCtx, gameRect);
   drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
 }
 
@@ -17126,6 +22828,7 @@ function renderLevelPreviewSettingsStage() {
   drawLevelPreviewStageSections(levelPreviewStageCtx, layout, {
     activeSection: "settings",
     interactive: true,
+    backgroundTargetRects: backgroundRender.targetRects,
   });
   addLevelPreviewBackgroundTargetHitRegions(backgroundRender.targetRects);
   drawLevelPreviewSettingsGuiAssets(levelPreviewStageCtx, backgroundRender);
@@ -17135,9 +22838,11 @@ function renderLevelPreviewSettingsStage() {
       layout.contentRect,
       "No GUI background image is flagged yet."
     );
+    drawLevelPreviewQuitWindowOverlay(levelPreviewStageCtx, gameRect);
     drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
     return;
   }
+  drawLevelPreviewQuitWindowOverlay(levelPreviewStageCtx, gameRect);
   drawLevelPreviewStageCursorOverlay(levelPreviewStageCtx, gameRect);
 }
 
@@ -17154,8 +22859,108 @@ function handleLevelPreviewStageCanvasClick(event) {
     return;
   }
   const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
+  if (isRuntimeAnswerSheetCompletionHoldUiLockActive()) {
+    if (tryHandleRuntimeAnswerSheetCompletionHoldInput(event)) {
+      return;
+    }
+    event.preventDefault();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    if (typeof event.stopPropagation === "function") {
+      event.stopPropagation();
+    }
+    return;
+  }
+  if (levelPreviewState.quitWindowOpen) {
+    const quitAction = getLevelPreviewQuitWindowActionAtCanvasPoint(point);
+    if (quitAction === "yes") {
+      void requestRuntimeQuitToDesktop();
+      return;
+    }
+    if (quitAction === "no") {
+      closeLevelPreviewQuitWindow();
+    }
+    return;
+  }
+  if (handleRuntimeFrontFlowClick(point)) {
+    return;
+  }
   let hit = findLevelPreviewStageHitRegion(point);
   if (!hit) {
+    const hoveredSectionTabSectionId = getLevelPreviewSectionTabHoverSectionId(point);
+    if (hoveredSectionTabSectionId) {
+      hit = {
+        type: "section-tab",
+        data: { sectionId: hoveredSectionTabSectionId },
+      };
+    }
+  }
+  if (!hit) {
+    return;
+  }
+  if (levelPreviewState.hintOverlayOpen) {
+    if (levelPreviewState.suppressHintOverlayClick) {
+      levelPreviewState.suppressHintOverlayClick = false;
+      return;
+    }
+    if (hit.type === "hint-next-button") {
+      levelPreviewState.hintNextButtonPressed = false;
+      return;
+    }
+    if (hit.type === "hint-overlay-close") {
+      closeLevelPreviewHintOverlay();
+      renderLevelPreviewModal();
+      return;
+    }
+    if (String(hit.type || "").startsWith("hint-overlay")) {
+      const underlyingHit = findLevelPreviewStageHitRegionExcludingTypes(point, [
+        "hint-overlay-backdrop",
+        "hint-overlay-image",
+        "hint-overlay-close",
+        "hint-next-button",
+      ]);
+      if (underlyingHit && underlyingHit.type === "background-target") {
+        closeLevelPreviewHintOverlay();
+        hit = underlyingHit;
+      } else {
+        if (hit.type === "hint-overlay-backdrop") {
+          closeLevelPreviewHintOverlay();
+          renderLevelPreviewModal();
+        }
+        return;
+      }
+    }
+  }
+  if (hit.type === "hints-button") {
+    setLevelPreviewHintsButtonPressed(false);
+    const opened = openLevelPreviewHintOverlay(getLevelPreviewLevel());
+    if (!opened) {
+      window.alert("No hint images assigned to this level yet.");
+      return;
+    }
+    renderLevelPreviewModal();
+    return;
+  }
+  if (hit.type === "section-tab" && hit.data && hit.data.sectionId) {
+    const targetSection = String(hit.data.sectionId || "");
+    if (LEVEL_PREVIEW_STAGE_SECTION_ORDER.includes(targetSection) && targetSection !== levelPreviewState.activeSection) {
+      levelPreviewState.activeSection = targetSection;
+      if (targetSection === "answers") {
+        preloadLevelPreviewAnswerSheetAssets(getLevelPreviewLevel());
+      }
+      levelPreviewState.isViewerOpen = false;
+      levelPreviewState.dialogHotspotId = null;
+      resetLevelPreviewDialogInventorySelection();
+      levelPreviewStageHoveredHotspotId = "";
+      levelPreviewStageHoveredThumbEvidenceId = "";
+      levelPreviewStageHoveredInventoryItemId = "";
+      levelPreviewStageHoveredInventoryInterfaceTabId = "";
+      if (IS_RUNTIME_MODE && targetSection === "settings") {
+        void syncRuntimeFullscreenCheckboxFromHost();
+      }
+      renderLevelPreviewModal();
+    }
     return;
   }
   if (levelPreviewState.dialogHotspotId && hit.type === "scene-image") {
@@ -17164,7 +22969,7 @@ function handleLevelPreviewStageCanvasClick(event) {
       hit = nonSceneHit;
     }
   }
-  if (levelPreviewState.dialogHotspotId && !isLevelPreviewDialogOverlayHitType(hit.type)) {
+  if (levelPreviewState.dialogHotspotId && hit.type !== "hints-button" && !isLevelPreviewDialogOverlayHitType(hit.type)) {
     const backgroundTargetHit = findLevelPreviewStageHitRegionByType(point, "background-target");
     if (backgroundTargetHit) {
       hit = backgroundTargetHit;
@@ -17205,6 +23010,9 @@ function handleLevelPreviewStageCanvasClick(event) {
       if (targetSection === "answers") {
         preloadLevelPreviewAnswerSheetAssets(getLevelPreviewLevel());
       }
+      if (IS_RUNTIME_MODE && targetSection === "settings") {
+        void syncRuntimeFullscreenCheckboxFromHost();
+      }
     }
     levelPreviewState.isViewerOpen = false;
     levelPreviewState.dialogHotspotId = null;
@@ -17218,7 +23026,14 @@ function handleLevelPreviewStageCanvasClick(event) {
   if (levelPreviewState.activeSection === "settings" && hit.type === "settings-fullscreen-checkbox") {
     levelPreviewSettingsCheckboxState.checked = !levelPreviewSettingsCheckboxState.checked;
     playLevelPreviewSoundEffect(levelPreviewSettingsCheckboxState.checked ? "checkboxClick" : "checkboxUncheck");
+    if (IS_RUNTIME_MODE) {
+      void applyRuntimeFullscreenCheckboxState(levelPreviewSettingsCheckboxState.checked);
+    }
     renderLevelPreviewModal();
+    return;
+  }
+  if (levelPreviewState.activeSection === "settings" && hit.type === "settings-exit-to-desktop") {
+    openLevelPreviewQuitWindow({ forceRender: true });
     return;
   }
   if (levelPreviewState.activeSection !== "evidence") {
@@ -17273,25 +23088,43 @@ function handleLevelPreviewStageCanvasClick(event) {
       Array.isArray(hotspot.inventoryItems)
         ? hotspot.inventoryItems.find((entry) => entry && entry.id === itemId)
         : null;
-    if (!item || !item.isComputerInterface) {
+    if (!item) {
       return;
     }
-    const interfaceImages = getAssignedInterfaceImagesByIds(item.computerInterfaceImageIds);
-    if (!interfaceImages.length) {
+    const interfaceImages = item.isComputerInterface
+      ? getAssignedInterfaceImagesByIds(item.computerInterfaceImageIds)
+      : [];
+    if (interfaceImages.length) {
+      preloadLevelPreviewInterfaceImagesByIds(item.computerInterfaceImageIds);
+      startLevelPreviewInventoryInterfaceOpenAnimation(
+        hotspot.id,
+        item.id,
+        interfaceImages[0].id,
+        {
+          x: Number(hit.x || 0) + Number(hit.width || 0) / 2,
+          y: Number(hit.y || 0) + Number(hit.height || 0) / 2,
+        }
+      );
+      levelPreviewState.dialogInventoryItemId = item.id;
+      levelPreviewState.dialogInventoryInterfaceImageId = interfaceImages[0].id;
+      renderLevelPreviewModal();
       return;
     }
-    preloadLevelPreviewInterfaceImagesByIds(item.computerInterfaceImageIds);
+
+    if (!item.allowLargeView) {
+      return;
+    }
     startLevelPreviewInventoryInterfaceOpenAnimation(
       hotspot.id,
       item.id,
-      interfaceImages[0].id,
+      LEVEL_PREVIEW_INVENTORY_LARGE_VIEW_ANIMATION_ID,
       {
         x: Number(hit.x || 0) + Number(hit.width || 0) / 2,
         y: Number(hit.y || 0) + Number(hit.height || 0) / 2,
       }
     );
     levelPreviewState.dialogInventoryItemId = item.id;
-    levelPreviewState.dialogInventoryInterfaceImageId = interfaceImages[0].id;
+    levelPreviewState.dialogInventoryInterfaceImageId = null;
     renderLevelPreviewModal();
     return;
   }
@@ -17334,6 +23167,208 @@ function handleLevelPreviewStageCanvasClick(event) {
   }
 }
 
+function isLevelPreviewAnswerSheetInteractiveHover(point) {
+  if (
+    !point ||
+    isRuntimeAnswerSheetCompletionHoldUiLockActive() ||
+    levelPreviewState.activeSection !== "answers" ||
+    !answerSheetEditor.previewOnly ||
+    !answerSheetEditor.testMode
+  ) {
+    return false;
+  }
+  const level = getAnswerSheetEditorLevel();
+  const answerSheet = level ? getAnswerSheetForLevel(level) : null;
+  const viewport = answerSheetEditor.viewport;
+  if (
+    !answerSheet ||
+    !viewport ||
+    !Number.isFinite(Number(viewport.drawX)) ||
+    !Number.isFinite(Number(viewport.drawY)) ||
+    !Number.isFinite(Number(viewport.drawWidth)) ||
+    !Number.isFinite(Number(viewport.drawHeight)) ||
+    !Number.isFinite(Number(viewport.scale)) ||
+    Number(viewport.scale) <= 0
+  ) {
+    return false;
+  }
+  if (
+    point.x < viewport.drawX ||
+    point.x > viewport.drawX + viewport.drawWidth ||
+    point.y < viewport.drawY ||
+    point.y > viewport.drawY + viewport.drawHeight
+  ) {
+    return false;
+  }
+  const imagePoint = {
+    x: clamp((point.x - viewport.drawX) / viewport.scale, 0, viewport.imageWidth),
+    y: clamp((point.y - viewport.drawY) / viewport.scale, 0, viewport.imageHeight),
+  };
+  if (findAnswerSheetTestTokenAtImagePoint(answerSheet, imagePoint)) {
+    return true;
+  }
+  return Boolean(findAnswerSheetTestCheckboxAtImagePoint(answerSheet, imagePoint));
+}
+
+function isLevelPreviewSettingsInteractiveHover(point) {
+  if (!point || levelPreviewState.activeSection !== "settings") {
+    return false;
+  }
+  const pointInRect = (rect, padding = 0) => {
+    if (
+      !rect ||
+      !Number.isFinite(Number(rect.x)) ||
+      !Number.isFinite(Number(rect.y)) ||
+      !Number.isFinite(Number(rect.width)) ||
+      !Number.isFinite(Number(rect.height))
+    ) {
+      return false;
+    }
+    const pad = Math.max(0, Number(padding) || 0);
+    return (
+      point.x >= Number(rect.x) - pad &&
+      point.x <= Number(rect.x) + Number(rect.width) + pad &&
+      point.y >= Number(rect.y) - pad &&
+      point.y <= Number(rect.y) + Number(rect.height) + pad
+    );
+  };
+  const metrics = levelPreviewSettingsSliderState.renderMetrics;
+  if (metrics && (pointInRect(metrics.trackRect, 4) || pointInRect(metrics.handleRect, 4))) {
+    return true;
+  }
+  if (pointInRect(levelPreviewSettingsCheckboxState.renderRect, 4)) {
+    return true;
+  }
+  const stageCanvas = elements.levelPreviewStageCanvas;
+  if (!stageCanvas) {
+    return false;
+  }
+  const canvasRect = stageCanvas.getBoundingClientRect();
+  const canvasWidth = Number(canvasRect.width) || 0;
+  const canvasHeight = Number(canvasRect.height) || 0;
+  if (canvasWidth <= 0 || canvasHeight <= 0) {
+    return false;
+  }
+  const gameRect = getLevelPreviewFittedGameRect(canvasWidth, canvasHeight);
+  if (!gameRect) {
+    return false;
+  }
+  const sliderValue = getLevelPreviewSettingsSliderValue();
+  const trackCanonicalRect = {
+    x: SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_X,
+    y: SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_Y,
+    width: SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_WIDTH,
+    height: SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_HEIGHT,
+  };
+  const handleCenterCanonicalX =
+    SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_X +
+    SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_WIDTH * sliderValue;
+  const handleCanonicalRect = {
+    x: handleCenterCanonicalX - SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_WIDTH / 2,
+    y:
+      SETTINGS_PREVIEW_VOLUME_SLIDER_FILL_CANONICAL_Y +
+      (SETTINGS_PREVIEW_VOLUME_SLIDER_FALLBACK_CANONICAL_HEIGHT -
+        SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_HEIGHT) /
+        2,
+    width: SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_WIDTH,
+    height: SETTINGS_PREVIEW_VOLUME_SLIDER_HANDLE_FALLBACK_CANONICAL_HEIGHT,
+  };
+  const checkboxCanonicalRect = {
+    x: SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_CANONICAL_X,
+    y: SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_CANONICAL_Y,
+    width: SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_FALLBACK_CANONICAL_WIDTH,
+    height: SETTINGS_PREVIEW_FULLSCREEN_CHECKBOX_FALLBACK_CANONICAL_HEIGHT,
+  };
+  const exitToDesktopCanonicalRect = {
+    x: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_X,
+    y: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_Y,
+    width: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_WIDTH,
+    height: SETTINGS_PREVIEW_EXIT_TO_DESKTOP_CANONICAL_HEIGHT,
+  };
+  const fallbackTrackRect = mapLevelPreviewCanonicalRectToCanvasRect(trackCanonicalRect, gameRect);
+  const fallbackHandleRect = mapLevelPreviewCanonicalRectToCanvasRect(handleCanonicalRect, gameRect);
+  const fallbackCheckboxRect = mapLevelPreviewCanonicalRectToCanvasRect(checkboxCanonicalRect, gameRect);
+  const fallbackExitToDesktopRect = mapLevelPreviewCanonicalRectToCanvasRect(exitToDesktopCanonicalRect, gameRect);
+  if (
+    pointInRect(fallbackTrackRect, 6) ||
+    pointInRect(fallbackHandleRect, 6) ||
+    pointInRect(fallbackCheckboxRect, 6) ||
+    pointInRect(fallbackExitToDesktopRect, 6)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function getLevelPreviewSectionTabHoverSectionId(point) {
+  if (!point || !elements.levelPreviewStageCanvas) {
+    return "";
+  }
+  const sectionTabHit = findLevelPreviewStageHitRegionByType(point, "section-tab");
+  if (sectionTabHit && sectionTabHit.data && sectionTabHit.data.sectionId) {
+    const sectionId = String(sectionTabHit.data.sectionId || "");
+    if (sectionId && sectionId !== levelPreviewState.activeSection) {
+      return sectionId;
+    }
+  }
+  const backgroundTargetHit = findLevelPreviewStageHitRegionByType(point, "background-target");
+  if (backgroundTargetHit && backgroundTargetHit.data && backgroundTargetHit.data.imageId) {
+    const sectionId = getLevelPreviewSectionIdForBackgroundImageId(backgroundTargetHit.data.imageId);
+    if (sectionId && sectionId !== levelPreviewState.activeSection) {
+      return sectionId;
+    }
+  }
+  const hasExplicitSectionSwitchHitRegions = levelPreviewStageHitRegions.some((region) => {
+    if (!region || !region.type) {
+      return false;
+    }
+    if (region.type === "section-tab" && region.data && region.data.sectionId) {
+      const sectionId = String(region.data.sectionId || "");
+      return Boolean(sectionId && sectionId !== levelPreviewState.activeSection);
+    }
+    if (region.type === "background-target" && region.data && region.data.imageId) {
+      const sectionId = getLevelPreviewSectionIdForBackgroundImageId(region.data.imageId);
+      return Boolean(sectionId && sectionId !== levelPreviewState.activeSection);
+    }
+    return false;
+  });
+  if (hasExplicitSectionSwitchHitRegions) {
+    return "";
+  }
+  const stageCanvas = elements.levelPreviewStageCanvas;
+  const canvasRect = stageCanvas.getBoundingClientRect();
+  const canvasWidth = Number(canvasRect.width) || 0;
+  const canvasHeight = Number(canvasRect.height) || 0;
+  if (canvasWidth <= 0 || canvasHeight <= 0) {
+    return "";
+  }
+  const gameRect = getLevelPreviewFittedGameRect(canvasWidth, canvasHeight);
+  if (!gameRect) {
+    return "";
+  }
+  for (const sectionId of LEVEL_PREVIEW_STAGE_SECTION_ORDER) {
+    if (!sectionId || sectionId === levelPreviewState.activeSection) {
+      continue;
+    }
+    const canonicalRect = getDefaultGuiBackgroundTriggerRectForSection(
+      sectionId,
+      LEVEL_PREVIEW_GAME_NATIVE_WIDTH,
+      LEVEL_PREVIEW_GAME_NATIVE_HEIGHT
+    );
+    const canvasTargetRect = mapLevelPreviewCanonicalRectToCanvasRect(canonicalRect, gameRect);
+    if (
+      canvasTargetRect &&
+      point.x >= Number(canvasTargetRect.x) &&
+      point.x <= Number(canvasTargetRect.x) + Number(canvasTargetRect.width) &&
+      point.y >= Number(canvasTargetRect.y) &&
+      point.y <= Number(canvasTargetRect.y) + Number(canvasTargetRect.height)
+    ) {
+      return sectionId;
+    }
+  }
+  return "";
+}
+
 function handleLevelPreviewStageCanvasMouseMove(event) {
   if (
     !elements.levelPreviewModal ||
@@ -17343,8 +23378,70 @@ function handleLevelPreviewStageCanvasMouseMove(event) {
   ) {
     return;
   }
+  if (levelPreviewState.quitWindowOpen) {
+    const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
+    const quitAction = getLevelPreviewQuitWindowActionAtCanvasPoint(point);
+    const cursorOverlayMoved = setLevelPreviewStageCursorOverlayPosition(point, true);
+    setLevelPreviewStageCursor(quitAction ? "pointer" : "default");
+    if (cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay()) {
+      queueLevelPreviewStageCanvasRedraw();
+    }
+    return;
+  }
   const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
+  if (isRuntimeAnswerSheetCompletionHoldUiLockActive()) {
+    const cursorOverlayChanged = setLevelPreviewStageCursorOverlayPosition(null, false);
+    setLevelPreviewStageCursor("default");
+    let needsRedraw = cursorOverlayChanged;
+    if (levelPreviewState.hintsButtonPressed) {
+      levelPreviewState.hintsButtonPressed = false;
+      needsRedraw = true;
+    }
+    if (levelPreviewState.hintNextButtonPressed) {
+      levelPreviewState.hintNextButtonPressed = false;
+      needsRedraw = true;
+    }
+    if (stopLevelPreviewHintNextButtonHold()) {
+      needsRedraw = true;
+    }
+    if (stopLevelPreviewHintNextButtonReleaseReverse()) {
+      needsRedraw = true;
+    }
+    if (
+      levelPreviewStageHoveredHotspotId ||
+      levelPreviewStageHoveredThumbEvidenceId ||
+      levelPreviewStageHoveredInventoryItemId ||
+      levelPreviewStageHoveredInventoryInterfaceTabId
+    ) {
+      levelPreviewStageHoveredHotspotId = "";
+      levelPreviewStageHoveredThumbEvidenceId = "";
+      levelPreviewStageHoveredInventoryItemId = "";
+      levelPreviewStageHoveredInventoryInterfaceTabId = "";
+      needsRedraw = true;
+    }
+    if (needsRedraw) {
+      queueLevelPreviewStageCanvasRedraw();
+    }
+    return;
+  }
   const cursorOverlayMoved = setLevelPreviewStageCursorOverlayPosition(point, true);
+  if (handleRuntimeFrontFlowPointerMove(point, cursorOverlayMoved)) {
+    return;
+  }
+  const answerSheetTokenDragging =
+    levelPreviewState.activeSection === "answers" &&
+    answerSheetEditor.previewOnly &&
+    answerSheetEditor.testMode &&
+    answerSheetEditor.testState &&
+    typeof answerSheetEditor.testState === "object" &&
+    Boolean(String(answerSheetEditor.testState.draggingTokenId || ""));
+  if (answerSheetTokenDragging) {
+    setLevelPreviewStageCursor("grabbing");
+    if (cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay()) {
+      queueLevelPreviewStageCanvasRedraw();
+    }
+    return;
+  }
   if (levelPreviewSettingsSliderState.dragging) {
     setLevelPreviewStageCursor("grabbing");
     if (cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay()) {
@@ -17353,26 +23450,68 @@ function handleLevelPreviewStageCanvasMouseMove(event) {
     return;
   }
   let hit = findLevelPreviewStageHitRegion(point);
-  if (levelPreviewState.dialogHotspotId && hit && !isLevelPreviewDialogOverlayHitType(hit.type)) {
+  if (
+    !levelPreviewState.hintOverlayOpen &&
+    levelPreviewState.dialogHotspotId &&
+    hit &&
+    hit.type !== "hints-button" &&
+    !isLevelPreviewDialogOverlayHitType(hit.type)
+  ) {
     const backgroundTargetHit = findLevelPreviewStageHitRegionByType(point, "background-target");
     if (backgroundTargetHit) {
       hit = backgroundTargetHit;
     }
   }
-  const pointerTypes = new Set([
-    "thumb",
-    "viewer-close",
-    "hotspot",
-    "dialog-close",
-    "dialog-backdrop",
-    "inventory-item",
-    "dialog-interface-trigger",
-    "background-target",
-    "settings-slider-track",
-    "settings-slider-handle",
-    "settings-fullscreen-checkbox",
-  ]);
-  setLevelPreviewStageCursor(hit && pointerTypes.has(hit.type) ? "pointer" : "default");
+  if (levelPreviewState.hintOverlayOpen) {
+    let hintHoldStateChanged = false;
+    const isHintNextButtonHit = Boolean(hit && hit.type === "hint-next-button");
+    const canAdvanceHint =
+      isHintNextButtonHit &&
+      (hit.data && Object.prototype.hasOwnProperty.call(hit.data, "canAdvanceHint")
+        ? Boolean(hit.data.canAdvanceHint)
+        : true);
+    if (!canAdvanceHint && levelPreviewState.hintNextHoldActive) {
+      const currentProgress = getLevelPreviewHintNextButtonVisualProgress();
+      if (startLevelPreviewHintNextButtonReleaseReverse(currentProgress)) {
+        hintHoldStateChanged = true;
+      }
+      if (levelPreviewState.hintNextButtonPressed) {
+        levelPreviewState.hintNextButtonPressed = false;
+        hintHoldStateChanged = true;
+      }
+    }
+    const overlayPointer = Boolean(
+      (hit && hit.type === "hint-next-button") ||
+      (hit && hit.type === "hint-overlay-close")
+    );
+    setLevelPreviewStageCursor(overlayPointer ? "pointer" : "default");
+    let needsRedraw = (cursorOverlayMoved && shouldDrawLevelPreviewStageCursorOverlay()) || hintHoldStateChanged;
+    if (
+      levelPreviewStageHoveredHotspotId ||
+      levelPreviewStageHoveredThumbEvidenceId ||
+      levelPreviewStageHoveredInventoryItemId ||
+      levelPreviewStageHoveredInventoryInterfaceTabId
+    ) {
+      levelPreviewStageHoveredHotspotId = "";
+      levelPreviewStageHoveredThumbEvidenceId = "";
+      levelPreviewStageHoveredInventoryItemId = "";
+      levelPreviewStageHoveredInventoryInterfaceTabId = "";
+      needsRedraw = true;
+    }
+    if (needsRedraw) {
+      queueLevelPreviewStageCanvasRedraw();
+    }
+    return;
+  }
+  const answerSheetInteractiveHover = isLevelPreviewAnswerSheetInteractiveHover(point);
+  const settingsInteractiveHover = isLevelPreviewSettingsInteractiveHover(point);
+  const hoveredSectionTabSectionId = getLevelPreviewSectionTabHoverSectionId(point);
+  const shouldUsePointerCursor =
+    Boolean(hit && LEVEL_PREVIEW_STAGE_POINTER_HIT_TYPES.has(hit.type)) ||
+    answerSheetInteractiveHover ||
+    settingsInteractiveHover ||
+    Boolean(hoveredSectionTabSectionId);
+  setLevelPreviewStageCursor(shouldUsePointerCursor ? "pointer" : "default");
 
   const hoveredHotspotId =
     levelPreviewState.activeSection === "evidence" && hit && hit.type === "hotspot" && hit.data
@@ -17420,11 +23559,35 @@ function handleLevelPreviewStageCanvasMouseLeave() {
   if (!elements.levelPreviewStageCanvas) {
     return;
   }
+  let hintNextButtonReleased = false;
+  if (levelPreviewState.hintNextHoldActive) {
+    const currentProgress = getLevelPreviewHintNextButtonVisualProgress();
+    if (startLevelPreviewHintNextButtonReleaseReverse(currentProgress)) {
+      hintNextButtonReleased = true;
+    } else if (stopLevelPreviewHintNextButtonHold()) {
+      hintNextButtonReleased = true;
+    }
+  } else if (stopLevelPreviewHintNextButtonHold()) {
+    hintNextButtonReleased = true;
+  }
+  if (levelPreviewState.hintNextButtonPressed) {
+    levelPreviewState.hintNextButtonPressed = false;
+    hintNextButtonReleased = true;
+  }
+  setLevelPreviewHintsButtonPressed(false);
   const cursorOverlayChanged = setLevelPreviewStageCursorOverlayPosition(null, false);
   if (!levelPreviewSettingsSliderState.dragging) {
     setLevelPreviewStageCursor("default");
   }
-  let needsRedraw = cursorOverlayChanged;
+  let needsRedraw = cursorOverlayChanged || hintNextButtonReleased;
+  if (
+    isRuntimeFrontFlowActive() &&
+    (runtimeFrontFlowState.hoveredLevelId || runtimeFrontFlowState.hoveredViewMedalsButton)
+  ) {
+    runtimeFrontFlowState.hoveredLevelId = "";
+    runtimeFrontFlowState.hoveredViewMedalsButton = false;
+    needsRedraw = true;
+  }
   if (
     levelPreviewStageHoveredHotspotId ||
     levelPreviewStageHoveredThumbEvidenceId ||
@@ -17442,6 +23605,19 @@ function handleLevelPreviewStageCanvasMouseLeave() {
   }
 }
 
+function setLevelPreviewHintsButtonPressed(pressed, options = {}) {
+  const nextPressed = Boolean(pressed);
+  if (Boolean(levelPreviewState.hintsButtonPressed) === nextPressed) {
+    return false;
+  }
+  levelPreviewState.hintsButtonPressed = nextPressed;
+  if (options && options.redraw === false) {
+    return true;
+  }
+  queueLevelPreviewStageCanvasRedraw();
+  return true;
+}
+
 function handleLevelPreviewStageCanvasMouseDown(event) {
   if (
     !elements.levelPreviewModal ||
@@ -17451,11 +23627,76 @@ function handleLevelPreviewStageCanvasMouseDown(event) {
   ) {
     return;
   }
-  if (event.button !== 0 || levelPreviewState.activeSection !== "settings") {
+  if (event.button !== 0) {
+    return;
+  }
+  if (tryHandleRuntimeTitleScreenAdvanceInput(event)) {
+    return;
+  }
+  if (levelPreviewState.quitWindowOpen) {
+    event.preventDefault();
+    return;
+  }
+  if (isRuntimeFrontFlowActive()) {
     return;
   }
   const point = getCanvasPoint(event, elements.levelPreviewStageCanvas);
+  if (isRuntimeAnswerSheetCompletionHoldUiLockActive()) {
+    if (tryHandleRuntimeAnswerSheetCompletionHoldInput(event)) {
+      return;
+    }
+    event.preventDefault();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    if (typeof event.stopPropagation === "function") {
+      event.stopPropagation();
+    }
+    return;
+  }
   const hit = findLevelPreviewStageHitRegion(point);
+  if (levelPreviewState.hintOverlayOpen) {
+    levelPreviewState.suppressHintOverlayClick = false;
+    setLevelPreviewHintsButtonPressed(false);
+    const canAdvanceHint =
+      hit &&
+      hit.type === "hint-next-button" &&
+      (hit.data && Object.prototype.hasOwnProperty.call(hit.data, "canAdvanceHint")
+        ? Boolean(hit.data.canAdvanceHint)
+        : true);
+    const nextPressed = Boolean(canAdvanceHint);
+    stopLevelPreviewHintNextButtonHold();
+    if (levelPreviewState.hintNextButtonPressed !== nextPressed) {
+      levelPreviewState.hintNextButtonPressed = nextPressed;
+      queueLevelPreviewStageCanvasRedraw();
+    }
+    if (nextPressed) {
+      levelPreviewState.suppressHintOverlayClick = true;
+      startLevelPreviewHintNextButtonHold();
+      queueLevelPreviewStageCanvasRedraw();
+    }
+    event.preventDefault();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    if (typeof event.stopPropagation === "function") {
+      event.stopPropagation();
+    }
+    return;
+  }
+  if (hit && hit.type === "hints-button") {
+    setLevelPreviewHintsButtonPressed(true);
+    event.preventDefault();
+    return;
+  }
+  if (levelPreviewState.hintNextButtonPressed) {
+    levelPreviewState.hintNextButtonPressed = false;
+    queueLevelPreviewStageCanvasRedraw();
+  }
+  setLevelPreviewHintsButtonPressed(false);
+  if (levelPreviewState.activeSection !== "settings") {
+    return;
+  }
   if (!hit || (hit.type !== "settings-slider-handle" && hit.type !== "settings-slider-track")) {
     return;
   }
@@ -17473,6 +23714,62 @@ function handleLevelPreviewStageCanvasMouseDown(event) {
     hit.type === "settings-slider-handle" ? point.x - metrics.handleRect.x : metrics.handleRect.width / 2;
   beginLevelPreviewSettingsSliderDrag(point.x, nextPointerOffsetX);
   event.preventDefault();
+}
+
+function handleLevelPreviewStageCanvasMouseUp(event) {
+  if (!event || event.button !== 0) {
+    return;
+  }
+  if (isRuntimeAnswerSheetCompletionHoldUiLockActive()) {
+    if (tryHandleRuntimeAnswerSheetCompletionHoldInput(event)) {
+      return;
+    }
+    event.preventDefault();
+    return;
+  }
+  if (levelPreviewState.quitWindowOpen) {
+    return;
+  }
+  if (isRuntimeFrontFlowActive()) {
+    return;
+  }
+  let needsRedraw = false;
+  if (levelPreviewState.hintOverlayOpen && levelPreviewState.hintNextHoldActive) {
+    const hintHoldProgress = getLevelPreviewHintNextButtonHoldProgress();
+    if (hintHoldProgress >= 1) {
+      const advanced = showNextLevelPreviewHintImage(getLevelPreviewLevel());
+      stopLevelPreviewHintNextButtonHold();
+      stopLevelPreviewHintNextButtonReleaseReverse();
+      if (advanced) {
+        needsRedraw = true;
+      }
+    } else if (startLevelPreviewHintNextButtonReleaseReverse(hintHoldProgress)) {
+      needsRedraw = true;
+    }
+  }
+  if (stopLevelPreviewHintNextButtonHold()) {
+    needsRedraw = true;
+  }
+  if (levelPreviewState.hintNextButtonPressed) {
+    levelPreviewState.hintNextButtonPressed = false;
+    needsRedraw = true;
+  }
+  if (needsRedraw) {
+    queueLevelPreviewStageCanvasRedraw();
+  }
+  setLevelPreviewHintsButtonPressed(false);
+}
+
+function handleLevelPreviewStageCanvasWheel(event) {
+  if (
+    !elements.levelPreviewModal ||
+    elements.levelPreviewModal.classList.contains("hidden") ||
+    !elements.levelPreviewStageCanvas ||
+    elements.levelPreviewStageCanvas.classList.contains("hidden")
+  ) {
+    return;
+  }
+  tryHandleRuntimeLevelSelectCarouselWheel(event);
 }
 
 function queueLevelPreviewAnswerSheetLayoutUpdate() {
@@ -17497,12 +23794,18 @@ function initializeLevelPreviewThumbLayoutObserver() {
     levelPreviewLayoutObserver.disconnect();
   }
   levelPreviewLayoutObserver = new ResizeObserver(() => {
+    if (IS_RUNTIME_MODE) {
+      return;
+    }
     queueLevelPreviewStageCanvasRedraw();
     queueLevelPreviewAnswerSheetLayoutUpdate();
   });
   levelPreviewLayoutObserver.observe(card);
   window.addEventListener("resize", () => {
     if (!elements.levelPreviewModal.classList.contains("hidden")) {
+      if (IS_RUNTIME_MODE) {
+        return;
+      }
       queueLevelPreviewStageCanvasRedraw();
       queueLevelPreviewAnswerSheetLayoutUpdate();
     }
@@ -17522,6 +23825,9 @@ function openLevelPreviewModal() {
     window.alert("Select a level to preview.");
     return;
   }
+  if (!IS_RUNTIME_MODE) {
+    setRuntimeFrontFlowPhase(RUNTIME_FRONT_FLOW_PHASE_GAME);
+  }
   const evidence = Array.isArray(level.evidence) ? level.evidence : [];
   const hasSelectedEvidence = evidence.some((entry) => entry && entry.id === state.selectedEvidenceId);
   const fallbackEvidence = evidence.find((entry) => Boolean(entry));
@@ -17532,6 +23838,16 @@ function openLevelPreviewModal() {
       ? fallbackEvidence.id
       : null;
   levelPreviewState.isViewerOpen = false;
+  levelPreviewState.hintsButtonPressed = false;
+  levelPreviewState.hintOverlayOpen = false;
+  levelPreviewState.hintImageIndex = -1;
+  levelPreviewState.hintNextButtonPressed = false;
+  levelPreviewState.hintNextHoldActive = false;
+  levelPreviewState.hintNextHoldStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseActive = false;
+  levelPreviewState.hintNextReleaseReverseStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseStartProgress = 0;
+  levelPreviewState.suppressHintOverlayClick = false;
   resetLevelPreviewEvidenceViewerOpenAnimation();
   levelPreviewState.activeSection = "evidence";
   levelPreviewState.dialogHotspotId = null;
@@ -17541,6 +23857,9 @@ function openLevelPreviewModal() {
     answers: null,
     settings: null,
   };
+  levelPreviewState.quitWindowOpen = false;
+  levelPreviewState.answerSheetTestStateLevelId = null;
+  levelPreviewState.answerSheetTestState = null;
   levelPreviewStageHoveredHotspotId = "";
   levelPreviewStageHoveredThumbEvidenceId = "";
   levelPreviewStageHoveredInventoryItemId = "";
@@ -17549,13 +23868,30 @@ function openLevelPreviewModal() {
   clearLevelPreviewStageHitRegions();
   elements.levelPreviewModal.classList.remove("hidden");
   preloadLevelPreviewAnswerSheetAssets(level);
+  preloadLevelPreviewEvidenceAssets(level);
   preloadLevelPreviewBackgroundAssets();
-  if (elements.levelPreviewSizeSelect && LEVEL_PREVIEW_SIZE_PRESET_MAP.has(elements.levelPreviewSizeSelect.value)) {
-    applyLevelPreviewDialogSizePreset(elements.levelPreviewSizeSelect.value);
+  preloadLevelPreviewHintAssets(level);
+  if (IS_RUNTIME_MODE) {
+    const previewCard = elements.levelPreviewModal.querySelector(".level-preview-card");
+    if (previewCard) {
+      previewCard.style.left = "";
+      previewCard.style.top = "";
+      previewCard.style.width = "";
+      previewCard.style.height = "";
+      previewCard.style.minWidth = "";
+      previewCard.style.minHeight = "";
+    }
+  } else {
+    if (elements.levelPreviewSizeSelect && LEVEL_PREVIEW_SIZE_PRESET_MAP.has(elements.levelPreviewSizeSelect.value)) {
+      applyLevelPreviewDialogSizePreset(elements.levelPreviewSizeSelect.value);
+    }
+    centerLevelPreviewCard();
   }
-  centerLevelPreviewCard();
   renderLevelPreviewModal();
   queueLevelPreviewStageCanvasRedraw();
+  if (IS_RUNTIME_MODE) {
+    void syncRuntimeFullscreenCheckboxFromHost();
+  }
 }
 
 function closeLevelPreviewModal() {
@@ -17567,9 +23903,20 @@ function closeLevelPreviewModal() {
     levelPreviewStageCanvasRafId = null;
   }
   elements.levelPreviewModal.classList.add("hidden");
+  setRuntimeFrontFlowPhase(RUNTIME_FRONT_FLOW_PHASE_GAME);
   levelPreviewState.levelId = null;
   levelPreviewState.evidenceId = null;
   levelPreviewState.isViewerOpen = false;
+  levelPreviewState.hintsButtonPressed = false;
+  levelPreviewState.hintOverlayOpen = false;
+  levelPreviewState.hintImageIndex = -1;
+  levelPreviewState.hintNextButtonPressed = false;
+  levelPreviewState.hintNextHoldActive = false;
+  levelPreviewState.hintNextHoldStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseActive = false;
+  levelPreviewState.hintNextReleaseReverseStartedAtMs = 0;
+  levelPreviewState.hintNextReleaseReverseStartProgress = 0;
+  levelPreviewState.suppressHintOverlayClick = false;
   resetLevelPreviewEvidenceViewerOpenAnimation();
   levelPreviewState.activeSection = "evidence";
   levelPreviewState.dialogHotspotId = null;
@@ -17579,8 +23926,11 @@ function closeLevelPreviewModal() {
     answers: null,
     settings: null,
   };
+  levelPreviewState.quitWindowOpen = false;
+  levelPreviewState.answerSheetTestStateLevelId = null;
+  levelPreviewState.answerSheetTestState = null;
   closeLevelPreviewHotspotOverlay();
-  endLevelPreviewAnswerSheetSession();
+  endLevelPreviewAnswerSheetSession({ preserveTestState: false });
   if (elements.levelPreviewStageCanvas) {
     elements.levelPreviewStageCanvas.classList.add("hidden");
   }
@@ -17610,6 +23960,53 @@ function closeLevelPreviewViewer() {
   renderLevelPreviewModal();
 }
 
+function openLevelPreviewQuitWindow(options = {}) {
+  if (!elements.levelPreviewModal || elements.levelPreviewModal.classList.contains("hidden")) {
+    return false;
+  }
+  const alreadyOpen = Boolean(levelPreviewState.quitWindowOpen);
+  levelPreviewState.quitWindowOpen = true;
+  if (levelPreviewState.hintOverlayOpen) {
+    closeLevelPreviewHintOverlay();
+  }
+  if (levelPreviewState.hintNextButtonPressed) {
+    levelPreviewState.hintNextButtonPressed = false;
+  }
+  stopLevelPreviewHintNextButtonHold();
+  stopLevelPreviewHintNextButtonReleaseReverse();
+  setLevelPreviewHintsButtonPressed(false, { redraw: false });
+  if (levelPreviewSettingsSliderState.dragging) {
+    handleLevelPreviewSettingsSliderDragEnd();
+  }
+  levelPreviewStageHoveredHotspotId = "";
+  levelPreviewStageHoveredThumbEvidenceId = "";
+  levelPreviewStageHoveredInventoryItemId = "";
+  levelPreviewStageHoveredInventoryInterfaceTabId = "";
+  setLevelPreviewStageCursor("default");
+  const forceRender = Boolean(options && options.forceRender);
+  if (forceRender || !alreadyOpen) {
+    renderLevelPreviewModal();
+  }
+  syncLevelPreviewQuitWindowHoverCursorFromOverlayPosition();
+  return true;
+}
+
+function closeLevelPreviewQuitWindow(options = {}) {
+  if (!levelPreviewState.quitWindowOpen) {
+    return false;
+  }
+  levelPreviewState.quitWindowOpen = false;
+  const shouldRender = !options || options.render !== false;
+  if (
+    shouldRender &&
+    elements.levelPreviewModal &&
+    !elements.levelPreviewModal.classList.contains("hidden")
+  ) {
+    renderLevelPreviewModal();
+  }
+  return true;
+}
+
 function isAnswerSheetCanvasActive() {
   if (answerSheetEditor.previewOnly) {
     return (
@@ -17620,6 +24017,14 @@ function isAnswerSheetCanvasActive() {
     );
   }
   return !elements.answerSheetEditorModal.classList.contains("hidden");
+}
+
+function isLevelPreviewQuitWindowBlockingAnswerSheetInput() {
+  return (
+    answerSheetEditor.previewOnly &&
+    levelPreviewState.activeSection === "answers" &&
+    Boolean(levelPreviewState.quitWindowOpen)
+  );
 }
 
 function mountLevelPreviewAnswerSheetCanvasShell() {
@@ -17658,6 +24063,16 @@ function preloadLevelPreviewAnswerSheetAssets(level) {
   });
 }
 
+function preloadLevelPreviewEvidenceAssets(level = getLevelPreviewLevel()) {
+  const evidenceEntries = Array.isArray(level && level.evidence) ? level.evidence : [];
+  evidenceEntries.forEach((entry) => {
+    if (!entry || !entry.sourceImage) {
+      return;
+    }
+    getOrLoadAnswerSheetImageSource(entry.sourceImage, queueLevelPreviewStageCanvasRedraw);
+  });
+}
+
 function preloadLevelPreviewBackgroundAssets() {
   const entries = getLevelPreviewBackgroundEntries();
   entries.forEach((entry) => {
@@ -17665,6 +24080,28 @@ function preloadLevelPreviewBackgroundAssets() {
       return;
     }
     getOrLoadAnswerSheetImageSource(entry.image);
+  });
+}
+
+function preloadLevelPreviewHintAssets(level = getLevelPreviewLevel()) {
+  const hintImages = getLevelPreviewHintImages(level);
+  hintImages.forEach((entry) => {
+    if (!entry || !entry.image) {
+      return;
+    }
+    getOrLoadAnswerSheetImageSource(entry.image);
+  });
+  const buttonEntries = [
+    getSettingsGuiAssetImageBySlot("checkAnswersFillIdleFrames"),
+    getSettingsGuiAssetImageBySlot("checkAnswersFillPressedFrames"),
+  ];
+  buttonEntries.forEach((entry) => {
+    getGuiImageFrameSources(entry).forEach((source) => {
+      if (!source) {
+        return;
+      }
+      getOrLoadAnswerSheetImageSource(source);
+    });
   });
 }
 
@@ -17725,8 +24162,38 @@ function beginLevelPreviewAnswerSheetSession(level) {
   answerSheetEditor.showAnswerPairsMode = false;
   answerSheetEditor.hoveredAnswerPairSlotId = "";
   answerSheetEditor.testMode = true;
-  answerSheetEditor.testState = createAnswerSheetEditorTestState();
-  resetAnswerSheetTestState(answerSheet);
+  const cachedTestStateLevelId = String(levelPreviewState.answerSheetTestStateLevelId || "");
+  const canRestoreCachedTestState =
+    cachedTestStateLevelId === level.id &&
+    levelPreviewState.answerSheetTestState &&
+    typeof levelPreviewState.answerSheetTestState === "object";
+  const runtimeSavedTestState = !canRestoreCachedTestState ? getRuntimeSavedAnswerSheetTestStateForLevel(level) : null;
+  if (canRestoreCachedTestState) {
+    answerSheetEditor.testState = levelPreviewState.answerSheetTestState;
+    syncAnswerSheetTestState(answerSheet);
+  } else if (runtimeSavedTestState) {
+    answerSheetEditor.testState = runtimeSavedTestState;
+    syncAnswerSheetTestState(answerSheet);
+  } else {
+    answerSheetEditor.testState = createAnswerSheetEditorTestState();
+    resetAnswerSheetTestState(answerSheet);
+  }
+  if (answerSheetEditor.testState && typeof answerSheetEditor.testState === "object") {
+    answerSheetEditor.testState.showResults = false;
+    answerSheetEditor.testState.runtimeCompletionHoldActive = false;
+    answerSheetEditor.testState.runtimeCompletionHoldStartedAtMs = 0;
+    answerSheetEditor.testState.resultsButtonRect = null;
+    stopAnswerSheetTestResultsButtonHold(answerSheetEditor.testState);
+    stopAnswerSheetTestResultsButtonReleaseReverse(answerSheetEditor.testState);
+  }
+  if (IS_RUNTIME_MODE) {
+    persistRuntimeAnswerSheetProgressForLevel(level.id, answerSheet, answerSheetEditor.testState);
+    if (isAnswerSheetTestFullyCorrect(answerSheet, answerSheetEditor.testState)) {
+      markRuntimeLevelCompleted(level.id);
+    }
+  }
+  levelPreviewState.answerSheetTestStateLevelId = level.id;
+  levelPreviewState.answerSheetTestState = answerSheetEditor.testState;
   answerSheetEditor.editingTokenType = ANSWER_SHEET_DRAW_MODE_TOKEN;
   answerSheetEditor.editingTokenId = "";
   answerSheetEditor.editingTokenOriginalText = "";
@@ -17738,11 +24205,23 @@ function beginLevelPreviewAnswerSheetSession(level) {
   resetAnswerSheetView();
 }
 
-function endLevelPreviewAnswerSheetSession() {
+function endLevelPreviewAnswerSheetSession(options = {}) {
   if (!answerSheetEditor.previewOnly) {
     return;
   }
-  stopLevelPreviewSoundEffects();
+  const preserveTestState = options.preserveTestState !== false;
+  const stopSoundEffects = options.stopSoundEffects !== false;
+  const activePreviewLevelId = String(answerSheetEditor.levelId || "");
+  if (preserveTestState && activePreviewLevelId && answerSheetEditor.testState && typeof answerSheetEditor.testState === "object") {
+    levelPreviewState.answerSheetTestStateLevelId = activePreviewLevelId;
+    levelPreviewState.answerSheetTestState = answerSheetEditor.testState;
+  } else {
+    levelPreviewState.answerSheetTestStateLevelId = null;
+    levelPreviewState.answerSheetTestState = null;
+  }
+  if (stopSoundEffects) {
+    stopLevelPreviewSoundEffects();
+  }
   answerSheetEditor.previewOnly = false;
   answerSheetEditor.testMode = false;
   answerSheetEditor.viewport = null;
@@ -17771,6 +24250,25 @@ function renderLevelPreviewModal() {
   if (elements.levelPreviewModal.classList.contains("hidden")) {
     return;
   }
+  if (isRuntimeFrontFlowActive()) {
+    endLevelPreviewAnswerSheetSession({ preserveTestState: true, stopSoundEffects: false });
+    levelPreviewState.hintOverlayOpen = false;
+    levelPreviewState.hintsButtonPressed = false;
+    levelPreviewState.hintImageIndex = -1;
+    levelPreviewState.hintNextButtonPressed = false;
+    levelPreviewState.hintNextHoldActive = false;
+    levelPreviewState.hintNextHoldStartedAtMs = 0;
+    levelPreviewState.hintNextReleaseReverseActive = false;
+    levelPreviewState.hintNextReleaseReverseStartedAtMs = 0;
+    levelPreviewState.hintNextReleaseReverseStartProgress = 0;
+    levelPreviewState.suppressHintOverlayClick = false;
+    levelPreviewState.dialogHotspotId = null;
+    resetLevelPreviewDialogInventorySelection();
+    resetLevelPreviewEvidenceViewerOpenAnimation();
+    levelPreviewState.isViewerOpen = false;
+    renderRuntimeFrontFlowScreen();
+    return;
+  }
   const level = getLevelPreviewLevel();
   if (!level) {
     closeLevelPreviewModal();
@@ -17795,6 +24293,9 @@ function renderLevelPreviewModal() {
 
   const showEvidenceSection = levelPreviewState.activeSection === "evidence";
   const showAnswersSection = levelPreviewState.activeSection === "answers";
+  if (!showEvidenceSection && !showAnswersSection) {
+    closeLevelPreviewHintOverlay();
+  }
   if (levelPreviewState.activeSection !== "settings") {
     handleLevelPreviewSettingsSliderDragEnd();
     levelPreviewSettingsSliderState.renderMetrics = null;
@@ -17804,7 +24305,7 @@ function renderLevelPreviewModal() {
     return;
   }
 
-  endLevelPreviewAnswerSheetSession();
+  endLevelPreviewAnswerSheetSession({ preserveTestState: true });
 
   if (!showEvidenceSection) {
     levelPreviewState.isViewerOpen = false;
@@ -17826,7 +24327,9 @@ function closeLevelPreviewHotspotOverlay() {
   resetLevelPreviewInventoryOverlayAnimation();
   levelPreviewStageHoveredHotspotId = "";
   levelPreviewStageHoveredInventoryItemId = "";
-  setLevelPreviewStageCursor("default");
+  if (levelPreviewState.activeSection === "evidence") {
+    setLevelPreviewStageCursor("default");
+  }
   if (
     elements.levelPreviewModal &&
     !elements.levelPreviewModal.classList.contains("hidden") &&
@@ -17872,9 +24375,13 @@ function openLevelPreviewHotspotOverlay(hotspot) {
   levelPreviewState.dialogHotspotId = hotspot.id;
   resetLevelPreviewDialogInventorySelection();
   const hotspotType = normalizeHotspotType(hotspot.type);
-  if (hotspotType === HOTSPOT_TYPE_INVENTORY) {
+  if (hotspotType === HOTSPOT_TYPE_INVENTORY || hotspotType === HOTSPOT_TYPE_CLOSEUP) {
     levelPreviewInventoryOverlayAnimation.hotspotId = hotspot.id;
     levelPreviewInventoryOverlayAnimation.startedAtMs = performance.now();
+  } else {
+    resetLevelPreviewInventoryOverlayAnimation();
+  }
+  if (hotspotType === HOTSPOT_TYPE_INVENTORY) {
     if (Array.isArray(hotspot.inventoryItems)) {
       hotspot.inventoryItems.forEach((item) => {
         if (!item || !item.isComputerInterface) {
@@ -17885,12 +24392,12 @@ function openLevelPreviewHotspotOverlay(hotspot) {
     }
   } else if (hotspotType === HOTSPOT_TYPE_COMPUTER) {
     preloadLevelPreviewInterfaceImagesByIds(hotspot.computerInterfaceImageIds);
-  } else {
-    resetLevelPreviewInventoryOverlayAnimation();
   }
   levelPreviewStageHoveredHotspotId = "";
   levelPreviewStageHoveredInventoryItemId = "";
-  setLevelPreviewStageCursor("default");
+  if (levelPreviewState.activeSection === "evidence") {
+    setLevelPreviewStageCursor("default");
+  }
   if (
     elements.levelPreviewModal &&
     !elements.levelPreviewModal.classList.contains("hidden") &&
@@ -18010,6 +24517,18 @@ function previewInventoryItemInDialog(hotspot, item) {
   }
 
   dialogModalState.computerImageId = null;
+  if (!item.allowLargeView) {
+    elements.dialogModalImage.src = "";
+    elements.dialogModalImage.style.display = "none";
+    elements.dialogModalImage.style.cursor = "";
+    elements.dialogModalMessage.style.display = "block";
+    if (item.isComputerInterface) {
+      elements.dialogModalMessage.textContent = `${item.fileName || "Inventory item"} has no computer use images assigned yet.`;
+      return;
+    }
+    elements.dialogModalMessage.textContent = `${item.fileName || "Inventory item"} is not set to allow larger view.`;
+    return;
+  }
   elements.dialogModalImage.src = item.image;
   elements.dialogModalImage.style.display = "block";
   elements.dialogModalImage.style.cursor = "";
@@ -18065,7 +24584,7 @@ function openDialogModal(hotspot, options = {}) {
     elements.dialogModalImage.style.display = "none";
     elements.dialogModalImage.style.cursor = "";
     elements.dialogModalInventoryHint.textContent =
-      "Select an inventory item. Computer use items will preview their computer use image.";
+      "Select an inventory item. Computer use items preview their computer use image; items with Allow larger view enabled can open a larger item image.";
     if (inventoryCount > 0) {
       elements.dialogModalMessage.textContent = inventoryComputerMessage;
     } else {
@@ -18183,8 +24702,12 @@ function createLevel(number) {
   return {
     id: createId("level"),
     name: `Level ${number}`,
+    includeInDemo: false,
     evidence: [],
     answerSheet: createEmptyAnswerSheet(),
+    hintImages: [],
+    levelSelectionImage: "",
+    levelSelectionImageFileName: "",
   };
 }
 
@@ -18196,6 +24719,62 @@ function defaultRadiusForEvidence(evidence) {
 function cleanName(rawName, fallback) {
   const trimmed = String(rawName || "").trim();
   return trimmed ? trimmed : fallback;
+}
+
+function normalizeGameIconSelection(parsed) {
+  const fallback = { fileName: "", dataUrl: "" };
+  if (!parsed || typeof parsed !== "object") {
+    return fallback;
+  }
+  const legacyIcon = parsed.gameIcon && typeof parsed.gameIcon === "object" ? parsed.gameIcon : null;
+  const rawFileName =
+    typeof parsed.gameIconFileName === "string"
+      ? parsed.gameIconFileName
+      : legacyIcon && typeof legacyIcon.fileName === "string"
+        ? legacyIcon.fileName
+        : "";
+  const rawDataUrl =
+    typeof parsed.gameIconDataUrl === "string"
+      ? parsed.gameIconDataUrl
+      : legacyIcon && typeof legacyIcon.dataUrl === "string"
+        ? legacyIcon.dataUrl
+        : "";
+  const dataUrl = normalizeGameIconDataUrl(rawDataUrl);
+  if (!dataUrl) {
+    return fallback;
+  }
+  return {
+    fileName: normalizeGameIconFileName(rawFileName),
+    dataUrl,
+  };
+}
+
+function normalizeGameIconFileName(fileName) {
+  const trimmed = String(fileName || "").trim();
+  const fallback = "game-icon.ico";
+  const sanitized = trimmed
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!sanitized) {
+    return fallback;
+  }
+  if (/\.ico$/i.test(sanitized)) {
+    return sanitized;
+  }
+  const baseName = removeFileExtension(sanitized) || "game-icon";
+  return `${baseName}.ico`;
+}
+
+function normalizeGameIconDataUrl(rawValue) {
+  const value = typeof rawValue === "string" ? rawValue.trim() : "";
+  if (!value) {
+    return "";
+  }
+  if (!/^data:[^,]+;base64,[a-z0-9+/=\s]+$/i.test(value)) {
+    return "";
+  }
+  return value;
 }
 
 function createId(prefix) {
@@ -18254,6 +24833,132 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function normalizeRuntimeConfig(rawConfig) {
+  const fallback = {
+    enabled: false,
+    startLevelId: "",
+    startEvidenceId: "",
+    previewSize: RUNTIME_DEFAULT_PREVIEW_SIZE,
+  };
+  if (!rawConfig || typeof rawConfig !== "object") {
+    return fallback;
+  }
+  const previewSize =
+    typeof rawConfig.previewSize === "string" && rawConfig.previewSize.trim()
+      ? rawConfig.previewSize.trim()
+      : RUNTIME_DEFAULT_PREVIEW_SIZE;
+  return {
+    enabled: Boolean(rawConfig.enabled),
+    startLevelId: typeof rawConfig.startLevelId === "string" ? rawConfig.startLevelId : "",
+    startEvidenceId: typeof rawConfig.startEvidenceId === "string" ? rawConfig.startEvidenceId : "",
+    previewSize,
+  };
+}
+
+function getRuntimePublishedState() {
+  if (!IS_RUNTIME_MODE) {
+    return null;
+  }
+  const payload = window.__DGE_PUBLISHED_STATE__;
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+  return payload;
+}
+
+function getRuntimeHostBridge() {
+  const bridge = window.deductionRuntimeHost;
+  if (!bridge || typeof bridge !== "object") {
+    return null;
+  }
+  return bridge;
+}
+
+async function syncRuntimeFullscreenCheckboxFromHost() {
+  if (!IS_RUNTIME_MODE) {
+    return;
+  }
+  const host = getRuntimeHostBridge();
+  if (!host || typeof host.getFullscreen !== "function") {
+    return;
+  }
+  try {
+    const result = await host.getFullscreen();
+    let fullscreen = levelPreviewSettingsCheckboxState.checked;
+    if (typeof result === "boolean") {
+      fullscreen = result;
+    } else if (result && typeof result === "object" && typeof result.fullscreen === "boolean") {
+      fullscreen = result.fullscreen;
+    }
+    levelPreviewSettingsCheckboxState.checked = Boolean(fullscreen);
+    if (elements.levelPreviewModal && !elements.levelPreviewModal.classList.contains("hidden")) {
+      queueLevelPreviewStageCanvasRedraw();
+    }
+  } catch (error) {
+    console.warn("Could not read runtime fullscreen state:", error);
+  }
+}
+
+async function applyRuntimeFullscreenCheckboxState(isChecked) {
+  if (!IS_RUNTIME_MODE) {
+    return;
+  }
+  const host = getRuntimeHostBridge();
+  if (!host || typeof host.setFullscreen !== "function") {
+    return;
+  }
+  try {
+    const result = await host.setFullscreen(Boolean(isChecked));
+    if (result && typeof result === "object" && typeof result.fullscreen === "boolean") {
+      const nextChecked = Boolean(result.fullscreen);
+      if (nextChecked !== levelPreviewSettingsCheckboxState.checked) {
+        levelPreviewSettingsCheckboxState.checked = nextChecked;
+        if (elements.levelPreviewModal && !elements.levelPreviewModal.classList.contains("hidden")) {
+          queueLevelPreviewStageCanvasRedraw();
+        }
+      }
+    }
+  } catch (error) {
+    console.warn("Could not update runtime fullscreen state:", error);
+  }
+}
+
+async function requestRuntimeQuitToDesktop() {
+  if (!IS_RUNTIME_MODE || runtimeQuitRequestInFlight) {
+    return;
+  }
+  runtimeQuitRequestInFlight = true;
+  try {
+    const host = getRuntimeHostBridge();
+    if (host && typeof host.quitToDesktop === "function") {
+      await host.quitToDesktop();
+      return;
+    }
+  } catch (error) {
+    console.warn("Could not quit runtime via host bridge:", error);
+  } finally {
+    runtimeQuitRequestInFlight = false;
+  }
+  try {
+    window.close();
+  } catch (_error) {
+    // No-op fallback in non-Electron runtimes.
+  }
+}
+
+function getEditorHostBridge() {
+  const bridge = window.deductionEditorHost;
+  if (!bridge || typeof bridge !== "object") {
+    return null;
+  }
+  return bridge;
+}
+
+function canPublishGameBuild() {
+  const host = getEditorHostBridge();
+  return Boolean(host && typeof host.publishGame === "function");
+}
+
 function renderEditorStateToText() {
   const level = getSelectedLevel();
   const evidence = getSelectedEvidence();
@@ -18266,6 +24971,8 @@ function renderEditorStateToText() {
   const settingsSliderHandle = getSettingsGuiAssetImageBySlot("sliderHandle");
   const settingsCheckmark = getSettingsGuiAssetImageBySlot("checkmark");
   const settingsCloseButton = getSettingsGuiAssetImageBySlot("closeButton");
+  const settingsMedals = getSettingsGuiAssetImageBySlot(GUI_MEDAL_CABINET_SLOT_KEY);
+  const settingsDemoMedals = getSettingsGuiAssetImageBySlot(GUI_DEMO_MEDAL_CABINET_SLOT_KEY);
   const payload = {
     mode: state.previewMode ? "preview" : "edit",
     coordinateSystem: {
@@ -18276,6 +24983,7 @@ function renderEditorStateToText() {
     },
     totals: {
       levels: state.levels.length,
+      demoLevels: state.levels.filter(isLevelIncludedInDemo).length,
       evidenceInSelectedLevel: level ? level.evidence.length : 0,
       hotspotsInSelectedEvidence: evidence ? evidence.hotspots.length : 0,
       answerSlotsInSelectedLevel: answerSheet.slots.length,
@@ -18286,10 +24994,23 @@ function renderEditorStateToText() {
       answerImageOverlaysInSelectedLevel: Array.isArray(answerSheet.placedImages) ? answerSheet.placedImages.length : 0,
       answerGroupsInSelectedLevel: answerSheet.groups.length,
       answerCheckboxGroupsInSelectedLevel: Array.isArray(answerSheet.checkboxGroups) ? answerSheet.checkboxGroups.length : 0,
+      hintImagesInSelectedLevel: level ? getLevelHintImages(level).length : 0,
+    },
+    runtime: {
+      enabled: IS_RUNTIME_MODE,
+      frontFlowPhase: runtimeFrontFlowState.phase,
+      levelSelectCheatUnlockAllLevels: isRuntimeLevelSelectCheatActive(),
+      levelSelectCarouselIndex: Number(runtimeFrontFlowState.levelSelectCarouselIndex) || 0,
+      levelSelectCarouselTargetIndex: Number(runtimeFrontFlowState.levelSelectCarouselTargetIndex) || 0,
+      selectableLevelIds: getRuntimeFrontFlowLevels()
+        .filter((runtimeLevel) => isRuntimeLevelUnlocked(String(runtimeLevel && runtimeLevel.id ? runtimeLevel.id : "")))
+        .map((runtimeLevel) => String(runtimeLevel.id || "")),
+      persistedUnlockedLevelIds: normalizeInterfaceImageIdArray(runtimePlayerProgress.unlockedLevelIds),
     },
     selection: {
       levelId: state.selectedLevelId,
       levelName: level ? level.name : null,
+      levelIncludedInDemo: Boolean(level && isLevelIncludedInDemo(level)),
       levelHasAnswerSheetGroupMask: Boolean(answerSheet.groupMaskImage),
       answerSheetGroupMaskFileName: answerSheet.groupMaskFileName || null,
       evidenceId: state.selectedEvidenceId,
@@ -18327,6 +25048,11 @@ function renderEditorStateToText() {
       settingsGuiAssetCheckmarkFileName: settingsCheckmark ? settingsCheckmark.fileName || null : null,
       settingsGuiAssetCloseButtonId: settingsGuiAssets.closeButton || null,
       settingsGuiAssetCloseButtonFileName: settingsCloseButton ? settingsCloseButton.fileName || null : null,
+      settingsGuiAssetMedalsId: settingsGuiAssets[GUI_MEDAL_CABINET_SLOT_KEY] || null,
+      settingsGuiAssetMedalsFileName: settingsMedals ? settingsMedals.fileName || null : null,
+      settingsGuiAssetDemoMedalsId: settingsGuiAssets[GUI_DEMO_MEDAL_CABINET_SLOT_KEY] || null,
+      settingsGuiAssetDemoMedalsFileName: settingsDemoMedals ? settingsDemoMedals.fileName || null : null,
+      guiBackgroundTitleId: guiBackgroundSlots.title || null,
       guiBackgroundSettingsId: guiBackgroundSlots.settings || null,
       guiBackgroundEvidenceId: guiBackgroundSlots.evidence || null,
       guiBackgroundAnswersId: guiBackgroundSlots.answers || null,
@@ -18349,6 +25075,14 @@ function renderEditorStateToText() {
       })(),
       checkboxUncheckSoundFileName: (() => {
         const slotEntry = getSoundEffectSlotEntry("checkboxUncheck");
+        return slotEntry && slotEntry.audio ? slotEntry.fileName || null : null;
+      })(),
+      newHintRevealSoundFileName: (() => {
+        const slotEntry = getSoundEffectSlotEntry("newHintReveal");
+        return slotEntry && slotEntry.audio ? slotEntry.fileName || null : null;
+      })(),
+      answerSheetAllCorrectSoundFileName: (() => {
+        const slotEntry = getSoundEffectSlotEntry("answerSheetAllCorrect");
         return slotEntry && slotEntry.audio ? slotEntry.fileName || null : null;
       })(),
       interfaceImageLibraryCount: Array.isArray(state.interfaceImageLibrary) ? state.interfaceImageLibrary.length : 0,

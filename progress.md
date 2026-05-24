@@ -592,3 +592,271 @@ Original prompt: i want an editor for a deduction game.  the editor must run in 
   - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
   - refreshed visual artifact:
     - `output/level-preview-hotspot-particles.png`
+- Added runtime quit-window flow tied to `Escape`:
+  - pressing `Esc` in runtime mode now opens a quit-window overlay on top of the active game section.
+  - overlay rendering is applied in evidence/settings/answers stage paths so it appears regardless of where the player is.
+  - while the quit overlay is open, stage interactions are blocked (click, drag, section switching, answer-sheet interaction), preventing accidental gameplay input behind the quit window.
+- Added a new GUI Images slot entry:
+  - `Quit window` (`quitWindow`) now appears in the GUI Images tab and is stored in settings GUI asset slots.
+  - included normalization aliases for import compatibility (`quitWindowImageId`, `quitDialog`, `quitDialogImageId`).
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - Runtime ESC overlay verification screenshot captured via Playwright init-script runtime boot:
+    - `output/smoke/runtime-quit-overlay.png`
+- Updated runtime quit-window rendering and interaction behavior per latest request:
+  - quit window now blits as-is (no added backdrop, no border, no fallback panel/text).
+  - render path uses native file dimensions in canonical game coordinates, then relies on existing final canvas scaling.
+  - added fixed baked-button hit rects in quit-window file coordinates:
+    - YES: `x=162, y=203, w=114, h=72`
+    - NO: `x=427, y=203, w=114, h=72`
+  - NO now closes the quit window overlay.
+  - YES now requests runtime quit-to-desktop via host bridge (`deductionRuntimeHost.quitToDesktop()`) with `window.close()` fallback.
+- Runtime bridge updates for published builds:
+  - added runtime IPC channel `deduction-runtime:quit-to-desktop` in generated `main.js`.
+  - exposed `quitToDesktop()` on generated `runtime-preload.js` bridge.
+- Validation:
+  - `node --check app.js` passed
+  - `node --check electron-main.js` passed
+  - `node smoke-test.mjs` passed
+  - targeted Playwright runtime interaction test passed:
+    - ESC opens quit window (native-size blit)
+    - NO click closes quit window
+    - YES click triggers `quitToDesktop()` host call
+  - screenshots:
+    - `output/smoke/runtime-quit-open-native.png`
+    - `output/smoke/runtime-quit-after-no.png`
+    - `output/smoke/runtime-quit-after-yes.png`
+- Fixed answer-sheet token/label inline text editing focus issue in desktop flows:
+  - added a modal-open focus nudge (`window.focus()` on next animation frame) when opening the Answer Sheet Editor.
+  - replaced direct inline input focus with a resilient helper (`focusAnswerSheetInlineTokenEditorInput`) that retries focus/selection on immediate call, next frame, and a short timeout.
+  - this targets cases where inline token/label text inputs did not accept typing until the app lost/regained focus (alt-tab workaround).
+- Validation:
+  - `node --check app.js` passed
+  - targeted Playwright focus sanity check (inline token edit) passed via ad-hoc script:
+    - confirmed inline editor becomes active input and receives typed text immediately after edit start
+- Added published-runtime front flow for full-game progression:
+  - Runtime now starts on a title screen phase that uses the GUI `Title screen` background slot (`guiBackgroundSlots.title` / `titleBackground`) on the runtime stage canvas.
+  - The title screen continue interaction now uses the title image trigger rectangle (with canonical fallback) and transitions to a dedicated level-selection phase.
+  - Added a runtime level-selection phase that renders each level's `levelSelectionImage` (falling back to first evidence image when missing) as selectable cards on the same canonical canvas.
+  - Selecting a level card now launches gameplay for that specific level (evidence stage/preview flow) instead of always continuing with one preselected level.
+- Runtime interaction/render plumbing updates:
+  - Added runtime front-flow state (`title`, `level-select`, `game`) and routed runtime modal render/click/move handlers through it before normal evidence/answers/settings behavior.
+  - Front-flow screens respect existing canonical 1920x1080 composition + display-space input mapping via the existing runtime canvas pipeline.
+  - Existing runtime quit-window overlay remains available on title and level-selection phases.
+- Validation:
+  - `node --check app.js` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+  - `node smoke-test.mjs` passed.
+  - Targeted runtime Playwright check (inline script) passed for title -> continue -> level-select -> choose level flow; verified level 2 opens after selection.
+  - Runtime flow screenshots captured:
+    - `output/smoke/runtime-title-screen.png`
+    - `output/smoke/runtime-level-select-screen.png`
+    - `output/smoke/runtime-level-2-opened.png`
+- Runtime level-selection visual adjustments:
+  - removed title-screen background reuse from the level-selection phase (screen now renders level selection only on its own black stage).
+  - updated runtime level-selection card layout to a single full-height row so level cards run from the top of the game frame to the bottom.
+  - switched level-selection image draw mode from contained-cover crop to uncropped full-card draw (no image cropping in selection cards).
+- Validation:
+  - `node --check app.js` passed.
+  - targeted runtime Playwright check passed (title -> level selection -> choose level), screenshots refreshed:
+    - `output/smoke/runtime-title-screen.png`
+    - `output/smoke/runtime-level-select-screen.png`
+  - `node smoke-test.mjs` passed.
+- Runtime level-selection aspect-ratio correction:
+  - removed equal-width stretching logic that forced images into fixed slot widths.
+  - level-selection cards now compute width from each image aspect ratio and draw at native aspect (no stretching).
+  - cards remain top-to-bottom in game space (full selection-stage height), with centered horizontal layout.
+  - note: if many very wide/tall cards exceed available width, horizontal overflow can occur rather than distorting image proportions.
+- Validation:
+  - `node --check app.js` passed.
+  - targeted runtime Playwright check passed for continue -> level-select -> select level.
+  - `node smoke-test.mjs` passed.
+- Evidence-tab first-open loading-label polish:
+  - Added `preloadLevelPreviewEvidenceAssets(level)` and call it from `openLevelPreviewModal()` so evidence thumbnails are warmed into the shared image cache before first draw.
+  - Removed the Evidence grid thumbnail fallback glow text `"Loading..."` so first-open decode no longer flashes loading labels across evidence cards.
+- Validation:
+  - `node --check app.js` passed.
+  - `node smoke-test.mjs` passed.
+- Global image blurriness pass across runtime + editor draw paths:
+  - Added shared high-quality image resample defaults (`LEVEL_PREVIEW_IMAGE_RESAMPLE_DEFAULT=true`) and set default color tuning off (`LEVEL_PREVIEW_IMAGE_RESAMPLE_COLOR_TUNE_DEFAULT=false`) to avoid tint/washout.
+  - Updated `drawLevelPreviewImageAtRect(...)` to default to multi-pass high-quality resampling for all image draws (unless explicitly disabled), and to force high-quality smoothing in non-resampled fallback paths.
+  - Extended `getLevelPreviewFrontFlowBitmap(...)` to support canvas/video/image-like sources (not just `naturalWidth` images), so bitmap layers (answer-sheet/evidence composites) also get high-quality scaling.
+  - Converted remaining direct game/editor image draw call sites to the shared helper:
+    - cursor overlay, computer-interface rect editor preview, GUI background rect editor preview
+    - answer-sheet placed images and answer-sheet bitmap blits
+    - evidence editor canvas main image draw
+    - runtime title/level-select view medals button draw path
+    - settings slider fill/handle/checkmark assets
+    - hints button + hint overlay image + next-hint button
+    - quit window image blit
+    - inventory large-view image
+    - evidence viewer layer composite blit
+  - Removed remaining explicit `colorTune: true` usage from runtime front-flow title/level-select card draws.
+- Published runtime (`runtime/player.js`) image quality pass:
+  - Added dedicated multi-pass stage bitmap cache + helper draw path for evidence image scaling.
+  - Runtime stage now uses high-quality resampled evidence blits instead of one-shot `drawImage` scaling.
+- Validation:
+  - `node --check app.js` passed.
+  - `node --check runtime/player.js` passed.
+  - `node smoke-test.mjs` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+- Fixed evidence-viewer stale-image regression + zoom jerk introduced by global resample pass:
+  - Added mutable-source detection (`isLevelPreviewMutableBitmapSource`) and updated `getLevelPreviewFrontFlowBitmap(...)` to bypass bitmap-cache reuse for mutable draw sources (canvas/offscreen canvas/video).
+  - This prevents stale cached frames when reusing a live composition canvas (evidence viewer layer), which was causing the first opened evidence image to reappear for later evidence selections.
+  - Switched evidence viewer layer -> stage blit to direct high-quality draw without multi-pass resampling during animation (`highQualityResample: false` for `viewerLayerCanvas` blit) to restore smooth zoom motion.
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Performance follow-up for remaining jerkiness/responsiveness:
+  - Set default resample sharpen off (`LEVEL_PREVIEW_IMAGE_RESAMPLE_SHARPEN_DEFAULT = false`) to avoid expensive per-frame pixel processing in interactive paths.
+  - Inventory/computer overlay render paths now use fast smoothing path (no multi-pass resample/sharpen) to restore smooth opening animations:
+    - inventory background draw in `drawLevelPreviewInventoryHotspotOverlay`
+    - computer-use interface panel draw in `drawLevelPreviewInventoryHotspotOverlay`
+    - inventory large-view draw in `drawLevelPreviewInventoryHotspotOverlay`
+    - inventory slot item draws in `drawLevelPreviewInventoryHotspotOverlay`
+  - Hotspot dialog image draw switched to fast path for smoother open behavior in dialog overlays.
+  - Answer-sheet interactive image paths switched to fast path for responsiveness:
+    - `drawAnswerSheetPlacedImages`
+    - `drawAnswerSheetBitmapToViewport`
+    - `drawAnswerSheetBitmapAtImageRect`
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+- Hybrid quality mode for inventory zoom/computer-use overlays:
+  - Inventory large-view image and computer-use interface image now render in fast mode while opening animation is active, then switch to crisp high-quality resample + sharpen once animation settles.
+  - Added runtime flags:
+    - `useCrispInterfaceBlit = !interfaceOpenAnimation.isAnimating`
+    - `useCrispLargeViewBlit = !largeViewAnimation.isAnimating`
+  - This preserves smooth animation and restores sharpness in the final zoomed state.
+- Validation:
+  - `node --check app.js` passed
+  - `node smoke-test.mjs` passed
+- Temporary six-evidence layout experiment:
+  - Added `LEVEL_PREVIEW_SIX_EVIDENCE_COLUMNS = 2` so exactly six evidence photos render as a two-column by three-row grid in both level preview and published runtime builds.
+  - Other evidence counts keep the existing column behavior.
+- Validation:
+  - `node --check app.js` passed
+  - `node --check runtime/player.js` passed
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed
+  - targeted Playwright check passed for six evidence photos in editor preview and runtime-mode preview:
+    - editor grid: 2 columns x 3 rows
+    - runtime grid: 2 columns x 3 rows
+    - screenshots:
+      - `output/smoke/six-evidence-editor-grid.png`
+      - `output/smoke/six-evidence-runtime-grid.png`
+  - `node smoke-test.mjs` passed
+- Reverted six-evidence layout experiment:
+  - Set `LEVEL_PREVIEW_SIX_EVIDENCE_COLUMNS = 3` so six evidence photos use the original three-column grid again.
+- Added published-runtime level select cheat:
+  - Typing `007` on the level select screen sets a runtime-session-only flag that makes every level card selectable.
+  - Cheat input is ignored outside the published runtime level select screen, and also while medals/quit overlays are open.
+  - Runtime progress saves are skipped once the cheat is active so the cheat cannot persist unlocks/current-level changes to localStorage.
+- Validation:
+  - `node --check app.js` passed.
+  - Targeted Playwright runtime check passed: title-screen entry ignored, interrupted sequence ignored, `007` on level select unlocked all test levels, selecting a cheated level worked, and runtime progress localStorage stayed unchanged.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+- Implemented Embla-style scale carousel for published-runtime level select:
+  - replaced the static horizontal level-card row with a centered, snap-to-focus carousel drawn entirely on the level-preview canvas.
+  - cards keep their image aspect ratio, the focused card is full scale, neighboring cards scale down and peek at the sides, and farther cards fade/scale down.
+  - added drag/swipe navigation, mouse-wheel navigation, and keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`, `Enter`/space for focused level).
+  - drag input suppresses the following click so swiping does not accidentally launch a level.
+  - runtime text output now includes `levelSelectCarouselIndex` and `levelSelectCarouselTargetIndex`.
+- Validation:
+  - `node --check app.js` passed.
+  - targeted Playwright runtime check passed for title -> level-select -> `007` unlock -> drag carousel; screenshot:
+    - `output/smoke/runtime-level-select-carousel.png`
+  - `node smoke-test.mjs` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+- Smoothed runtime level-select carousel rendering:
+  - carousel cards now use the fast canvas draw path while dragging or animating between snap points.
+  - expensive high-quality resample/sharpen is only used once the carousel is settled and a card is at an endpoint scale (`focused`, `side`, or far minimum).
+  - fully offscreen cards are skipped before image drawing/hit-region work.
+- Validation:
+  - `node --check app.js` passed.
+  - targeted Playwright runtime drag check passed and refreshed `output/smoke/runtime-level-select-carousel.png`.
+  - `node smoke-test.mjs` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+- Replaced runtime level-select drag carousel interaction with edge-hover auto-pan:
+  - moving the pointer near the left/right edges of the canonical game frame now glides the carousel backward/forward.
+  - edge speed scales by proximity to the edge; moving back to the center stops auto-pan and snaps to the nearest card.
+  - removed the active drag-to-scroll code path; click selection, wheel, and keyboard navigation remain.
+  - runtime text output now includes `levelSelectCarouselEdgePanVelocity` for smoke verification.
+- Validation:
+  - `node --check app.js` passed.
+  - targeted Playwright runtime edge-hover check passed: right-edge hover advanced the carousel and center hover stopped/snapped it.
+  - screenshot captured:
+    - `output/smoke/runtime-level-select-edge-hover.png`
+  - `node smoke-test.mjs` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+- Replaced runtime level-select edge-hover behavior with click-to-center:
+  - removed the edge-hover auto-pan state and render loop.
+  - clicking a greyed-out/unavailable level image still does nothing because locked cards do not register selection hit regions.
+  - clicking an unlocked off-center level image now recenters the carousel on that level instead of launching it.
+  - clicking that same centered, settled level image launches the level.
+  - tightened carousel spacing by reducing `RUNTIME_LEVEL_SELECT_CAROUSEL_GAP_CANONICAL` from `42` to `29.4` (30% closer).
+- Validation:
+  - `node --check app.js` passed.
+  - targeted Playwright runtime check passed:
+    - edge-hover no longer scrolls.
+    - greyed-out level click does not change state.
+    - unlocked off-center level click recenters.
+    - second click on centered level enters gameplay.
+  - centered carousel screenshot:
+    - `output/smoke/runtime-level-select-click-centered.png`
+  - `node smoke-test.mjs` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+- Locked runtime level-select navigation:
+  - mouse-wheel navigation now skips greyed-out/unavailable levels instead of allowing them to become the focused carousel card.
+  - keyboard navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`) now targets only unlocked levels.
+  - when only one level is unlocked, wheel/key navigation keeps focus on that level; after unlocking level 2, navigation can move to level 2 but still stops before locked later levels.
+- Validation:
+  - `node --check app.js` passed.
+  - targeted Playwright runtime check passed for locked-level wheel/key navigation, including the single-unlocked-level case and the partially unlocked two-level case.
+  - locked-navigation screenshot:
+    - `output/smoke/runtime-level-select-locked-nav.png`
+  - `node smoke-test.mjs` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200` passed.
+- Removed title-screen continue button interaction:
+  - runtime title screen now renders only the title background slot and no longer uses the continue-hover image or continue hit rectangle.
+  - clicking the old continue area no longer advances from the title screen.
+  - pressing any key while on the runtime title screen advances to level select.
+- Validation:
+  - `node --check app.js` passed.
+  - targeted Playwright runtime check passed: click stayed on `title`, `Space` moved to `level-select`.
+  - screenshots:
+    - `output/smoke/runtime-title-key-before.png`
+    - `output/smoke/runtime-title-key-after.png`
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200 --screenshot-dir output/web-game-title-key` passed.
+  - `node smoke-test.mjs` passed.
+- Updated title-screen advance and removed old continue editor controls:
+  - any keyboard key advances from runtime title screen to level select.
+  - mouse-button input advances from runtime title screen to level select, with click suppression so the same click does not immediately select/start a level.
+  - runtime mode suppresses the browser context menu so right mouse input behaves like a clean title-screen advance.
+  - removed the Title screen (Continue hover) GUI slot section from the editor.
+  - removed Continue rectangle editing/summary controls from the Title screen GUI slot.
+  - removed the legacy titleContinueHover slot field from new normalized GUI background slot state and debug text output.
+- Validation:
+  - `node --check app.js` passed.
+  - targeted Playwright check passed: GUI list no longer includes the continue-hover section or title continue rect button; `KeyA`, left mouse, and right mouse all advanced to `level-select`.
+  - targeted right-click check passed: context menu was prevented while advancing to `level-select`.
+  - screenshots:
+    - `output/smoke/runtime-title-key-any-after.png`
+    - `output/smoke/runtime-title-mouse-after.png`
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200 --screenshot-dir output/web-game-title-input` passed.
+  - `node smoke-test.mjs` passed on rerun after a transient screenshot write error.
+- Added published-runtime boot loading screen:
+  - generated runtime HTML now draws a loading frame into the existing `level-preview-stage-canvas` before loading the large game-data/app scripts.
+  - the loading frame uses the same canonical `1920x1080` canvas and only adjusts CSS presentation size on window resize.
+  - runtime startup now stops the bootstrap resize handoff once the normal canvas renderer is active.
+- Validation:
+  - `node --check app.js` passed.
+  - `node --check electron-main.js` passed.
+  - `node web_game_playwright_client.mjs --url file:///C:/Users/Teko/DeductionGameEditorNova/index.html --actions-file action_payloads.json --iterations 1 --pause-ms 200 --screenshot-dir output/web-game-loading` passed.
+  - `node smoke-test.mjs` passed.
+  - targeted temporary-runtime Playwright check passed:
+    - delayed `game-data.js` before `app.js` loaded.
+    - captured boot loading frame at `C:\tmp\dge-runtime-loading-test\runtime-loading-screen.png`.
+    - confirmed canvas stayed `1920x1080`, presentation scaled to `1280x720`, runtime took over on the title phase, and console errors were empty.

@@ -1,0 +1,54 @@
+{
+  "beforeCheat": {
+    "enabled": true,
+    "frontFlowPhase": "level-select",
+    "levelSelectCheatUnlockAllLevels": false,
+    "selectableLevelIds": [
+      "cheat-level-1"
+    ],
+    "persistedUnlockedLevelIds": [
+      "cheat-level-1"
+    ]
+  },
+  "interrupted": {
+    "enabled": true,
+    "frontFlowPhase": "level-select",
+    "levelSelectCheatUnlockAllLevels": false,
+    "selectableLevelIds": [
+      "cheat-level-1"
+    ],
+    "persistedUnlockedLevelIds": [
+      "cheat-level-1"
+    ]
+  },
+  "afterCheat": {
+    "enabled": true,
+    "frontFlowPhase": "level-select",
+    "levelSelectCheatUnlockAllLevels": true,
+    "selectableLevelIds": [
+      "cheat-level-1",
+      "cheat-level-2",
+      "cheat-level-3"
+    ],
+    "persistedUnlockedLevelIds": [
+      "cheat-level-1"
+    ]
+  },
+  "afterSelect": {
+    "phase": "game",
+    "levelId": "cheat-level-3"
+  },
+  "storageBeforeCheat": {
+    "key": "deduction_runtime_progress_v1:/C:/Users/Teko/DeductionGameEditorNova/index.html",
+    "value": "{\"currentLevelId\":\"cheat-level-1\",\"completedLevelIds\":[],\"unlockedLevelIds\":[\"cheat-level-1\"],\"answerSheetByLevelId\":{}}"
+  },
+  "storageAfterCheat": {
+    "key": "deduction_runtime_progress_v1:/C:/Users/Teko/DeductionGameEditorNova/index.html",
+    "value": "{\"currentLevelId\":\"cheat-level-1\",\"completedLevelIds\":[],\"unlockedLevelIds\":[\"cheat-level-1\"],\"answerSheetByLevelId\":{}}"
+  },
+  "storageAfterSelect": {
+    "key": "deduction_runtime_progress_v1:/C:/Users/Teko/DeductionGameEditorNova/index.html",
+    "value": "{\"currentLevelId\":\"cheat-level-1\",\"completedLevelIds\":[],\"unlockedLevelIds\":[\"cheat-level-1\"],\"answerSheetByLevelId\":{}}"
+  },
+  "consoleErrors": []
+}
